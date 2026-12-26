@@ -51,7 +51,7 @@ public sealed class Bar : ILiveWidget
             ("rotate", "0"), ("lock", "1"), ("lineargradient_flag", "0"), ("lineargradient_color", color),
             ("itemName", "bar"), ("h", $"{c.H}"), ("front_color", color), ("corner_radius", "6"),
             ("border_width", "0"), ("border_color", "r=0,g=0,b=0,a=0"), ("back_color", "r=60,g=70,b=80,a=255"),
-        });
+        }, HasResourceSlot: false);
     }
 }
 
@@ -85,5 +85,5 @@ public sealed class Ring : ILiveWidget
         ("system_data_name", c.Str("data", "Cpu_Freq")), ("system_data_flag", "1"), ("scale", "1"), ("rotate", "0"),
         ("radius", $"{Math.Min(c.W, c.H) / 2}"), ("margin", $"{Thickness(c)}"), ("lock", "1"), ("itemName", "ring"),
         ("front_color", Paint.ThemeColor(c.Str("color", "#2dd4bf"))), ("back_color", "r=60,g=70,b=80,a=255"),
-    });
+    }, HasResourceSlot: false);
 }

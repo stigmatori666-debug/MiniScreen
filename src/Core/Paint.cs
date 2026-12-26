@@ -30,11 +30,11 @@ public static class Paint
         return fonts;
     });
 
-    /// <param name="size">Размер, как в теме экрана (пункты).</param>
+    /// <param name="size">Размер, как в теме экрана: там это пиксели (проверено по фото).</param>
     public static Font LiveFont(float size) =>
         LiveFonts.Value.Families.Length > 0
-            ? new Font(LiveFonts.Value.Families[0], size * 4 / 3, GraphicsUnit.Pixel)
-            : new Font("Segoe UI", size * 4 / 3, FontStyle.Bold, GraphicsUnit.Pixel);
+            ? new Font(LiveFonts.Value.Families[0], size, GraphicsUnit.Pixel)
+            : new Font("Segoe UI", size, FontStyle.Bold, GraphicsUnit.Pixel);
 
     public static void Card(Graphics g, Rectangle r, Color color)
     {

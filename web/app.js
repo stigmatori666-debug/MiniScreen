@@ -68,7 +68,7 @@ function drag(e, box, w, i) {
     const dx = Math.round((m.clientX - sx)*scale), dy = Math.round((m.clientY - sy)*scale);
     if (resizing) {
       w.w = Math.max(10, start.w + dx); w.h = Math.max(10, start.h + dy);
-      if (w.type === 'value') w.options.size = Math.max(8, Math.round(w.h / 1.7));
+      if (w.type === 'value') w.options.size = Math.max(8, Math.round(w.h / 1.45));
     } else { w.x = start.x + dx; w.y = start.y + dy; }
     place(box, w);
   };

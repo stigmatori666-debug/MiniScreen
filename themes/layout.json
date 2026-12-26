@@ -1,195 +1,197 @@
 {
-  "width": 1024,
-  "height": 600,
-  "backgroundTop": "#03070d",
-  "backgroundBottom": "#0a1a22",
-  "widgets": [
-    {
-      "type": "aurora",
-      "x": 0,
-      "y": 0,
-      "w": 1024,
-      "h": 600,
-      "options": {}
-    },
-    {
-      "type": "panel",
-      "x": 700,
-      "y": 32,
-      "w": 300,
-      "h": 180,
-      "options": {
-        "label": "\u0421\u0415\u0422\u042C, \u041C\u0411/\u0441"
-      }
-    },
-    {
-      "type": "panel",
-      "x": 24,
-      "y": 250,
-      "w": 314,
-      "h": 320,
-      "options": {
-        "label": "\u041F\u0420\u041E\u0426\u0415\u0421\u0421\u041E\u0420",
-        "color": "#2dd4bf"
-      }
-    },
-    {
-      "type": "panel",
-      "x": 355,
-      "y": 250,
-      "w": 314,
-      "h": 320,
-      "options": {
-        "label": "\u0412\u0418\u0414\u0415\u041E\u041A\u0410\u0420\u0422\u0410",
-        "color": "#a5b4fc"
-      }
-    },
-    {
-      "type": "panel",
-      "x": 686,
-      "y": 250,
-      "w": 314,
-      "h": 320,
-      "options": {
-        "label": "\u041F\u0410\u041C\u042F\u0422\u042C",
-        "color": "#fbbf24"
-      }
-    },
-    {
-      "type": "value",
-      "x": 36,
-      "y": 6,
-      "w": 540,
-      "h": 175,
-      "options": {
-        "data": "time",
-        "size": 104
-      }
-    },
-    {
-      "type": "value",
-      "x": 46,
-      "y": 178,
-      "w": 240,
-      "h": 56,
-      "options": {
-        "data": "date",
-        "size": 30,
-        "color": "#cbe7e4"
-      }
-    },
-    {
-      "type": "value",
-      "x": 724,
-      "y": 96,
-      "w": 180,
-      "h": 95,
-      "options": {
-        "data": "Net_Down",
-        "size": 56
-      }
-    },
-    {
-      "type": "value",
-      "x": 46,
-      "y": 312,
-      "w": 240,
-      "h": 135,
-      "options": {
-        "data": "Cpu_Freq",
-        "size": 80
-      }
-    },
-    {
-      "type": "value",
-      "x": 377,
-      "y": 312,
-      "w": 240,
-      "h": 135,
-      "options": {
-        "data": "Gpu_Load",
-        "size": 80
-      }
-    },
-    {
-      "type": "value",
-      "x": 708,
-      "y": 312,
-      "w": 240,
-      "h": 135,
-      "options": {
-        "data": "Memory_Load",
-        "size": 80
-      }
-    },
-    {
-      "type": "bar",
-      "x": 46,
-      "y": 456,
-      "w": 270,
-      "h": 20,
-      "options": {
-        "data": "Cpu_Freq",
-        "color": "#2dd4bf"
-      }
-    },
-    {
-      "type": "bar",
-      "x": 377,
-      "y": 456,
-      "w": 270,
-      "h": 20,
-      "options": {
-        "data": "Gpu_Load",
-        "color": "#a5b4fc"
-      }
-    },
-    {
-      "type": "bar",
-      "x": 708,
-      "y": 456,
-      "w": 270,
-      "h": 20,
-      "options": {
-        "data": "Memory_Load",
-        "color": "#fbbf24"
-      }
-    },
-    {
-      "type": "value",
-      "x": 377,
-      "y": 496,
-      "w": 120,
-      "h": 55,
-      "options": {
-        "data": "GPU_Temp",
-        "size": 32,
-        "color": "#cbe7e4"
-      }
-    },
-    {
-      "type": "value",
-      "x": 708,
-      "y": 496,
-      "w": 180,
-      "h": 55,
-      "options": {
-        "data": "Memory_Used",
-        "size": 32,
-        "color": "#cbe7e4"
-      }
-    },
-    {
-      "type": "value",
-      "x": 320,
-      "y": 186,
-      "w": 370,
-      "h": 50,
-      "options": {
-        "data": "Message",
-        "size": 26,
-        "color": "#fbbf24"
-      }
-    }
-  ]
+    "width":  1024,
+    "height":  600,
+    "backgroundTop":  "#03070d",
+    "backgroundBottom":  "#0a1a22",
+    "widgets":  [
+                    {
+                        "type":  "aurora",
+                        "x":  0,
+                        "y":  0,
+                        "w":  1024,
+                        "h":  600,
+                        "options":  {
+
+                                    }
+                    },
+                    {
+                        "type":  "panel",
+                        "x":  700,
+                        "y":  32,
+                        "w":  300,
+                        "h":  180,
+                        "options":  {
+                                        "label":  "СЕТЬ, МБ/с"
+                                    }
+                    },
+                    {
+                        "type":  "panel",
+                        "x":  24,
+                        "y":  250,
+                        "w":  314,
+                        "h":  320,
+                        "options":  {
+                                        "label":  "ПРОЦЕССОР",
+                                        "color":  "#2dd4bf"
+                                    }
+                    },
+                    {
+                        "type":  "panel",
+                        "x":  355,
+                        "y":  250,
+                        "w":  314,
+                        "h":  320,
+                        "options":  {
+                                        "label":  "ВИДЕОКАРТА",
+                                        "color":  "#a5b4fc"
+                                    }
+                    },
+                    {
+                        "type":  "panel",
+                        "x":  686,
+                        "y":  250,
+                        "w":  314,
+                        "h":  320,
+                        "options":  {
+                                        "label":  "ПАМЯТЬ",
+                                        "color":  "#fbbf24"
+                                    }
+                    },
+                    {
+                        "type":  "value",
+                        "x":  36,
+                        "y":  -20,
+                        "w":  540,
+                        "h":  190,
+                        "options":  {
+                                        "data":  "time",
+                                        "size":  128
+                                    }
+                    },
+                    {
+                        "type":  "value",
+                        "x":  46,
+                        "y":  167,
+                        "w":  240,
+                        "h":  58,
+                        "options":  {
+                                        "data":  "date",
+                                        "size":  40,
+                                        "color":  "#cbe7e4"
+                                    }
+                    },
+                    {
+                        "type":  "value",
+                        "x":  724,
+                        "y":  75,
+                        "w":  180,
+                        "h":  108,
+                        "options":  {
+                                        "data":  "Net_Down",
+                                        "size":  74
+                                    }
+                    },
+                    {
+                        "type":  "value",
+                        "x":  46,
+                        "y":  282,
+                        "w":  240,
+                        "h":  154,
+                        "options":  {
+                                        "data":  "Cpu_Freq",
+                                        "size":  106
+                                    }
+                    },
+                    {
+                        "type":  "value",
+                        "x":  377,
+                        "y":  282,
+                        "w":  240,
+                        "h":  154,
+                        "options":  {
+                                        "data":  "Gpu_Load",
+                                        "size":  106
+                                    }
+                    },
+                    {
+                        "type":  "value",
+                        "x":  708,
+                        "y":  282,
+                        "w":  240,
+                        "h":  154,
+                        "options":  {
+                                        "data":  "Memory_Load",
+                                        "size":  106
+                                    }
+                    },
+                    {
+                        "type":  "bar",
+                        "x":  46,
+                        "y":  456,
+                        "w":  270,
+                        "h":  20,
+                        "options":  {
+                                        "data":  "Cpu_Freq",
+                                        "color":  "#2dd4bf"
+                                    }
+                    },
+                    {
+                        "type":  "bar",
+                        "x":  377,
+                        "y":  456,
+                        "w":  270,
+                        "h":  20,
+                        "options":  {
+                                        "data":  "Gpu_Load",
+                                        "color":  "#a5b4fc"
+                                    }
+                    },
+                    {
+                        "type":  "bar",
+                        "x":  708,
+                        "y":  456,
+                        "w":  270,
+                        "h":  20,
+                        "options":  {
+                                        "data":  "Memory_Load",
+                                        "color":  "#fbbf24"
+                                    }
+                    },
+                    {
+                        "type":  "value",
+                        "x":  377,
+                        "y":  484,
+                        "w":  120,
+                        "h":  62,
+                        "options":  {
+                                        "data":  "GPU_Temp",
+                                        "size":  42,
+                                        "color":  "#cbe7e4"
+                                    }
+                    },
+                    {
+                        "type":  "value",
+                        "x":  708,
+                        "y":  484,
+                        "w":  180,
+                        "h":  62,
+                        "options":  {
+                                        "data":  "Memory_Used",
+                                        "size":  42,
+                                        "color":  "#cbe7e4"
+                                    }
+                    },
+                    {
+                        "type":  "value",
+                        "x":  320,
+                        "y":  176,
+                        "w":  370,
+                        "h":  50,
+                        "options":  {
+                                        "data":  "Message",
+                                        "size":  34,
+                                        "color":  "#fbbf24"
+                                    }
+                    }
+                ]
 }

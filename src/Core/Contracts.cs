@@ -36,8 +36,9 @@ public interface IOutput
     void Send(IReadOnlyDictionary<string, object> data);
 }
 
-/// <summary>Элемент файла темы экрана. NeedsFont — к нему нужен файл шрифта.</summary>
-public sealed record ThemeElement(IReadOnlyList<(string Key, string Value)> Properties, bool NeedsFont = false);
+/// <summary>Элемент файла темы экрана. NeedsFont — к нему нужен файл шрифта;
+/// у колец и полосок в файле нет поля вложения (HasResourceSlot = false).</summary>
+public sealed record ThemeElement(IReadOnlyList<(string Key, string Value)> Properties, bool NeedsFont = false, bool HasResourceSlot = true);
 
 /// <summary>Настройка элемента в редакторе. Kind: text, number, color, select.</summary>
 public sealed record Field(string Key, string Title, string Kind, object Default, IReadOnlyList<Choice>? Choices = null);

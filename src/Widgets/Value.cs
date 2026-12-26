@@ -31,7 +31,10 @@ public sealed class Value : ILiveWidget
     {
         using var font = Paint.LiveFont(Size(c));
         using var brush = new SolidBrush(Paint.Parse(c.Str("color", "#ffffff")));
-        g.DrawString(Item(c).Text(frame.Data), font, brush, c.X, c.Y);
+        // Экран ставит текст ниже и правее, чем GDI+; поправка подобрана по фото экрана.
+        var size = Size(c);
+        g.DrawString(Item(c).Text(frame.Data), font, brush, c.X + 0.05f * size, c.Y + 0.285f * size,
+            StringFormat.GenericTypographic);
     }
 
     public ThemeElement ToScreen(WidgetConfig c) => new(new[]

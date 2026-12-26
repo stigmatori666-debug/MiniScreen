@@ -42,12 +42,17 @@ public static class ScreenTheme
         });
 
         var fontSent = false;
+        var ids = new Dictionary<string, int> { ["7"] = 1 }; // номера у экрана свои для каждого типа
         for (var i = 0; i < live.Count; i++)
         {
             var element = live[i];
             var needsFont = element.NeedsFont && !fontSent;
             fontSent |= needsFont;
-            Element(file, needsFont ? fontFile : null, element.Properties.Append(("id", $"{i + 2}")).ToArray());
+            var type = element.Properties.First(p => p.Key == "type").Value;
+            ids[type] = ids.GetValueOrDefault(type) + 1;
+            var properties = element.Properties.Append(("id", $"{ids[type]}")).ToArray();
+            if (element.HasResourceSlot) Element(file, needsFont ? fontFile : null, properties);
+            else file.Write(Protocol.EncodeMap(properties));
         }
         return file.ToArray();
     }

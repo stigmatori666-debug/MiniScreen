@@ -65,6 +65,9 @@ public static class SelfTest
             var file = ScreenTheme.Build(engine, layout, new byte[] { 1, 2, 3 });
             return Encoding.ASCII.GetString(file, 0, 10) == "Author:SYK" && file.Length > 1000;
         });
+        Check("после полосок и колец нет поля вложения", () =>
+            engine.Widgets.Values.OfType<ILiveWidget>().All(w =>
+                w.ToScreen(new WidgetConfig { Type = w.Type }).HasResourceSlot == (w.Type == "value")));
         Check("макет переживает сохранение в JSON", () =>
             JsonSerializer.Deserialize<Layout>(JsonSerializer.Serialize(layout, Engine.Json), Engine.Json)!
                 .Widgets.Count == layout.Widgets.Count);
