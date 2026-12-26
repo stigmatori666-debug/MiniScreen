@@ -122,8 +122,11 @@ app.MapPost("/api/images", async (HttpRequest request, string name) =>
 // Сообщение на экран: им может пользоваться любой скрипт на этом компьютере (см. say.ps1).
 app.MapPost("/api/message", async (HttpRequest request) =>
 {
-    engine.SetMessage((await Body<MessageBody>(request)).Text ?? "");
-    var shown = engine.Layouts.All.Any(l => l.Layout.Widgets.Any(w => w.Type == "value" && w.Str("data", "") == "Message"));
+    var message = await Body<MessageBody>(request);
+    var claude = message.From == "claude";
+    engine.SetMessage(message.Text ?? "", claude);
+    var key = claude ? "Claude" : "Message";
+    var shown = engine.Layouts.All.Any(l => l.Layout.Widgets.Any(w => w.Type == "value" && w.Str("data", "") == key));
     return Results.Json(new { shown }, Engine.Json);
 });
 
@@ -155,4 +158,4 @@ app.Run();
 return 0;
 
 internal sealed record ScreenAction(string Action, string? Value);
-internal sealed record MessageBody(string? Text);
+internal sealed record MessageBody(string? Text, string? From);

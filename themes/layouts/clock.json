@@ -6,6 +6,7 @@
     { "type": "aurora", "x": 0, "y": 0, "w": 1024, "h": 600, "options": { "color1": "#f472b6", "color2": "#8b5cf6", "color3": "#38bdf8", "shape": 4 } },
     { "type": "value", "x": 72, "y": 20, "w": 720, "h": 348, "options": { "data": "time", "size": 240, "color": "#ffffff" } },
     { "type": "value", "x": 370, "y": 372, "w": 168, "h": 81, "options": { "data": "date", "size": 56, "color": "#e9d5ff" } },
-    { "type": "value", "x": 60, "y": 478, "w": 120, "h": 58, "options": { "data": "Message", "size": 40, "color": "#fbbf24" } }
+    { "type": "value", "x": 60, "y": 478, "w": 120, "h": 58, "options": { "data": "Message", "size": 40, "color": "#fbbf24" } },
+    { "type": "value", "x": 60, "y": 544, "w": 904, "h": 46, "options": { "data": "Claude", "size": 32, "color": "#f0a58a" } }
   ]
 }

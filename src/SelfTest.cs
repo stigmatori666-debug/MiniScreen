@@ -82,6 +82,12 @@ public static class SelfTest
         Check("после полосок и колец нет поля вложения", () =>
             engine.Widgets.Values.OfType<ILiveWidget>().All(w =>
                 w.ToScreen(new WidgetConfig { Type = w.Type }).All(e => e.HasResourceSlot == (w.Type == "value"))));
+        Check("строка Claude отдельная и со временем", () =>
+        {
+            engine.SetMessage("проверка", claude: true);
+            var data = engine.Data;
+            return ((string)data["claude"]).StartsWith("Claude ") && (string)data["message"] == " ";
+        });
         Check("макет переживает сохранение в JSON", () =>
             JsonSerializer.Deserialize<Layout>(JsonSerializer.Serialize(layout, Engine.Json), Engine.Json)!
                 .Widgets.Count == layout.Widgets.Count);

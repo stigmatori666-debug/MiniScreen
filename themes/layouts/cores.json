@@ -12,6 +12,7 @@
     { "type": "value", "x": 385, "y": 62, "w": 300, "h": 145, "options": { "data": "GPU_Temp", "size": 100, "color": "#ffffff" } },
     { "type": "value", "x": 716, "y": 62, "w": 300, "h": 145, "options": { "data": "Memory_Load", "size": 100, "color": "#ffffff" } },
     { "type": "value", "x": 262, "y": 266, "w": 102, "h": 49, "options": { "data": "Cores_Busy", "size": 34, "color": "#38bdf8" } },
-    { "type": "cores", "x": 48, "y": 336, "w": 928, "h": 218, "options": { "color": "#38bdf8", "columns": 2 } }
+    { "type": "cores", "x": 48, "y": 336, "w": 928, "h": 218, "options": { "color": "#38bdf8", "columns": 2 } },
+    { "type": "value", "x": 24, "y": 568, "w": 976, "h": 33, "options": { "data": "Claude", "size": 19, "color": "#f0a58a" } }
   ]
 }

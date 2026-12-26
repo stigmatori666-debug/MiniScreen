@@ -27,6 +27,7 @@ public sealed class Engine : IDisposable
     private readonly object _lock = new();
     private readonly Timer? _timer;
     private string _message = "";
+    private string _claude = "";
     private int _busy;
 
     public IReadOnlyDictionary<string, IWidget> Widgets { get; } =
@@ -47,15 +48,24 @@ public sealed class Engine : IDisposable
 
     public Dictionary<string, object> Data { get { lock (_lock) return new(_data); } }
 
-    /// <summary>Текст для элементов «Сообщение»; пустая строка убирает его.</summary>
-    public void SetMessage(string text)
+    /// <summary>Текст для элементов «Сообщение» и «Строка Claude»; пустой убирает его.</summary>
+    public void SetMessage(string text, bool claude = false)
     {
-        if (text.Length > 120) throw new ArgumentException("Сообщение длиннее 120 знаков");
+        if (text.Length > (claude ? 90 : 120)) throw new ArgumentException("Слишком длинное сообщение");
+        text = text.ReplaceLineEndings(" ");
         lock (_lock)
         {
-            _message = text.ReplaceLineEndings(" ");
-            _data["message"] = _message.Length == 0 ? " " : _message;
+            // У строки Claude есть время записи, чтобы было видно, насколько она свежая.
+            if (claude) _claude = text.Length == 0 ? "" : $"Claude {DateTime.Now:HH:mm}: {text}";
+            else _message = text;
+            PutMessages();
         }
+    }
+
+    private void PutMessages()
+    {
+        _data["message"] = _message.Length == 0 ? " " : _message;
+        _data["claude"] = _claude.Length == 0 ? " " : _claude;
     }
 
     public static Layout Validate(Layout layout)
@@ -89,7 +99,7 @@ public sealed class Engine : IDisposable
             {
                 _data.Clear();
                 foreach (var (key, value) in fresh) _data[key] = value;
-                _data["message"] = _message.Length == 0 ? " " : _message;
+                PutMessages();
             }
             var snapshot = Data;
             foreach (var output in _outputs)

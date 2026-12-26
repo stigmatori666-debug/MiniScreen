@@ -52,6 +52,8 @@ public static class DataCatalog
         new("Net_Up", "Скорость отдачи, МБ/с", "0.00", d => Number(d, "net.up", "0.00", "")),
         new("Message", "Сообщение", "Здесь будет сообщение",
             d => d.TryGetValue("message", out var m) ? (string)m : " "),
+        new("Claude", "Строка Claude", "Claude 22:30: здесь мои сообщения",
+            d => d.TryGetValue("claude", out var m) ? (string)m : " "),
         // Нужны штатным темам экрана; своих датчиков пока нет.
         new("Cpu_Temp", "Температура процессора", "--", d => Number(d, "cpu.temp", "0", "℃"), false),
         new("Cpu_Fan", "Вентилятор процессора", "--", d => Number(d, "cpu.fan", "0", "RPM"), false),

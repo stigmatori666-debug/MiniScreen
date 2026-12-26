@@ -193,6 +193,7 @@
                                         "size":  34,
                                         "color":  "#fbbf24"
                                     }
-                    }
+                    },
+    { "type": "value", "x": 24, "y": 564, "w": 976, "h": 36, "options": { "data": "Claude", "size": 22, "color": "#f0a58a" } }
                 ]
 }
