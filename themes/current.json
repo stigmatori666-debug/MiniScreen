@@ -1,0 +1,21 @@
+{
+  "width": 1024,
+  "height": 600,
+  "backgroundTop": "#0b1020",
+  "backgroundBottom": "#1e2f55",
+  "widgets": [
+    { "type": "clock", "x": 36, "y": 20, "w": 520, "h": 150 },
+    { "type": "text", "x": 640, "y": 44, "w": 360, "h": 110,
+      "options": { "size": 24, "color": "#b8c4e0", "text": "↓ {net.down:0.00} МБ/с\n↑ {net.up:0.00} МБ/с\nGPU {gpu.power:0} Вт" } },
+    { "type": "ring", "x": 24, "y": 190, "w": 312, "h": 240,
+      "options": { "key": "cpu.load", "label": "CPU", "color": "#38bdf8" } },
+    { "type": "ring", "x": 356, "y": 190, "w": 312, "h": 240,
+      "options": { "key": "gpu.load", "label": "GPU", "color": "#4ade80", "footer": "{gpu.temp:0}°C · {gpu.vram.used:0.0} ГБ" } },
+    { "type": "ring", "x": 688, "y": 190, "w": 312, "h": 240,
+      "options": { "key": "ram.load", "label": "RAM", "color": "#f472b6", "footer": "{ram.used:0.0} из {ram.total:0} ГБ" } },
+    { "type": "graph", "x": 24, "y": 448, "w": 478, "h": 134,
+      "options": { "key": "cpu.load", "max": 100, "label": "Процессор, 2 мин", "color": "#38bdf8" } },
+    { "type": "graph", "x": 522, "y": 448, "w": 478, "h": 134,
+      "options": { "key": "gpu.load", "max": 100, "label": "Видеокарта, 2 мин", "color": "#4ade80" } }
+  ]
+}

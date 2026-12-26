@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мини-экран</title>
+<style>
+  body { margin:0; background:#111318; color:#e6e8ee; font:14px "Segoe UI",sans-serif; }
+  main { display:flex; flex-wrap:wrap; gap:16px; padding:16px; align-items:flex-start; }
+  #stage { position:relative; flex:1 1 520px; max-width:1024px; user-select:none; }
+  #stage img { width:100%; display:block; border-radius:8px; }
+  .box { position:absolute; border:1px dashed transparent; cursor:move; touch-action:none; }
+  .box:hover { border-color:#8ab4ff; }
+  .box.sel { border:2px solid #8ab4ff; }
+  aside { flex:1 1 280px; max-width:420px; display:flex; flex-direction:column; gap:8px; }
+  textarea { width:100%; box-sizing:border-box; height:260px; background:#1b1e26; color:inherit; border:1px solid #333a48; border-radius:6px; font:12px Consolas,monospace; }
+  button, select { background:#2a3142; color:inherit; border:1px solid #3b455c; border-radius:6px; padding:6px 12px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  #status { color:#ffb86b; min-height:1.2em; }
+</style>
+</head>
+<body>
+<main>
+  <div id="stage"><img id="frame" alt="Предпросмотр экрана" draggable="false"></div>
+  <aside>
+    <div class="row">
+      <select id="type" aria-label="Тип элемента"></select>
+      <button id="add">Добавить</button>
+      <button id="remove">Удалить выбранный</button>
+    </div>
+    <div>Настройки выбранного элемента (перетащите его мышью, чтобы передвинуть):</div>
+    <textarea id="editor" spellcheck="false"></textarea>
+    <div class="row"><button id="apply">Применить</button></div>
+    <div id="status" role="status"></div>
+  </aside>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let theme, selected = -1;
+
+async function save() {
+  const r = await fetch('api/theme', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(theme)});
+  $('status').textContent = r.ok ? '' : 'Не сохранилось: ' + await r.text();
+  refresh();
+}
+function refresh() {
+  const next = new Image();
+  next.onload = () => $('frame').src = next.src;
+  next.src = 'frame.png?' + Date.now();
+}
+function place(box, w) {
+  Object.assign(box.style, {
+    left: 100*w.x/theme.width+'%', top: 100*w.y/theme.height+'%',
+    width: 100*w.w/theme.width+'%', height: 100*w.h/theme.height+'%'});
+}
+function select(i) {
+  selected = i;
+  document.querySelectorAll('.box').forEach((b, n) => b.classList.toggle('sel', n === i));
+  $('editor').value = i < 0 ? '' : JSON.stringify(theme.widgets[i], null, 2);
+}
+function draw() {
+  document.querySelectorAll('.box').forEach(b => b.remove());
+  theme.widgets.forEach((w, i) => {
+    const box = document.createElement('div');
+    box.className = 'box'; box.title = w.type; place(box, w);
+    box.onpointerdown = e => {
+      select(i);
+      const scale = theme.width / $('stage').clientWidth, sx = e.clientX, sy = e.clientY, x = w.x, y = w.y;
+      box.setPointerCapture(e.pointerId);
+      box.onpointermove = m => {
+        w.x = Math.round(x + (m.clientX - sx)*scale); w.y = Math.round(y + (m.clientY - sy)*scale); place(box, w);
+      };
+      box.onpointerup = () => { box.onpointermove = null; if (w.x !== x || w.y !== y) { select(i); save(); } };
+    };
+    $('stage').appendChild(box);
+  });
+  select(selected < theme.widgets.length ? selected : -1);
+}
+$('apply').onclick = () => {
+  if (selected < 0) return;
+  try { theme.widgets[selected] = JSON.parse($('editor').value); }
+  catch (e) { $('status').textContent = 'Ошибка в настройках: ' + e.message; return; }
+  draw(); save();
+};
+$('add').onclick = () => {
+  theme.widgets.push({type:$('type').value, x:40, y:40, w:300, h:150, options:{}});
+  selected = theme.widgets.length - 1; draw(); save();
+};
+$('remove').onclick = () => {
+  if (selected < 0) return;
+  theme.widgets.splice(selected, 1); selected = -1; draw(); save();
+};
+(async () => {
+  theme = await (await fetch('api/theme')).json();
+  for (const t of await (await fetch('api/widgets')).json()) $('type').add(new Option(t, t));
+  draw(); refresh(); setInterval(refresh, 1000);
+})();
+</script>
+</body>
+</html>
