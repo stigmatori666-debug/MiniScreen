@@ -16,6 +16,8 @@ public sealed class ScreenLink : IOutput
     private readonly object _lock = new();
     private readonly List<byte> _incoming = new();
     private ComPort? _port;
+    private readonly Dictionary<string, uint> _sent = new(); // что уже лежит на экране с этого запуска
+    private static readonly int Pause = int.TryParse(Environment.GetEnvironmentVariable("MINIPC_PAUSE"), out var p) ? p : 300;
 
     public string Name => "screen";
     public string Status { get; private set; } = "Не подключён";
@@ -81,18 +83,25 @@ public sealed class ScreenLink : IOutput
         {
             if (_port is null) throw new ArgumentException("Сначала подключите экран");
             var path = $"/data/theme/{width}x{height}/{name}.Theme";
+            var crc = Protocol.Crc32(file);
+            if (_sent.TryGetValue(path, out var sent) && sent == crc && Themes.Contains(path))
+            {
+                Do(Command.SelectTheme, Encoding.UTF8.GetBytes(path)); // ничего не изменилось
+                return;
+            }
             var step = "начало";
             try
             {
                 _port.Write(Protocol.AbortTransfer);
-                Thread.Sleep(1000); // PC Monitor тоже выдерживает паузу перед передачей
+                Thread.Sleep(Pause); // PC Monitor тоже выдерживает паузу перед передачей
                 Request(Command.BeginUpload, Protocol.EncodeMap(new[] { (path, file.Length.ToString(CultureInfo.InvariantCulture)) }));
                 step = "передача файла";
                 for (var at = 0; at < file.Length; at += 4095)
                     _port.Write(file.AsSpan(at, Math.Min(4095, file.Length - at)).ToArray());
-                Thread.Sleep(1000); // иначе экран принимает команду за продолжение файла
+                Thread.Sleep(Pause); // иначе экран принимает команду за продолжение файла
                 step = "проверка файла экраном";
-                Request(Command.EndUpload, Protocol.EncodeMap(new[] { (path, Protocol.Crc32(file).ToString(CultureInfo.InvariantCulture)) }));
+                Request(Command.EndUpload, Protocol.EncodeMap(new[] { (path, crc.ToString(CultureInfo.InvariantCulture)) }));
+                _sent[path] = crc;
                 step = "включение темы";
                 Request(Command.SelectTheme, Encoding.UTF8.GetBytes(path));
                 if (!Themes.Contains(path)) Themes = Themes.Append(path).OrderBy(k => k).ToArray();
@@ -120,7 +129,7 @@ public sealed class ScreenLink : IOutput
         _port!.Write(Protocol.Build(command, payload));
         var buffer = new byte[4096];
         var timer = Stopwatch.StartNew();
-        while (timer.ElapsedMilliseconds < (command == Command.EndUpload ? 15000 : 2000))
+        while (timer.ElapsedMilliseconds < (command == Command.EndUpload ? 6000 : 2000))
         {
             while (Protocol.TryParse(_incoming) is { } message)
                 if (message.Direction == 2 && message.Command == command) return message;
