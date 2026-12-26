@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using MiniScreen.Core;
+using MiniScreen.Device;
 
 var root = Directory.GetCurrentDirectory();
 var builder = WebApplication.CreateBuilder(args);
@@ -57,5 +58,29 @@ app.MapPost("/api/theme", async (HttpRequest request) =>
     catch (Exception e) when (e is JsonException or ArgumentException) { return Results.BadRequest(e.Message); }
 });
 
+var screen = engine.Output<ScreenLink>();
+object ScreenState() => new { screen.Connected, screen.Status, screen.Themes };
+app.MapGet("/api/screen", () => Results.Json(ScreenState(), Engine.Json));
+app.MapPost("/api/screen", async (HttpRequest request) =>
+{
+    if (!request.HasJsonContentType()) return Results.BadRequest("Нужен JSON");
+    try
+    {
+        var body = await JsonSerializer.DeserializeAsync<ScreenAction>(request.Body, Engine.Json);
+        switch (body!.Action)
+        {
+            case "connect": screen.Connect(); break;
+            case "disconnect": screen.Disconnect(); break;
+            case "theme": screen.SelectTheme(body.Value ?? ""); break;
+            case "brightness": screen.SetBrightness(int.Parse(body.Value ?? "")); break;
+            default: return Results.BadRequest("Неизвестное действие");
+        }
+        return Results.Json(ScreenState(), Engine.Json);
+    }
+    catch (Exception e) when (e is JsonException or ArgumentException or FormatException) { return Results.BadRequest(e.Message); }
+});
+
 Console.WriteLine("Предпросмотр: http://127.0.0.1:5599");
 app.Run();
+
+internal sealed record ScreenAction(string Action, string? Value);

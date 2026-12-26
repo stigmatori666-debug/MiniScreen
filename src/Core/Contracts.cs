@@ -20,11 +20,11 @@ public interface IWidget
     void Draw(Graphics g, WidgetConfig config, Frame frame);
 }
 
-/// <summary>Куда отдавать готовый кадр (настоящий экран, файл и т.п.).</summary>
+/// <summary>Куда раз в секунду отдавать свежие показания (настоящий экран, файл и т.п.).</summary>
 public interface IOutput
 {
     string Name { get; }
-    void Send(Bitmap frame);
+    void Send(IReadOnlyDictionary<string, object> data);
 }
 
 /// <summary>Данные для отрисовки одного кадра.</summary>

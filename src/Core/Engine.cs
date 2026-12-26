@@ -43,6 +43,8 @@ public sealed class Engine : IDisposable
 
     private string ThemePath => Path.Combine(_root, "themes", "current.json");
 
+    public T Output<T>() where T : IOutput => _outputs.OfType<T>().First();
+
     public IEnumerable<string> WidgetTypes => _widgets.Keys.OrderBy(k => k);
 
     public Theme Theme { get { lock (_lock) return _theme; } }
@@ -101,11 +103,10 @@ public sealed class Engine : IDisposable
                     while (queue.Count > HistoryLength) queue.Dequeue();
                 }
             }
-            if (_outputs.Count == 0) return;
-            using var frame = Render();
+            var snapshot = Data;
             foreach (var output in _outputs)
             {
-                try { output.Send(frame); }
+                try { output.Send(snapshot); }
                 catch (Exception e) { Console.Error.WriteLine($"Вывод {output.Name}: {e.Message}"); }
             }
         }

@@ -24,6 +24,12 @@
   <div id="stage"><img id="frame" alt="Предпросмотр экрана" draggable="false"></div>
   <aside>
     <div class="row">
+      <button id="connect">Подключить экран</button>
+      <select id="screenTheme" aria-label="Тема на экране" hidden></select>
+    </div>
+    <label id="lightRow" hidden>Яркость экрана <input id="light" type="range" min="5" max="100" value="11"></label>
+    <div id="screenStatus" role="status"></div>
+    <div class="row">
       <select id="type" aria-label="Тип элемента"></select>
       <button id="add">Добавить</button>
       <button id="remove">Удалить выбранный</button>
@@ -90,6 +96,25 @@ $('remove').onclick = () => {
   if (selected < 0) return;
   theme.widgets.splice(selected, 1); selected = -1; draw(); save();
 };
+let connected = false;
+function showScreen(s) {
+  connected = s.connected;
+  $('screenStatus').textContent = s.status;
+  $('connect').textContent = connected ? 'Отключить экран' : 'Подключить экран';
+  $('screenTheme').hidden = $('lightRow').hidden = !connected;
+  if ($('screenTheme').options.length !== s.themes.length + 1) {
+    $('screenTheme').replaceChildren(new Option('Тема на экране…', ''), ...s.themes.map(t => new Option(t.split('/').pop().replace('.Theme',''), t)));
+  }
+}
+async function screenDo(action, value) {
+  const r = await fetch('api/screen', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action, value})});
+  if (r.ok) showScreen(await r.json()); else $('screenStatus').textContent = await r.text();
+}
+$('connect').onclick = () => screenDo(connected ? 'disconnect' : 'connect');
+$('screenTheme').onchange = e => e.target.value && screenDo('theme', e.target.value);
+$('light').onchange = e => screenDo('brightness', e.target.value);
+setInterval(async () => showScreen(await (await fetch('api/screen')).json()), 3000);
+
 (async () => {
   theme = await (await fetch('api/theme')).json();
   for (const t of await (await fetch('api/widgets')).json()) $('type').add(new Option(t, t));
