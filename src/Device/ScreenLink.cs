@@ -23,6 +23,12 @@ public sealed class ScreenLink : IOutput
 
     public void Connect()
     {
+        // После обрыва связи экран иногда отвечает только со второй-третьей попытки.
+        for (var attempt = 0; attempt < 3 && !Connected; attempt++) TryConnect();
+    }
+
+    private void TryConnect()
+    {
         lock (_lock)
         {
             if (_port is not null) return;
