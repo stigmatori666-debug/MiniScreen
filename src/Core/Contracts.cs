@@ -4,8 +4,8 @@ using System.Text.Json;
 
 namespace MiniScreen.Core;
 
-// Три точки расширения. Новый модуль = новый файл с классом, который реализует
-// один из интерфейсов: он подхватывается сам (см. Modules.cs), остальной код не меняется.
+// Точки расширения. Новый модуль = новый файл с классом, реализующим один из интерфейсов:
+// он подхватывается сам (Modules.cs), редактор строит для него настройки по Fields.
 
 /// <summary>Источник данных: кладёт значения в общий словарь под ключами вида "cpu.load".</summary>
 public interface ISensor
@@ -13,24 +13,39 @@ public interface ISensor
     void Read(IDictionary<string, object> data);
 }
 
-/// <summary>Элемент на экране.</summary>
+/// <summary>Элемент фона: рисуется на компьютере и на экране остаётся неподвижным.</summary>
 public interface IWidget
 {
     string Type { get; }
+    string Title { get; }
+    (int W, int H) DefaultSize { get; }
+    IReadOnlyList<Field> Fields { get; }
     void Draw(Graphics g, WidgetConfig config, Frame frame);
 }
 
-/// <summary>Куда раз в секунду отдавать свежие показания (настоящий экран, файл и т.п.).</summary>
+/// <summary>Живой элемент: на компьютере только предпросмотр, на экране его обновляет сам экран.</summary>
+public interface ILiveWidget : IWidget
+{
+    ThemeElement ToScreen(WidgetConfig config);
+}
+
+/// <summary>Куда раз в секунду отдавать свежие показания.</summary>
 public interface IOutput
 {
     string Name { get; }
     void Send(IReadOnlyDictionary<string, object> data);
 }
 
+/// <summary>Элемент файла темы экрана. NeedsFont — к нему нужен файл шрифта.</summary>
+public sealed record ThemeElement(IReadOnlyList<(string Key, string Value)> Properties, bool NeedsFont = false);
+
+/// <summary>Настройка элемента в редакторе. Kind: text, number, color, select.</summary>
+public sealed record Field(string Key, string Title, string Kind, object Default, IReadOnlyList<Choice>? Choices = null);
+
+public sealed record Choice(string Value, string Title);
+
 /// <summary>Данные для отрисовки одного кадра.</summary>
-public sealed record Frame(
-    IReadOnlyDictionary<string, object> Data,
-    IReadOnlyDictionary<string, float[]> History);
+public sealed record Frame(IReadOnlyDictionary<string, object> Data, string Root);
 
 public sealed class WidgetConfig
 {
@@ -48,13 +63,12 @@ public sealed class WidgetConfig
         Options.TryGetValue(key, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : fallback;
 }
 
-public sealed class Theme
+/// <summary>Макет экрана — то, что сохраняется в themes/layout.json.</summary>
+public sealed class Layout
 {
     public int Width { get; set; } = 1024;
     public int Height { get; set; } = 600;
-    public string BackgroundTop { get; set; } = "#0b1020";
-    public string BackgroundBottom { get; set; } = "#1b2a4a";
-    /// <summary>Имя картинки из папки assets (необязательно).</summary>
-    public string? BackgroundImage { get; set; }
+    public string BackgroundTop { get; set; } = "#03070d";
+    public string BackgroundBottom { get; set; } = "#0a1a22";
     public List<WidgetConfig> Widgets { get; set; } = new();
 }

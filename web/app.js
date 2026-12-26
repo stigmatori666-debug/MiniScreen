@@ -1,0 +1,214 @@
+'use strict';
+const $ = id => document.getElementById(id);
+let layout, types = {}, images = [], selected = -1, connected = false;
+const history = [];
+
+async function send(url, options) {
+  const r = await fetch(url, options);
+  if (!r.ok) throw new Error(await r.text() || r.status);
+  return r;
+}
+const post = (url, body) => send(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+const fail = e => $('error').textContent = e.message;
+
+// ── макет ──
+let saved;
+async function save() {
+  const now = JSON.stringify(layout);
+  if (now === saved) return;
+  history.push(saved); if (history.length > 100) history.shift();
+  saved = now; $('undo').disabled = false; $('error').textContent = '';
+  try { await post('api/layout', layout); } catch (e) { fail(e); }
+  refresh();
+}
+async function undo() {
+  if (!history.length) return;
+  saved = history.pop(); layout = JSON.parse(saved); $('undo').disabled = !history.length;
+  draw(); select(-1);
+  try { await post('api/layout', layout); } catch (e) { fail(e); }
+  refresh();
+}
+let loading = false;
+function refresh() {
+  if (loading) return;
+  loading = true;
+  const next = new Image();
+  next.onload = () => { $('frame').src = next.src; loading = false; };
+  next.onerror = () => loading = false;
+  next.src = 'preview.png?' + Date.now();
+}
+
+// ── элементы поверх предпросмотра ──
+function place(box, w) {
+  Object.assign(box.style, {
+    left:100*w.x/layout.width+'%', top:100*w.y/layout.height+'%',
+    width:100*w.w/layout.width+'%', height:100*w.h/layout.height+'%'});
+}
+function draw() {
+  document.querySelectorAll('.box').forEach(b => b.remove());
+  const order = layout.widgets.map((w, i) => i)
+    .sort((a, b) => !!types[layout.widgets[a].type]?.live - !!types[layout.widgets[b].type]?.live);
+  for (const i of order) {
+    const w = layout.widgets[i], box = document.createElement('div');
+    box.className = 'box' + (i === selected ? ' sel' : '');
+    box.dataset.i = i; box.title = types[w.type]?.title ?? w.type;
+    place(box, w);
+    box.onpointerdown = e => drag(e, box, w, i);
+    $('stage').appendChild(box);
+  }
+}
+function drag(e, box, w, i) {
+  e.preventDefault();
+  const rect = box.getBoundingClientRect();
+  const resizing = i === selected && e.clientX > rect.right - 10 && e.clientY > rect.bottom - 10;
+  select(i);
+  const scale = layout.width / $('stage').clientWidth, start = {...w}, sx = e.clientX, sy = e.clientY;
+  box.setPointerCapture(e.pointerId);
+  box.onpointermove = m => {
+    const dx = Math.round((m.clientX - sx)*scale), dy = Math.round((m.clientY - sy)*scale);
+    if (resizing) {
+      w.w = Math.max(10, start.w + dx); w.h = Math.max(10, start.h + dy);
+      if (w.type === 'value') w.options.size = Math.max(8, Math.round(w.h / 1.7));
+    } else { w.x = start.x + dx; w.y = start.y + dy; }
+    place(box, w);
+  };
+  box.onpointerup = () => { box.onpointermove = null; select(i); save(); };
+}
+
+// ── настройки выбранного ──
+function select(i) {
+  selected = i;
+  document.querySelectorAll('.box').forEach(b => b.classList.toggle('sel', +b.dataset.i === i));
+  const w = layout.widgets[i], type = w && types[w.type], props = $('props');
+  $('propsTitle').textContent = type ? 'Настройки: ' + type.title : 'Настройки';
+  props.replaceChildren();
+  if (!w) { props.innerHTML = '<p class="hint">Щёлкните по элементу на экране.</p>'; return; }
+  w.options ??= {};
+  for (const f of type?.fields ?? []) {
+    let input;
+    if (f.kind === 'select' || f.kind === 'image') {
+      input = document.createElement('select');
+      const choices = f.kind === 'image' ? [{value:'', title:'— нет —'}, ...images.map(n => ({value:n, title:n}))] : f.choices;
+      input.append(...choices.map(c => new Option(c.title, c.value)));
+    } else {
+      input = document.createElement('input');
+      input.type = f.kind;
+    }
+    input.value = w.options[f.key] ?? f.default;
+    input.onchange = () => {
+      w.options[f.key] = f.kind === 'number' ? Number(input.value) : input.value;
+      save();
+    };
+    addRow(f.title, input);
+    if (f.kind === 'image') {
+      const file = document.createElement('input');
+      file.type = 'file'; file.accept = 'image/png,image/jpeg';
+      file.onchange = () => uploadImage(file.files[0], w, f.key);
+      addRow('Загрузить свою', file);
+    }
+  }
+  for (const [key, title] of [['x','Слева'],['y','Сверху'],['w','Ширина'],['h','Высота']]) {
+    const input = document.createElement('input');
+    input.type = 'number'; input.value = w[key];
+    input.onchange = () => { w[key] = Math.round(Number(input.value)); draw(); save(); };
+    addRow(title, input);
+  }
+  const buttons = document.createElement('div');
+  buttons.className = 'row';
+  for (const [title, action] of [['Копия', copy], ['Ниже', () => move(-1)], ['Выше', () => move(1)], ['Удалить', remove]]) {
+    const b = document.createElement('button');
+    b.textContent = title; b.onclick = action; buttons.append(b);
+  }
+  props.append(buttons);
+  function addRow(title, input) {
+    const label = document.createElement('label');
+    const text = document.createElement('span'); text.textContent = title;
+    label.append(text, input); props.append(label);
+  }
+}
+async function uploadImage(file, w, key) {
+  if (!file) return;
+  try {
+    const r = await send('api/images?name=' + encodeURIComponent(file.name), {method:'POST', headers:{'Content-Type':file.type}, body:file});
+    w.options[key] = await r.json();
+    images = await (await send('api/images')).json();
+    select(selected); save();
+  } catch (e) { fail(e); }
+}
+function add(type) {
+  const options = Object.fromEntries(type.fields.map(f => [f.key, f.default]));
+  layout.widgets.push({type:type.type, x:Math.max(0, (layout.width-type.w)/2|0), y:Math.max(0, (layout.height-type.h)/2|0), w:type.w, h:type.h, options});
+  selected = layout.widgets.length - 1; draw(); select(selected); save();
+}
+function remove() {
+  if (selected < 0) return;
+  layout.widgets.splice(selected, 1); selected = -1; draw(); select(-1); save();
+}
+function copy() {
+  if (selected < 0) return;
+  const c = structuredClone(layout.widgets[selected]); c.x += 20; c.y += 20;
+  layout.widgets.push(c); selected = layout.widgets.length - 1; draw(); select(selected); save();
+}
+function move(step) {
+  const j = selected + step, list = layout.widgets;
+  if (selected < 0 || j < 0 || j >= list.length) return;
+  [list[selected], list[j]] = [list[j], list[selected]];
+  selected = j; draw(); select(j); save();
+}
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, select, textarea')) return;
+  if (e.ctrlKey && e.code === 'KeyZ') { e.preventDefault(); undo(); return; }
+  if (selected < 0) return;
+  const step = e.shiftKey ? 10 : 1, w = layout.widgets[selected];
+  const by = {ArrowLeft:['x',-step], ArrowRight:['x',step], ArrowUp:['y',-step], ArrowDown:['y',step]}[e.key];
+  if (e.key === 'Delete') remove();
+  else if (by) { e.preventDefault(); w[by[0]] += by[1]; draw(); select(selected); save(); }
+});
+
+// ── экран ──
+function showScreen(s) {
+  connected = s.connected;
+  $('screenStatus').textContent = s.status;
+  $('connect').textContent = connected ? 'Отключить экран' : 'Подключить экран';
+  $('screenTheme').hidden = $('lightRow').hidden = $('upload').hidden = !connected;
+  if ($('screenTheme').options.length !== s.themes.length + 1)
+    $('screenTheme').replaceChildren(new Option('Тема на экране…', ''),
+      ...s.themes.map(t => new Option(t.split('/').pop().replace('.Theme',''), t)));
+}
+async function screenDo(action, value) {
+  try { showScreen(await (await post('api/screen', {action, value})).json()); $('error').textContent = ''; }
+  catch (e) { fail(e); }
+}
+$('connect').onclick = () => screenDo(connected ? 'disconnect' : 'connect');
+$('screenTheme').onchange = e => e.target.value && screenDo('theme', e.target.value);
+$('light').onchange = e => screenDo('brightness', e.target.value);
+$('upload').onclick = async () => {
+  $('upload').disabled = true; $('screenStatus').textContent = 'Отправляю…';
+  await screenDo('upload'); $('upload').disabled = false;
+};
+$('undo').onclick = undo;
+$('messageForm').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const r = await (await post('api/message', {text:$('message').value})).json();
+    $('error').textContent = r.shown ? '' : 'Добавьте элемент «Значение» → «Сообщение», чтобы его было видно.';
+    setTimeout(refresh, 100);
+  } catch (err) { fail(err); }
+};
+
+(async () => {
+  try {
+    layout = await (await send('api/layout')).json();
+    for (const t of await (await send('api/widgets')).json()) {
+      types[t.type] = t;
+      const b = document.createElement('button');
+      b.textContent = '+ ' + t.title; b.onclick = () => add(t);
+      $(t.live ? 'paletteLive' : 'paletteStatic').append(b);
+    }
+    images = await (await send('api/images')).json();
+    saved = JSON.stringify(layout);
+    draw(); refresh(); setInterval(refresh, 1000);
+    const poll = async () => showScreen(await (await send('api/screen')).json());
+    await poll(); setInterval(() => poll().catch(fail), 3000);
+  } catch (e) { fail(e); }
+})();

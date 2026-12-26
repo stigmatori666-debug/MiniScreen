@@ -1,47 +1,51 @@
 using System;
-using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Globalization;
-using System.Text.RegularExpressions;
+using System.Drawing.Text;
+using System.IO;
 
 namespace MiniScreen.Core;
 
 /// <summary>Общие помощники для элементов.</summary>
-public static partial class Paint
+public static class Paint
 {
     public static Color Parse(string hex) => ColorTranslator.FromHtml(hex);
 
-    public static Font Font(float size, bool bold = false) =>
-        new("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
+    /// <summary>Цвет в записи файла темы.</summary>
+    public static string ThemeColor(string hex)
+    {
+        var c = Parse(hex);
+        return $"r={c.R},g={c.G},b={c.B},a=255";
+    }
 
-    [GeneratedRegex(@"\{([a-z0-9_.]+)(?::([^}]+))?\}")]
-    private static partial Regex Placeholder();
+    /// <summary>Шрифт живых значений берём из установленного PC Monitor (путь можно задать MINIPC_FONT).</summary>
+    public static readonly string FontPath = Environment.GetEnvironmentVariable("MINIPC_FONT") ?? Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        @"Downloads\PCMonitor_V2.25\PCMonitor_V2.25\fonts\Oswald-DemiBold.ttf");
 
-    /// <summary>"CPU {cpu.load:0}%" → "CPU 12%". Нет данных → "—".</summary>
-    public static string Fill(string template, IReadOnlyDictionary<string, object> data) =>
-        Placeholder().Replace(template, m =>
-        {
-            if (!data.TryGetValue(m.Groups[1].Value, out var value)) return "—";
-            return value is IFormattable f
-                ? f.ToString(m.Groups[2].Success ? m.Groups[2].Value : null, CultureInfo.GetCultureInfo("ru-RU"))
-                : value.ToString() ?? "";
-        });
+    private static readonly Lazy<PrivateFontCollection> LiveFonts = new(() =>
+    {
+        var fonts = new PrivateFontCollection();
+        if (File.Exists(FontPath)) fonts.AddFontFile(FontPath);
+        return fonts;
+    });
 
-    public static float Number(Frame frame, string key) =>
-        frame.Data.TryGetValue(key, out var v) && v is float f ? f : 0;
+    /// <param name="size">Размер, как в теме экрана (пункты).</param>
+    public static Font LiveFont(float size) =>
+        LiveFonts.Value.Families.Length > 0
+            ? new Font(LiveFonts.Value.Families[0], size * 4 / 3, GraphicsUnit.Pixel)
+            : new Font("Segoe UI", size * 4 / 3, FontStyle.Bold, GraphicsUnit.Pixel);
 
-    public static void Card(Graphics g, WidgetConfig c)
+    public static void Card(Graphics g, Rectangle r, Color color)
     {
         using var path = new GraphicsPath();
-        const int d = 32;
-        var r = new Rectangle(c.X, c.Y, c.W - 1, c.H - 1);
+        var d = Math.Max(1, Math.Min(32, Math.Min(r.Width, r.Height)));
         path.AddArc(r.X, r.Y, d, d, 180, 90);
         path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
         path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
         path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
         path.CloseFigure();
-        using var fill = new SolidBrush(Color.FromArgb(110, 0, 0, 0));
+        using var fill = new SolidBrush(color);
         g.FillPath(fill, path);
     }
 }

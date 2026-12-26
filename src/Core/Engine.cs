@@ -11,7 +11,7 @@ using System.Threading;
 
 namespace MiniScreen.Core;
 
-/// <summary>Опрашивает датчики раз в секунду и рисует кадры по текущей теме.</summary>
+/// <summary>Опрашивает датчики раз в секунду, хранит макет и рисует кадры.</summary>
 public sealed class Engine : IDisposable
 {
     public static readonly JsonSerializerOptions Json = new()
@@ -21,62 +21,82 @@ public sealed class Engine : IDisposable
         WriteIndented = true,
     };
 
-    private const int HistoryLength = 120;
-
     private readonly List<ISensor> _sensors = Modules.Load<ISensor>();
-    private readonly Dictionary<string, IWidget> _widgets = Modules.Load<IWidget>().ToDictionary(w => w.Type);
     private readonly List<IOutput> _outputs = Modules.Load<IOutput>();
     private readonly Dictionary<string, object> _data = new();
-    private readonly Dictionary<string, Queue<float>> _history = new();
     private readonly object _lock = new();
-    private readonly string _root;
-    private readonly Timer _timer;
-    private Theme _theme;
+    private readonly Timer? _timer;
+    private Layout _layout;
+    private string _message = "";
     private int _busy;
 
-    public Engine(string root)
+    public IReadOnlyDictionary<string, IWidget> Widgets { get; } =
+        Modules.Load<IWidget>().ToDictionary(w => w.Type);
+
+    public string Root { get; }
+
+    public Engine(string root, bool poll = true)
     {
-        _root = root;
-        _theme = LoadTheme();
-        _timer = new Timer(_ => Tick(), null, 0, 1000);
+        Root = root;
+        _layout = LoadLayout();
+        if (poll) _timer = new Timer(_ => Tick(), null, 0, 1000);
     }
 
-    private string ThemePath => Path.Combine(_root, "themes", "current.json");
+    private string LayoutPath => Path.Combine(Root, "themes", "layout.json");
 
     public T Output<T>() where T : IOutput => _outputs.OfType<T>().First();
 
-    public IEnumerable<string> WidgetTypes => _widgets.Keys.OrderBy(k => k);
-
-    public Theme Theme { get { lock (_lock) return _theme; } }
+    public Layout Layout { get { lock (_lock) return _layout; } }
 
     public Dictionary<string, object> Data { get { lock (_lock) return new(_data); } }
 
-    private Theme LoadTheme()
+    /// <summary>Текст для элементов «Сообщение»; пустая строка убирает его.</summary>
+    public void SetMessage(string text)
     {
-        try
-        {
-            if (File.Exists(ThemePath))
-                return Validate(JsonSerializer.Deserialize<Theme>(File.ReadAllText(ThemePath), Json)!);
-        }
-        catch (Exception e) { Console.Error.WriteLine($"Тема не прочиталась: {e.Message}"); }
-        return new Theme();
-    }
-
-    private static Theme Validate(Theme t)
-    {
-        if (t.Width is < 100 or > 4096 || t.Height is < 100 or > 4096 || t.Widgets is null)
-            throw new ArgumentException("Недопустимый размер темы");
-        return t;
-    }
-
-    public void SaveTheme(Theme theme)
-    {
-        Validate(theme);
+        if (text.Length > 120) throw new ArgumentException("Сообщение длиннее 120 знаков");
         lock (_lock)
         {
-            _theme = theme;
-            Directory.CreateDirectory(Path.GetDirectoryName(ThemePath)!);
-            File.WriteAllText(ThemePath, JsonSerializer.Serialize(theme, Json));
+            _message = text.ReplaceLineEndings(" ");
+            _data["message"] = _message.Length == 0 ? " " : _message;
+        }
+    }
+
+    private Layout LoadLayout()
+    {
+        if (!File.Exists(LayoutPath)) return new Layout();
+        try { return Validate(JsonSerializer.Deserialize<Layout>(File.ReadAllText(LayoutPath), Json)!); }
+        catch (Exception e)
+        {
+            // Испорченный файл не затираем: откладываем копию.
+            Console.Error.WriteLine($"Макет не прочитался: {e.Message}");
+            File.Copy(LayoutPath, LayoutPath + ".broken", true);
+            return new Layout();
+        }
+    }
+
+    public static Layout Validate(Layout layout)
+    {
+        if (layout.Width is < 100 or > 4096 || layout.Height is < 100 or > 4096)
+            throw new ArgumentException("Недопустимый размер экрана");
+        if (layout.Widgets is null || layout.Widgets.Count > 200)
+            throw new ArgumentException("Слишком много элементов");
+        if (layout.Widgets.Any(w => w is null || w.Options is null || w.W is < 1 or > 4096 || w.H is < 1 or > 4096
+                                    || Math.Abs(w.X) > 4096 || Math.Abs(w.Y) > 4096))
+            throw new ArgumentException("Недопустимый размер элемента");
+        Paint.Parse(layout.BackgroundTop);
+        Paint.Parse(layout.BackgroundBottom);
+        return layout;
+    }
+
+    public void SaveLayout(Layout layout)
+    {
+        Validate(layout);
+        lock (_lock)
+        {
+            _layout = layout;
+            Directory.CreateDirectory(Path.GetDirectoryName(LayoutPath)!);
+            File.WriteAllText(LayoutPath + ".tmp", JsonSerializer.Serialize(layout, Json));
+            File.Move(LayoutPath + ".tmp", LayoutPath, true);
         }
     }
 
@@ -94,14 +114,8 @@ public sealed class Engine : IDisposable
             lock (_lock)
             {
                 _data.Clear();
-                foreach (var (key, value) in fresh)
-                {
-                    _data[key] = value;
-                    if (value is not float number) continue;
-                    if (!_history.TryGetValue(key, out var queue)) _history[key] = queue = new();
-                    queue.Enqueue(number);
-                    while (queue.Count > HistoryLength) queue.Dequeue();
-                }
+                foreach (var (key, value) in fresh) _data[key] = value;
+                _data["message"] = _message.Length == 0 ? " " : _message;
             }
             var snapshot = Data;
             foreach (var output in _outputs)
@@ -113,65 +127,46 @@ public sealed class Engine : IDisposable
         finally { _busy = 0; }
     }
 
-    public Bitmap Render() => Render(Theme);
-
-    public Bitmap Render(Theme theme)
+    /// <param name="live">false — только неподвижный фон (для файла темы).</param>
+    public Bitmap Render(Layout layout, bool live = true)
     {
-        lock (_lock)
-        {
-            var bitmap = new Bitmap(theme.Width, theme.Height, PixelFormat.Format32bppArgb);
-            using var g = Graphics.FromImage(bitmap);
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            DrawBackground(g, theme);
+        var bitmap = new Bitmap(layout.Width, layout.Height, PixelFormat.Format32bppArgb);
+        using var g = Graphics.FromImage(bitmap);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
-            var frame = new Frame(_data, _history.ToDictionary(p => p.Key, p => p.Value.ToArray()));
-            foreach (var config in theme.Widgets)
-            {
-                var state = g.Save();
-                try
-                {
-                    if (!_widgets.TryGetValue(config.Type, out var widget))
-                        throw new InvalidOperationException($"нет элемента «{config.Type}»");
-                    g.SetClip(new Rectangle(config.X, config.Y, config.W, config.H));
-                    widget.Draw(g, config, frame);
-                }
-                catch (Exception e)
-                {
-                    // Сломанный элемент показывает ошибку на своём месте и не роняет остальное.
-                    using var pen = new Pen(Color.OrangeRed, 2);
-                    using var font = new Font("Segoe UI", 14, GraphicsUnit.Pixel);
-                    g.DrawRectangle(pen, config.X, config.Y, config.W, config.H);
-                    g.DrawString(e.Message, font, Brushes.OrangeRed, config.X + 4, config.Y + 4);
-                }
-                finally { g.Restore(state); }
-            }
-            return bitmap;
-        }
-    }
-
-    private void DrawBackground(Graphics g, Theme theme)
-    {
-        var area = new Rectangle(0, 0, theme.Width, theme.Height);
+        var area = new Rectangle(0, 0, layout.Width, layout.Height);
         using (var brush = new LinearGradientBrush(area,
-                   Paint.Parse(theme.BackgroundTop), Paint.Parse(theme.BackgroundBottom), 90f))
+                   Paint.Parse(layout.BackgroundTop), Paint.Parse(layout.BackgroundBottom), 90f))
             g.FillRectangle(brush, area);
 
-        if (string.IsNullOrEmpty(theme.BackgroundImage)) return;
-        var path = Path.Combine(_root, "assets", Path.GetFileName(theme.BackgroundImage));
-        if (!File.Exists(path)) return;
-        try
+        var frame = new Frame(Data, Root);
+        // Как на экране: сначала весь фон, поверх него живые элементы.
+        foreach (var config in layout.Widgets.OrderBy(c => Widgets.GetValueOrDefault(c.Type) is ILiveWidget ? 1 : 0))
         {
-            using var image = Image.FromFile(path);
-            var scale = Math.Max((float)area.Width / image.Width, (float)area.Height / image.Height);
-            var w = image.Width * scale;
-            var h = image.Height * scale;
-            g.DrawImage(image, (area.Width - w) / 2, (area.Height - h) / 2, w, h);
+            var state = g.Save();
+            try
+            {
+                if (!Widgets.TryGetValue(config.Type, out var widget))
+                    throw new InvalidOperationException($"нет элемента «{config.Type}»");
+                if (widget is ILiveWidget) { if (!live) continue; }
+                else g.SetClip(new Rectangle(config.X, config.Y, config.W, config.H));
+                widget.Draw(g, config, frame);
+            }
+            catch (Exception e)
+            {
+                // Сломанный элемент показывает ошибку на своём месте и не роняет остальное.
+                using var pen = new Pen(Color.OrangeRed, 2);
+                using var font = new Font("Segoe UI", 14, GraphicsUnit.Pixel);
+                g.DrawRectangle(pen, config.X, config.Y, config.W, config.H);
+                g.DrawString(e.Message, font, Brushes.OrangeRed, config.X + 4, config.Y + 4);
+            }
+            finally { g.Restore(state); }
         }
-        catch (Exception e) { Console.Error.WriteLine($"Фон: {e.Message}"); }
+        return bitmap;
     }
 
-    public void Dispose() => _timer.Dispose();
+    public void Dispose() => _timer?.Dispose();
 }

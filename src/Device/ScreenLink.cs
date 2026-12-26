@@ -63,27 +63,7 @@ public sealed class ScreenLink : IOutput
         lock (_lock)
         {
             if (_port is null) return;
-            string Value(string key, string format, string unit) =>
-                data.TryGetValue(key, out var v) && v is float f
-                    ? f.ToString(format, CultureInfo.InvariantCulture) + unit : "--";
-            var now = DateTime.Now;
-            var free = data.TryGetValue("ram.total", out var t) && data.TryGetValue("ram.used", out var u)
-                ? ((float)t - (float)u).ToString("0.0", CultureInfo.InvariantCulture) + "GB" : "--";
-            Do(Command.Data, Protocol.EncodeMap(new[]
-            {
-                ("time", now.ToString("HH:mm:ss", CultureInfo.InvariantCulture)),
-                ("date", now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
-                ("Memory_Used", Value("ram.used", "0.0", "GB")),
-                ("Memory_Load", Value("ram.load", "0", "%")),
-                ("Memory_Available", free),
-                ("Gpu_Load", Value("gpu.load", "0", "%")),
-                ("Gpu_Fan", Value("gpu.fan", "0", "%")),
-                ("GPU_Temp", Value("gpu.temp", "0", "℃")),
-                ("Cpu_Temp", Value("cpu.temp", "0", "℃")),
-                ("Cpu_Freq", Value("cpu.load", "0", "%")), // PC Monitor кладёт сюда загрузку
-                ("Cpu_Fan", Value("cpu.fan", "0", "RPM")),
-                ("Net_Down", Value("net.down", "0.00", "")), // своё поле для нашей темы
-            }));
+            Do(Command.Data, Protocol.EncodeMap(DataCatalog.Items.Select(i => (i.Key, i.Text(data))).ToArray()));
         }
     }
 

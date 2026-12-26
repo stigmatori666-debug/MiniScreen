@@ -4,127 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Мини-PC Монитор</title>
-<style>
-  body { margin:0; background:#111318; color:#e6e8ee; font:14px "Segoe UI",sans-serif; }
-  header { padding:14px 16px 0; font-size:20px; font-weight:600; color:#2dd4bf; }
-  main { display:flex; flex-wrap:wrap; gap:16px; padding:16px; align-items:flex-start; }
-  #stage { position:relative; flex:1 1 520px; max-width:1024px; user-select:none; }
-  #stage img { width:100%; display:block; border-radius:8px; }
-  .box { position:absolute; border:1px dashed transparent; cursor:move; touch-action:none; }
-  .box:hover { border-color:#8ab4ff; }
-  .box.sel { border:2px solid #8ab4ff; }
-  aside { flex:1 1 280px; max-width:420px; display:flex; flex-direction:column; gap:8px; }
-  textarea { width:100%; box-sizing:border-box; height:260px; background:#1b1e26; color:inherit; border:1px solid #333a48; border-radius:6px; font:12px Consolas,monospace; }
-  button, select { background:#2a3142; color:inherit; border:1px solid #3b455c; border-radius:6px; padding:6px 12px; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; }
-  #status { color:#ffb86b; min-height:1.2em; }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>Мини-PC Монитор</header>
+<header>
+  <h1>Мини-PC Монитор</h1>
+  <span id="screenStatus" role="status"></span>
+  <button id="connect">Подключить экран</button>
+  <select id="screenTheme" aria-label="Тема на экране" hidden></select>
+  <label id="lightRow" hidden>Яркость <input id="light" type="range" min="5" max="100" value="11"></label>
+  <button id="upload" class="primary" hidden>Отправить на экран</button>
+</header>
 <main>
-  <div id="stage"><img id="frame" alt="Предпросмотр экрана" draggable="false"></div>
+  <section id="left">
+    <div id="stage"><img id="frame" alt="Предпросмотр экрана" draggable="false"></div>
+    <p class="hint">Тяните элемент, чтобы передвинуть; уголок меняет размер. Стрелки двигают на 1 точку (с Shift на 10), Delete удаляет, Ctrl+Z отменяет.</p>
+    <form id="messageForm" class="row">
+      <input id="message" maxlength="120" placeholder="Сообщение на экран" aria-label="Сообщение на экран">
+      <button>Показать</button>
+    </form>
+  </section>
   <aside>
+    <h2>Добавить</h2>
+    <p class="hint">Обновляется на экране</p>
+    <div id="paletteLive" class="row"></div>
+    <p class="hint">Фон (рисуется один раз при отправке)</p>
+    <div id="paletteStatic" class="row"></div>
+    <h2 id="propsTitle">Настройки</h2>
+    <div id="props"><p class="hint">Щёлкните по элементу на экране.</p></div>
     <div class="row">
-      <button id="connect">Подключить экран</button>
-      <select id="screenTheme" aria-label="Тема на экране" hidden></select>
+      <button id="undo" disabled>Отменить</button>
     </div>
-    <label id="lightRow" hidden>Яркость экрана <input id="light" type="range" min="5" max="100" value="11"></label>
-    <button id="upload" hidden>Отправить своё оформление на экран</button>
-    <a href="screen.png" target="_blank" style="color:#2dd4bf">Как оно будет выглядеть</a>
-    <div id="screenStatus" role="status"></div>
-    <div class="row">
-      <select id="type" aria-label="Тип элемента"></select>
-      <button id="add">Добавить</button>
-      <button id="remove">Удалить выбранный</button>
-    </div>
-    <div>Настройки выбранного элемента (перетащите его мышью, чтобы передвинуть):</div>
-    <textarea id="editor" spellcheck="false"></textarea>
-    <div class="row"><button id="apply">Применить</button></div>
-    <div id="status" role="status"></div>
+    <div id="error" role="alert"></div>
   </aside>
 </main>
-<script>
-const $ = id => document.getElementById(id);
-let theme, selected = -1;
-
-async function save() {
-  const r = await fetch('api/theme', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(theme)});
-  $('status').textContent = r.ok ? '' : 'Не сохранилось: ' + await r.text();
-  refresh();
-}
-function refresh() {
-  const next = new Image();
-  next.onload = () => $('frame').src = next.src;
-  next.src = 'frame.png?' + Date.now();
-}
-function place(box, w) {
-  Object.assign(box.style, {
-    left: 100*w.x/theme.width+'%', top: 100*w.y/theme.height+'%',
-    width: 100*w.w/theme.width+'%', height: 100*w.h/theme.height+'%'});
-}
-function select(i) {
-  selected = i;
-  document.querySelectorAll('.box').forEach((b, n) => b.classList.toggle('sel', n === i));
-  $('editor').value = i < 0 ? '' : JSON.stringify(theme.widgets[i], null, 2);
-}
-function draw() {
-  document.querySelectorAll('.box').forEach(b => b.remove());
-  theme.widgets.forEach((w, i) => {
-    const box = document.createElement('div');
-    box.className = 'box'; box.title = w.type; place(box, w);
-    box.onpointerdown = e => {
-      select(i);
-      const scale = theme.width / $('stage').clientWidth, sx = e.clientX, sy = e.clientY, x = w.x, y = w.y;
-      box.setPointerCapture(e.pointerId);
-      box.onpointermove = m => {
-        w.x = Math.round(x + (m.clientX - sx)*scale); w.y = Math.round(y + (m.clientY - sy)*scale); place(box, w);
-      };
-      box.onpointerup = () => { box.onpointermove = null; if (w.x !== x || w.y !== y) { select(i); save(); } };
-    };
-    $('stage').appendChild(box);
-  });
-  select(selected < theme.widgets.length ? selected : -1);
-}
-$('apply').onclick = () => {
-  if (selected < 0) return;
-  try { theme.widgets[selected] = JSON.parse($('editor').value); }
-  catch (e) { $('status').textContent = 'Ошибка в настройках: ' + e.message; return; }
-  draw(); save();
-};
-$('add').onclick = () => {
-  theme.widgets.push({type:$('type').value, x:40, y:40, w:300, h:150, options:{}});
-  selected = theme.widgets.length - 1; draw(); save();
-};
-$('remove').onclick = () => {
-  if (selected < 0) return;
-  theme.widgets.splice(selected, 1); selected = -1; draw(); save();
-};
-let connected = false;
-function showScreen(s) {
-  connected = s.connected;
-  $('screenStatus').textContent = s.status;
-  $('connect').textContent = connected ? 'Отключить экран' : 'Подключить экран';
-  $('screenTheme').hidden = $('lightRow').hidden = $('upload').hidden = !connected;
-  if ($('screenTheme').options.length !== s.themes.length + 1) {
-    $('screenTheme').replaceChildren(new Option('Тема на экране…', ''), ...s.themes.map(t => new Option(t.split('/').pop().replace('.Theme',''), t)));
-  }
-}
-async function screenDo(action, value) {
-  const r = await fetch('api/screen', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action, value})});
-  if (r.ok) showScreen(await r.json()); else $('screenStatus').textContent = await r.text();
-}
-$('connect').onclick = () => screenDo(connected ? 'disconnect' : 'connect');
-$('screenTheme').onchange = e => e.target.value && screenDo('theme', e.target.value);
-$('upload').onclick = async () => { $('screenStatus').textContent = 'Загружаю…'; await screenDo('upload'); };
-$('light').onchange = e => screenDo('brightness', e.target.value);
-setInterval(async () => showScreen(await (await fetch('api/screen')).json()), 3000);
-
-(async () => {
-  theme = await (await fetch('api/theme')).json();
-  for (const t of await (await fetch('api/widgets')).json()) $('type').add(new Option(t, t));
-  draw(); refresh(); setInterval(refresh, 1000);
-})();
-</script>
+<script src="app.js"></script>
 </body>
 </html>
