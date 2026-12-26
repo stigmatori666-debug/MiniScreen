@@ -17,7 +17,8 @@ public sealed class ScreenLink : IOutput
     private readonly List<byte> _incoming = new();
     private ComPort? _port;
     private readonly Dictionary<string, uint> _sent = new(); // что уже лежит на экране с этого запуска
-    private static readonly int Pause = int.TryParse(Environment.GetEnvironmentVariable("MINIPC_PAUSE"), out var p) ? p : 300;
+    private static readonly int Pause = int.TryParse(Environment.GetEnvironmentVariable("MINIPC_PAUSE"), out var p) ? p : 1000;
+    private DateTime _uploadedAt; // частые перезаливки вешают программу экрана
 
     public string Name => "screen";
     public string Status { get; private set; } = "Не подключён";
@@ -91,6 +92,9 @@ public sealed class ScreenLink : IOutput
                 Do(Command.SelectTheme, Encoding.UTF8.GetBytes(shown)); // ничего не изменилось
                 return;
             }
+            if (DateTime.UtcNow - _uploadedAt < TimeSpan.FromSeconds(15))
+                throw new ArgumentException("Экрану нужна передышка: отправляйте не чаще раза в 15 секунд");
+            _uploadedAt = DateTime.UtcNow;
             var next = current == name ? name + "b" : name;
             var file = build(next);
             var crc = Protocol.Crc32(file);

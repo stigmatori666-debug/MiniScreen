@@ -20,14 +20,14 @@ async function save() {
   if (now === saved) return;
   history.push(saved); if (history.length > 100) history.shift();
   saved = now; $('undo').disabled = false; $('error').textContent = '';
-  try { await post(layoutUrl(), layout); apply(); } catch (e) { fail(e); }
+  try { await post(layoutUrl(), layout); } catch (e) { fail(e); }
   refresh();
 }
 async function undo() {
   if (!history.length) return;
   saved = history.pop(); layout = JSON.parse(saved); $('undo').disabled = !history.length;
   draw(); select(-1); showTheme();
-  try { await post(layoutUrl(), layout); apply(); } catch (e) { fail(e); }
+  try { await post(layoutUrl(), layout); } catch (e) { fail(e); }
   refresh();
 }
 let loading = false;
@@ -167,21 +167,11 @@ document.addEventListener('keydown', e => {
   else if (by) { e.preventDefault(); w[by[0]] += by[1]; draw(); select(selected); save(); }
 });
 
-// ── сразу на экран ──
-let timer, sending = false, again = false;
-$('live').checked = localStorage.getItem('live') === 'on';
-$('live').onchange = () => { localStorage.setItem('live', $('live').checked ? 'on' : 'off'); apply(); };
-/** Отправить текущую тему чуть позже, чтобы серия правок ушла одним разом. */
-function apply() {
-  clearTimeout(timer);
-  if ($('live').checked && connected) timer = setTimeout(sendNow, 600);
-}
+// ── отправка ──
 async function sendNow() {
-  if (sending) { again = true; return; }
-  sending = true; $('upload').disabled = true; $('screenStatus').textContent = 'Отправляю на экран…';
+  $('upload').disabled = true; $('screenStatus').textContent = 'Отправляю на экран…';
   await screenDo('upload', current);
-  sending = false; $('upload').disabled = false;
-  if (again) { again = false; apply(); }
+  $('upload').disabled = false;
 }
 
 // ── темы ──
@@ -201,7 +191,7 @@ function showTheme() {
   $('layoutTitle').value = layout.title;
   for (const k of ['from', 'to', 'app']) $('auto' + k[0].toUpperCase() + k.slice(1)).value = layout.auto[k];
 }
-$('layoutSelect').onchange = e => openTheme(e.target.value).then(apply).catch(fail);
+$('layoutSelect').onchange = e => openTheme(e.target.value).catch(fail);
 $('layoutCopy').onclick = async () => {
   try { await openTheme(await (await send('api/layouts?from=' + current, {method:'POST'})).json()); } catch (e) { fail(e); }
 };
@@ -219,7 +209,7 @@ for (const [id, key] of [['autoFrom','from'], ['autoTo','to'], ['autoApp','app']
 // ── экран ──
 function showScreen(s) {
   connected = s.connected;
-  if (!sending) $('screenStatus').textContent = s.status;
+  $('screenStatus').textContent = s.status;
   $('connect').textContent = connected ? 'Отключить экран' : 'Подключить экран';
   $('screenTheme').hidden = $('lightRow').hidden = $('upload').hidden = !connected;
   if ($('screenTheme').options.length !== s.themes.length + 1)

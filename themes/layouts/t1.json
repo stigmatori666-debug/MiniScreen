@@ -1,0 +1,224 @@
+{
+  "title": "\u041E\u0441\u043D\u043E\u0432\u043D\u0430\u044F (\u043A\u043E\u043F\u0438\u044F)",
+  "auto": {
+    "from": "",
+    "to": "",
+    "app": ""
+  },
+  "width": 1024,
+  "height": 600,
+  "backgroundTop": "#03070d",
+  "backgroundBottom": "#0a1a22",
+  "widgets": [
+    {
+      "type": "aurora",
+      "x": -6,
+      "y": 2,
+      "w": 1024,
+      "h": 600,
+      "options": {}
+    },
+    {
+      "type": "panel",
+      "x": 706,
+      "y": 2,
+      "w": 300,
+      "h": 180,
+      "options": {
+        "label": "\u0421\u0415\u0422\u042C, \u041C\u0411/\u0441"
+      }
+    },
+    {
+      "type": "panel",
+      "x": 0,
+      "y": 277,
+      "w": 314,
+      "h": 320,
+      "options": {
+        "label": "\u041F\u0420\u041E\u0426\u0415\u0421\u0421\u041E\u0420",
+        "color": "#2dd4bf"
+      }
+    },
+    {
+      "type": "panel",
+      "x": 363,
+      "y": 241,
+      "w": 314,
+      "h": 320,
+      "options": {
+        "label": "\u0412\u0418\u0414\u0415\u041E\u041A\u0410\u0420\u0422\u0410",
+        "color": "#a5b4fc"
+      }
+    },
+    {
+      "type": "panel",
+      "x": 687,
+      "y": 275,
+      "w": 314,
+      "h": 320,
+      "options": {
+        "label": "\u041F\u0410\u041C\u042F\u0422\u042C",
+        "color": "#fbbf24"
+      }
+    },
+    {
+      "type": "value",
+      "x": 11,
+      "y": -35,
+      "w": 546,
+      "h": 228,
+      "options": {
+        "data": "time",
+        "size": 157
+      }
+    },
+    {
+      "type": "value",
+      "x": 24,
+      "y": 182,
+      "w": 240,
+      "h": 58,
+      "options": {
+        "data": "date",
+        "size": 40,
+        "color": "#cbe7e4"
+      }
+    },
+    {
+      "type": "value",
+      "x": 796,
+      "y": 58,
+      "w": 180,
+      "h": 108,
+      "options": {
+        "data": "Net_Down",
+        "size": 74
+      }
+    },
+    {
+      "type": "value",
+      "x": 15,
+      "y": 288,
+      "w": 240,
+      "h": 154,
+      "options": {
+        "data": "Cpu_Freq",
+        "size": 106
+      }
+    },
+    {
+      "type": "value",
+      "x": 379,
+      "y": 298,
+      "w": 240,
+      "h": 154,
+      "options": {
+        "data": "Gpu_Load",
+        "size": 106
+      }
+    },
+    {
+      "type": "value",
+      "x": 729,
+      "y": 293,
+      "w": 240,
+      "h": 154,
+      "options": {
+        "data": "Memory_Load",
+        "size": 106
+      }
+    },
+    {
+      "type": "bar",
+      "x": 17,
+      "y": 464,
+      "w": 270,
+      "h": 20,
+      "options": {
+        "data": "Cpu_Freq",
+        "color": "#2dd4bf"
+      }
+    },
+    {
+      "type": "bar",
+      "x": 377,
+      "y": 456,
+      "w": 270,
+      "h": 20,
+      "options": {
+        "data": "Gpu_Load",
+        "color": "#a5b4fc"
+      }
+    },
+    {
+      "type": "bar",
+      "x": 708,
+      "y": 456,
+      "w": 270,
+      "h": 20,
+      "options": {
+        "data": "Memory_Load",
+        "color": "#fbbf24"
+      }
+    },
+    {
+      "type": "value",
+      "x": 449,
+      "y": 474,
+      "w": 120,
+      "h": 62,
+      "options": {
+        "data": "GPU_Temp",
+        "size": 42,
+        "color": "#cbe7e4"
+      }
+    },
+    {
+      "type": "value",
+      "x": 702,
+      "y": 481,
+      "w": 180,
+      "h": 62,
+      "options": {
+        "data": "Memory_Used",
+        "size": 42,
+        "color": "#cbe7e4"
+      }
+    },
+    {
+      "type": "value",
+      "x": 307,
+      "y": 183,
+      "w": 370,
+      "h": 50,
+      "options": {
+        "data": "Message",
+        "size": 34,
+        "color": "#fbbf24"
+      }
+    },
+    {
+      "type": "value",
+      "x": 22,
+      "y": 563,
+      "w": 976,
+      "h": 36,
+      "options": {
+        "data": "Claude",
+        "size": 22,
+        "color": "#f0a58a"
+      }
+    },
+    {
+      "type": "bar",
+      "x": 377,
+      "y": 290,
+      "w": 272,
+      "h": 30,
+      "options": {
+        "data": "Cpu_Freq",
+        "color": "#2dd4bf"
+      }
+    }
+  ]
+}
