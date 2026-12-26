@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using MiniScreen.Core;
 
 namespace MiniScreen.Device;
@@ -80,20 +81,26 @@ public sealed class ScreenLink : IOutput
         {
             if (_port is null) throw new ArgumentException("Сначала подключите экран");
             var path = $"/data/theme/{width}x{height}/{name}.Theme";
+            var step = "начало";
             try
             {
                 _port.Write(Protocol.AbortTransfer);
+                Thread.Sleep(1000); // PC Monitor тоже выдерживает паузу перед передачей
                 Request(Command.BeginUpload, Protocol.EncodeMap(new[] { (path, file.Length.ToString(CultureInfo.InvariantCulture)) }));
+                step = "передача файла";
                 for (var at = 0; at < file.Length; at += 4095)
                     _port.Write(file.AsSpan(at, Math.Min(4095, file.Length - at)).ToArray());
+                Thread.Sleep(1000); // иначе экран принимает команду за продолжение файла
+                step = "проверка файла экраном";
                 Request(Command.EndUpload, Protocol.EncodeMap(new[] { (path, Protocol.Crc32(file).ToString(CultureInfo.InvariantCulture)) }));
+                step = "включение темы";
                 Request(Command.SelectTheme, Encoding.UTF8.GetBytes(path));
                 if (!Themes.Contains(path)) Themes = Themes.Append(path).OrderBy(k => k).ToArray();
             }
             catch (Exception e)
             {
-                Drop(e.Message);
-                throw new ArgumentException($"Загрузка не удалась: {e.Message}");
+                Drop($"Загрузка не удалась ({step}): {e.Message}");
+                throw new ArgumentException(Status);
             }
         }
     }
