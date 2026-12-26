@@ -169,7 +169,7 @@ document.addEventListener('keydown', e => {
 
 // ── сразу на экран ──
 let timer, sending = false, again = false;
-$('live').checked = localStorage.getItem('live') !== 'off';
+$('live').checked = localStorage.getItem('live') === 'on';
 $('live').onchange = () => { localStorage.setItem('live', $('live').checked ? 'on' : 'off'); apply(); };
 /** Отправить текущую тему чуть позже, чтобы серия правок ушла одним разом. */
 function apply() {

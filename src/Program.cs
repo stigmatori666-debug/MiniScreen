@@ -66,7 +66,7 @@ using var switcher = new System.Threading.Timer(_ =>
         var pick = AutoSwitch.Pick(engine.Layouts.All, DateTime.Now.TimeOfDay,
             app => System.Diagnostics.Process.GetProcessesByName(Path.GetFileNameWithoutExtension(app)).Length > 0);
         if (pick is null || pick == automatic) return;
-        var suffix = $"/{LayoutStore.ScreenName(pick)}.Theme";
+        var suffix = $"/{ScreenLink.Slot(LayoutStore.ScreenName(pick))}.Theme";
         if (screen.Themes.FirstOrDefault(t => t.EndsWith(suffix)) is not { } path) return; // ещё не отправлена
         screen.SelectTheme(path);
         automatic = pick;
@@ -145,8 +145,8 @@ app.MapPost("/api/screen", async (HttpRequest request) =>
             var id = body.Value ?? LayoutStore.Main;
             var layout = engine.Layouts.Get(id);
             var name = LayoutStore.ScreenName(id);
-            var theme = ScreenTheme.Build(engine, layout, name, File.ReadAllBytes(Paint.FontPath));
-            screen.Upload(name, layout.Width, layout.Height, theme);
+            var font = File.ReadAllBytes(Paint.FontPath);
+            screen.Upload(name, layout.Width, layout.Height, file => ScreenTheme.Build(engine, layout, file, font));
             break;
         default: throw new ArgumentException("Неизвестное действие");
     }

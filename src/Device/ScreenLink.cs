@@ -77,18 +77,24 @@ public sealed class ScreenLink : IOutput
     }
 
     /// <summary>Загружает тему в память экрана и включает её.</summary>
-    public void Upload(string name, int width, int height, byte[] file)
+    public void Upload(string name, int width, int height, Func<string, byte[]> build)
     {
         lock (_lock)
         {
             if (_port is null) throw new ArgumentException("Сначала подключите экран");
-            var path = $"/data/theme/{width}x{height}/{name}.Theme";
-            var crc = Protocol.Crc32(file);
-            if (_sent.TryGetValue(path, out var sent) && sent == crc && Themes.Contains(path))
+            // Пишем не в тот файл, что сейчас на экране: перезапись показанной темы гасит экран.
+            var current = Slot(name);
+            var content = Protocol.Crc32(build(name));
+            var shown = $"/data/theme/{width}x{height}/{current}.Theme";
+            if (_sent.TryGetValue(name, out var sent) && sent == content && Themes.Contains(shown))
             {
-                Do(Command.SelectTheme, Encoding.UTF8.GetBytes(path)); // ничего не изменилось
+                Do(Command.SelectTheme, Encoding.UTF8.GetBytes(shown)); // ничего не изменилось
                 return;
             }
+            var next = current == name ? name + "b" : name;
+            var file = build(next);
+            var crc = Protocol.Crc32(file);
+            var path = $"/data/theme/{width}x{height}/{next}.Theme";
             var step = "начало";
             try
             {
@@ -101,9 +107,10 @@ public sealed class ScreenLink : IOutput
                 Thread.Sleep(Pause); // иначе экран принимает команду за продолжение файла
                 step = "проверка файла экраном";
                 Request(Command.EndUpload, Protocol.EncodeMap(new[] { (path, crc.ToString(CultureInfo.InvariantCulture)) }));
-                _sent[path] = crc;
+                _sent[name] = content;
                 step = "включение темы";
                 Request(Command.SelectTheme, Encoding.UTF8.GetBytes(path));
+                File.WriteAllText(SlotFile(name), next);
                 if (!Themes.Contains(path)) Themes = Themes.Append(path).OrderBy(k => k).ToArray();
             }
             catch (Exception e)
@@ -113,6 +120,12 @@ public sealed class ScreenLink : IOutput
             }
         }
     }
+
+    private static string SlotFile(string name) => Path.Combine(Directory.GetCurrentDirectory(), "themes", $"slot-{name}.txt");
+
+    /// <summary>Имя файла на экране, в котором сейчас лежит свежая версия темы.</summary>
+    public static string Slot(string name) =>
+        File.Exists(SlotFile(name)) && File.ReadAllText(SlotFile(name)).Trim() == name + "b" ? name + "b" : name;
 
     private void Do(Command command, byte[] payload)
     {
