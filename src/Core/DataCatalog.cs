@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace MiniScreen.Core;
 
@@ -16,8 +17,25 @@ public static class DataCatalog
     private static string Number(IReadOnlyDictionary<string, object> d, string key, string format, string unit) =>
         d.TryGetValue(key, out var v) && v is float f ? f.ToString(format, CultureInfo.InvariantCulture) + unit : "--";
 
-    public static readonly IReadOnlyList<Item> Items = new Item[]
+    public static readonly IReadOnlyList<Item> Items = Build();
+
+    private static IReadOnlyList<Item> Build() => Basic.Concat(
+        // По значению на каждое ядро: Core_0, Core_1, …
+        Enumerable.Range(0, Math.Min(Environment.ProcessorCount, 64)).Select(i =>
+            new Item($"Core_{i}", $"Ядро {i + 1}", "50%", d => Number(d, $"core.{i}", "0", "%")))).ToList();
+
+    private static Item[] Basic => new Item[]
     {
+        new("Cores_Busy", "Занято ядер", "5/16", d =>
+            d.TryGetValue("core.busy", out var b) && d.TryGetValue("core.count", out var n) ? $"{b}/{n}" : "--"),
+        new("Vram_Used", "Занято видеопамяти", "4.2GB", d => Number(d, "gpu.vram.used", "0.0", "GB")),
+        new("Vram_Load", "Загрузка видеопамяти", "35%", d =>
+            d.TryGetValue("gpu.vram.used", out var u) && d.TryGetValue("gpu.vram.total", out var t)
+                ? (100 * (float)u / (float)t).ToString("0", CultureInfo.InvariantCulture) + "%" : "--"),
+        new("Disk_Load", "Занято на системном диске", "62%", d => Number(d, "disk.load", "0", "%")),
+        new("Disk_Free", "Свободно на системном диске", "240GB", d => Number(d, "disk.free", "0", "GB")),
+        new("Uptime", "Компьютер работает", "3:25", d => d.TryGetValue("uptime", out var s)
+            ? $"{(int)((float)s / 3600)}:{(int)((float)s / 60) % 60:00}" : "--"),
         new("time", "Время", "22:30:00", _ => DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture)),
         new("date", "Дата", "2026-12-26", _ => DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
         new("Cpu_Freq", "Загрузка процессора", "88%", d => Number(d, "cpu.load", "0", "%")), // имя задано экраном

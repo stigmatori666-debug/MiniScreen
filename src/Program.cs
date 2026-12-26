@@ -53,22 +53,48 @@ async System.Threading.Tasks.Task<T> Body<T>(HttpRequest request)
            ?? throw new ArgumentException("Пустой запрос");
 }
 
+Layout Get(string? id) => engine.Layouts.Get(id ?? LayoutStore.Main);
+
+// Автосмена тем: переключаем только когда правило стало указывать на другую тему,
+// чтобы не перебивать ручной выбор.
+string? automatic = null;
+using var switcher = new System.Threading.Timer(_ =>
+{
+    try
+    {
+        if (!screen.Connected) { automatic = null; return; }
+        var pick = AutoSwitch.Pick(engine.Layouts.All, DateTime.Now.TimeOfDay,
+            app => System.Diagnostics.Process.GetProcessesByName(Path.GetFileNameWithoutExtension(app)).Length > 0);
+        if (pick is null || pick == automatic) return;
+        var suffix = $"/{LayoutStore.ScreenName(pick)}.Theme";
+        if (screen.Themes.FirstOrDefault(t => t.EndsWith(suffix)) is not { } path) return; // ещё не отправлена
+        screen.SelectTheme(path);
+        automatic = pick;
+    }
+    catch (Exception e) { Console.Error.WriteLine($"Автосмена: {e.Message}"); }
+}, null, 3000, 3000);
+
 var images = Path.Combine(root, "assets", "images");
 
-app.MapGet("/preview.png", (HttpContext context) =>
+app.MapGet("/preview.png", (HttpContext context, string? id) =>
 {
-    using var bitmap = engine.Render(engine.Layout);
+    using var bitmap = engine.Render(Get(id));
     var stream = new MemoryStream();
     bitmap.Save(stream, ImageFormat.Png);
     context.Response.Headers.CacheControl = "no-store";
     return Results.Bytes(stream.ToArray(), "image/png");
 });
-app.MapGet("/api/layout", () => Results.Json(engine.Layout, Engine.Json));
-app.MapPost("/api/layout", async (HttpRequest request) =>
+app.MapGet("/api/layout", (string? id) => Results.Json(Get(id), Engine.Json));
+app.MapPost("/api/layout", async (HttpRequest request, string? id) =>
 {
-    engine.SaveLayout(await Body<Layout>(request));
+    Get(id); // новые темы создаются только копированием
+    engine.Layouts.Save(id ?? LayoutStore.Main, await Body<Layout>(request));
     return Results.Ok();
 });
+app.MapGet("/api/layouts", () => Results.Json(
+    engine.Layouts.All.Select(l => new { l.Id, l.Layout.Title }), Engine.Json));
+app.MapPost("/api/layouts", (string from) => Results.Json(engine.Layouts.Copy(from)));
+app.MapDelete("/api/layouts", (string id) => { engine.Layouts.Delete(id); return Results.Ok(); });
 app.MapGet("/api/widgets", () => Results.Json(engine.Widgets.Values.Select(w => new
 {
     w.Type, w.Title, Live = w is ILiveWidget, w.DefaultSize.W, w.DefaultSize.H, w.Fields,
@@ -97,7 +123,7 @@ app.MapPost("/api/images", async (HttpRequest request, string name) =>
 app.MapPost("/api/message", async (HttpRequest request) =>
 {
     engine.SetMessage((await Body<MessageBody>(request)).Text ?? "");
-    var shown = engine.Layout.Widgets.Any(w => w.Type == "value" && w.Str("data", "") == "Message");
+    var shown = engine.Layouts.All.Any(l => l.Layout.Widgets.Any(w => w.Type == "value" && w.Str("data", "") == "Message"));
     return Results.Json(new { shown }, Engine.Json);
 });
 
@@ -113,9 +139,11 @@ app.MapPost("/api/screen", async (HttpRequest request) =>
         case "theme": screen.SelectTheme(body.Value ?? ""); break;
         case "brightness": screen.SetBrightness(int.Parse(body.Value ?? "")); break;
         case "upload":
-            var layout = engine.Layout;
-            var theme = ScreenTheme.Build(engine, layout, File.ReadAllBytes(Paint.FontPath));
-            screen.Upload(ScreenTheme.Name, layout.Width, layout.Height, theme);
+            var id = body.Value ?? LayoutStore.Main;
+            var layout = engine.Layouts.Get(id);
+            var name = LayoutStore.ScreenName(id);
+            var theme = ScreenTheme.Build(engine, layout, name, File.ReadAllBytes(Paint.FontPath));
+            screen.Upload(name, layout.Width, layout.Height, theme);
             break;
         default: throw new ArgumentException("Неизвестное действие");
     }

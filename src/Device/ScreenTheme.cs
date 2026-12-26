@@ -12,14 +12,12 @@ namespace MiniScreen.Device;
 /// <summary>Собирает из макета файл .Theme (формат описан в docs/PROTOCOL.md).</summary>
 public static class ScreenTheme
 {
-    public const string Name = "MiniPC";
-
-    public static byte[] Build(Engine engine, Layout layout, byte[] fontFile)
+    public static byte[] Build(Engine engine, Layout layout, string name, byte[] fontFile)
     {
         var size = $"{layout.Width}x{layout.Height}";
         var live = layout.Widgets
             .Where(c => engine.Widgets.GetValueOrDefault(c.Type) is ILiveWidget)
-            .Select(c => ((ILiveWidget)engine.Widgets[c.Type]).ToScreen(c))
+            .SelectMany(c => ((ILiveWidget)engine.Widgets[c.Type]).ToScreen(c))
             .ToList();
 
         using var png = new MemoryStream();
@@ -37,7 +35,7 @@ public static class ScreenTheme
         Element(file, png.ToArray(), new[]
         {
             ("z", "1"), ("y", "0"), ("x", "0"), ("type", "7"), ("scale", "1"), ("rotate", "0"),
-            ("path", $"/image/{size}/{Name}.png"), ("maxWidth", $"{layout.Width}"),
+            ("path", $"/image/{size}/{name}.png"), ("maxWidth", $"{layout.Width}"),
             ("maxHeight", $"{layout.Height}"), ("lock", "1"), ("id", "1"),
         });
 

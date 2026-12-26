@@ -18,6 +18,8 @@ button { cursor:pointer; }
 button:disabled { opacity:.4; cursor:default; }
 button.primary { background:#0f766e; border-color:#2dd4bf; }
 #message { flex:1; }
+#auto label { display:flex; justify-content:space-between; gap:12px; align-items:center; margin:6px 0; }
+#auto input { width:190px; box-sizing:border-box; }
 #props { display:flex; flex-direction:column; gap:8px; }
 #props label { display:flex; justify-content:space-between; gap:12px; align-items:center; }
 #props label > :last-child { width:190px; box-sizing:border-box; }

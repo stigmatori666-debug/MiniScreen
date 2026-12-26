@@ -1,0 +1,30 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace MiniScreen.Core;
+
+/// <summary>Какую тему показывать сейчас по правилам пользователя.</summary>
+public static class AutoSwitch
+{
+    /// <returns>null, если ни у одной темы нет правил; иначе тема (по умолчанию основная).</returns>
+    public static string? Pick(IReadOnlyList<(string Id, Layout Layout)> layouts, TimeSpan now, Func<string, bool> running)
+    {
+        var ruled = layouts.Where(l => !l.Layout.Auto.Empty).ToList();
+        if (ruled.Count == 0) return null;
+        // Запущенная программа важнее расписания.
+        var byApp = ruled.FirstOrDefault(l => l.Layout.Auto.App.Length > 0 && running(l.Layout.Auto.App)
+                                              && InTime(l.Layout.Auto, now, whenEmpty: true));
+        if (byApp.Id is not null) return byApp.Id;
+        var byTime = ruled.FirstOrDefault(l => l.Layout.Auto.App.Length == 0 && InTime(l.Layout.Auto, now, whenEmpty: false));
+        return byTime.Id ?? LayoutStore.Main;
+    }
+
+    private static bool InTime(AutoRule rule, TimeSpan now, bool whenEmpty)
+    {
+        if (!TimeSpan.TryParse(rule.From, CultureInfo.InvariantCulture, out var from) ||
+            !TimeSpan.TryParse(rule.To, CultureInfo.InvariantCulture, out var to)) return whenEmpty;
+        return from <= to ? now >= from && now < to : now >= from || now < to; // промежуток через полночь
+    }
+}

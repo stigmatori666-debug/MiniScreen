@@ -25,6 +25,22 @@
     </form>
   </section>
   <aside>
+    <h2>Тема</h2>
+    <div class="row">
+      <select id="layoutSelect" aria-label="Тема"></select>
+      <button id="layoutCopy">Копия</button>
+      <button id="layoutDelete">Удалить</button>
+    </div>
+    <input id="layoutTitle" maxlength="60" aria-label="Название темы">
+    <details>
+      <summary>Показывать автоматически</summary>
+      <div id="auto">
+        <label><span>С</span><input id="autoFrom" type="time"></label>
+        <label><span>До</span><input id="autoTo" type="time"></label>
+        <label><span>Пока запущена программа</span><input id="autoApp" placeholder="например game.exe"></label>
+      </div>
+      <p class="hint">Тему сначала отправьте на экран. Переключает программа, пока она запущена.</p>
+    </details>
     <h2>Добавить</h2>
     <p class="hint">Обновляется на экране</p>
     <div id="paletteLive" class="row"></div>

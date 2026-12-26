@@ -26,7 +26,6 @@ public sealed class Engine : IDisposable
     private readonly Dictionary<string, object> _data = new();
     private readonly object _lock = new();
     private readonly Timer? _timer;
-    private Layout _layout;
     private string _message = "";
     private int _busy;
 
@@ -38,15 +37,13 @@ public sealed class Engine : IDisposable
     public Engine(string root, bool poll = true)
     {
         Root = root;
-        _layout = LoadLayout();
+        Layouts = new LayoutStore(root);
         if (poll) _timer = new Timer(_ => Tick(), null, 0, 1000);
     }
 
-    private string LayoutPath => Path.Combine(Root, "themes", "layout.json");
+    public LayoutStore Layouts { get; }
 
     public T Output<T>() where T : IOutput => _outputs.OfType<T>().First();
-
-    public Layout Layout { get { lock (_lock) return _layout; } }
 
     public Dictionary<string, object> Data { get { lock (_lock) return new(_data); } }
 
@@ -61,19 +58,6 @@ public sealed class Engine : IDisposable
         }
     }
 
-    private Layout LoadLayout()
-    {
-        if (!File.Exists(LayoutPath)) return new Layout();
-        try { return Validate(JsonSerializer.Deserialize<Layout>(File.ReadAllText(LayoutPath), Json)!); }
-        catch (Exception e)
-        {
-            // Испорченный файл не затираем: откладываем копию.
-            Console.Error.WriteLine($"Макет не прочитался: {e.Message}");
-            File.Copy(LayoutPath, LayoutPath + ".broken", true);
-            return new Layout();
-        }
-    }
-
     public static Layout Validate(Layout layout)
     {
         if (layout.Width is < 100 or > 4096 || layout.Height is < 100 or > 4096)
@@ -83,21 +67,11 @@ public sealed class Engine : IDisposable
         if (layout.Widgets.Any(w => w is null || w.Options is null || w.W is < 1 or > 4096 || w.H is < 1 or > 4096
                                     || Math.Abs(w.X) > 4096 || Math.Abs(w.Y) > 4096))
             throw new ArgumentException("Недопустимый размер элемента");
+        if (layout.Auto is null || layout.Title is null || layout.Title.Length > 60)
+            throw new ArgumentException("Недопустимое название или правило темы");
         Paint.Parse(layout.BackgroundTop);
         Paint.Parse(layout.BackgroundBottom);
         return layout;
-    }
-
-    public void SaveLayout(Layout layout)
-    {
-        Validate(layout);
-        lock (_lock)
-        {
-            _layout = layout;
-            Directory.CreateDirectory(Path.GetDirectoryName(LayoutPath)!);
-            File.WriteAllText(LayoutPath + ".tmp", JsonSerializer.Serialize(layout, Json));
-            File.Move(LayoutPath + ".tmp", LayoutPath, true);
-        }
     }
 
     private void Tick()

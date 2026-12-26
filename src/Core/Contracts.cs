@@ -26,7 +26,7 @@ public interface IWidget
 /// <summary>Живой элемент: на компьютере только предпросмотр, на экране его обновляет сам экран.</summary>
 public interface ILiveWidget : IWidget
 {
-    ThemeElement ToScreen(WidgetConfig config);
+    IEnumerable<ThemeElement> ToScreen(WidgetConfig config);
 }
 
 /// <summary>Куда раз в секунду отдавать свежие показания.</summary>
@@ -64,9 +64,22 @@ public sealed class WidgetConfig
         Options.TryGetValue(key, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : fallback;
 }
 
-/// <summary>Макет экрана — то, что сохраняется в themes/layout.json.</summary>
+/// <summary>Когда показывать тему автоматически: в часы From–To и/или пока запущена программа App.</summary>
+public sealed class AutoRule
+{
+    public string From { get; set; } = "";
+    public string To { get; set; } = "";
+    public string App { get; set; } = "";
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Empty => App.Length == 0 && (From.Length == 0 || To.Length == 0);
+}
+
+/// <summary>Одна тема — то, что сохраняется в themes/layouts/*.json.</summary>
 public sealed class Layout
 {
+    public string Title { get; set; } = "Без названия";
+    public AutoRule Auto { get; set; } = new();
     public int Width { get; set; } = 1024;
     public int Height { get; set; } = 600;
     public string BackgroundTop { get; set; } = "#03070d";

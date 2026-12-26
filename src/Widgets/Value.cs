@@ -37,7 +37,7 @@ public sealed class Value : ILiveWidget
             StringFormat.GenericTypographic);
     }
 
-    public ThemeElement ToScreen(WidgetConfig c) => new(new[]
+    public IEnumerable<ThemeElement> ToScreen(WidgetConfig c) => new ThemeElement[] { new(new[]
     {
         ("z", "2"), ("y", $"{c.Y}"), ("x", $"{c.X}"), ("type", "8"), ("text_str", Item(c).Sample),
         ("text_size", ((int)Size(c)).ToString(CultureInfo.InvariantCulture)), ("text_family", "Microsoft YaHei"),
@@ -45,5 +45,5 @@ public sealed class Value : ILiveWidget
         ("text_IsBold", "0"), ("system_data_name", Item(c).Key), ("system_data_flag", "1"),
         ("scale", "1"), ("rotate", "0"), ("lock", "1"), ("itemName", "Text1"),
         ("front_color", Paint.ThemeColor(c.Str("color", "#ffffff"))),
-    }, NeedsFont: true);
+    }, NeedsFont: true) };
 }

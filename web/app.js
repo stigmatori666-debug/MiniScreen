@@ -2,6 +2,8 @@
 const $ = id => document.getElementById(id);
 let layout, types = {}, images = [], selected = -1, connected = false;
 const history = [];
+let current = localStorage.getItem('theme') || 'main';
+const layoutUrl = () => 'api/layout?id=' + encodeURIComponent(current);
 
 async function send(url, options) {
   const r = await fetch(url, options);
@@ -18,14 +20,14 @@ async function save() {
   if (now === saved) return;
   history.push(saved); if (history.length > 100) history.shift();
   saved = now; $('undo').disabled = false; $('error').textContent = '';
-  try { await post('api/layout', layout); } catch (e) { fail(e); }
+  try { await post(layoutUrl(), layout); } catch (e) { fail(e); }
   refresh();
 }
 async function undo() {
   if (!history.length) return;
   saved = history.pop(); layout = JSON.parse(saved); $('undo').disabled = !history.length;
-  draw(); select(-1);
-  try { await post('api/layout', layout); } catch (e) { fail(e); }
+  draw(); select(-1); showTheme();
+  try { await post(layoutUrl(), layout); } catch (e) { fail(e); }
   refresh();
 }
 let loading = false;
@@ -35,7 +37,7 @@ function refresh() {
   const next = new Image();
   next.onload = () => { $('frame').src = next.src; loading = false; };
   next.onerror = () => loading = false;
-  next.src = 'preview.png?' + Date.now();
+  next.src = 'preview.png?id=' + encodeURIComponent(current) + '&t=' + Date.now();
 }
 
 // ── элементы поверх предпросмотра ──
@@ -165,6 +167,38 @@ document.addEventListener('keydown', e => {
   else if (by) { e.preventDefault(); w[by[0]] += by[1]; draw(); select(selected); save(); }
 });
 
+// ── темы ──
+async function openTheme(id) {
+  const list = await (await send('api/layouts')).json();
+  current = list.some(t => t.id === id) ? id : 'main';
+  localStorage.setItem('theme', current);
+  $('layoutSelect').replaceChildren(...list.map(t => new Option(t.title, t.id)));
+  $('layoutSelect').value = current;
+  $('layoutDelete').disabled = current === 'main';
+  layout = await (await send(layoutUrl())).json();
+  saved = JSON.stringify(layout);
+  history.length = 0; $('undo').disabled = true;
+  showTheme(); draw(); select(-1); refresh();
+}
+function showTheme() {
+  $('layoutTitle').value = layout.title;
+  for (const k of ['from', 'to', 'app']) $('auto' + k[0].toUpperCase() + k.slice(1)).value = layout.auto[k];
+}
+$('layoutSelect').onchange = e => openTheme(e.target.value).catch(fail);
+$('layoutCopy').onclick = async () => {
+  try { await openTheme(await (await send('api/layouts?from=' + current, {method:'POST'})).json()); } catch (e) { fail(e); }
+};
+$('layoutDelete').onclick = async () => {
+  if (!confirm('Удалить тему «' + layout.title + '»?')) return;
+  try { await send('api/layouts?id=' + current, {method:'DELETE'}); await openTheme('main'); } catch (e) { fail(e); }
+};
+$('layoutTitle').onchange = async e => {
+  layout.title = e.target.value.trim() || 'Без названия';
+  await save(); $('layoutSelect').selectedOptions[0].textContent = layout.title;
+};
+for (const [id, key] of [['autoFrom','from'], ['autoTo','to'], ['autoApp','app']])
+  $(id).onchange = e => { layout.auto[key] = e.target.value.trim(); save(); };
+
 // ── экран ──
 function showScreen(s) {
   connected = s.connected;
@@ -184,7 +218,7 @@ $('screenTheme').onchange = e => e.target.value && screenDo('theme', e.target.va
 $('light').onchange = e => screenDo('brightness', e.target.value);
 $('upload').onclick = async () => {
   $('upload').disabled = true; $('screenStatus').textContent = 'Отправляю…';
-  await screenDo('upload'); $('upload').disabled = false;
+  await screenDo('upload', current); $('upload').disabled = false;
 };
 $('undo').onclick = undo;
 $('messageForm').onsubmit = async e => {
@@ -198,7 +232,6 @@ $('messageForm').onsubmit = async e => {
 
 (async () => {
   try {
-    layout = await (await send('api/layout')).json();
     for (const t of await (await send('api/widgets')).json()) {
       types[t.type] = t;
       const b = document.createElement('button');
@@ -206,8 +239,7 @@ $('messageForm').onsubmit = async e => {
       $(t.live ? 'paletteLive' : 'paletteStatic').append(b);
     }
     images = await (await send('api/images')).json();
-    saved = JSON.stringify(layout);
-    draw(); refresh(); setInterval(refresh, 1000);
+    await openTheme(current); setInterval(refresh, 1000);
     const poll = async () => showScreen(await (await send('api/screen')).json());
     await poll(); setInterval(() => poll().catch(fail), 3000);
   } catch (e) { fail(e); }

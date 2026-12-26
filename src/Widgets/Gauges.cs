@@ -12,7 +12,8 @@ internal static class Percent
     public static readonly Field Source = new("data", "Что показывать", "select", "Cpu_Freq", new Choice[]
     {
         new("Cpu_Freq", "Загрузка процессора"), new("Gpu_Load", "Загрузка видеокарты"),
-        new("Memory_Load", "Загрузка памяти"),
+        new("Memory_Load", "Загрузка памяти"), new("Vram_Load", "Загрузка видеопамяти"),
+        new("Disk_Load", "Занято на системном диске"),
     });
 
     /// <summary>Значение 0..1 для предпросмотра.</summary>
@@ -41,17 +42,63 @@ public sealed class Bar : ILiveWidget
         g.FillRectangle(front, c.X, c.Y, c.W * Percent.Of(c, frame), c.H);
     }
 
-    public ThemeElement ToScreen(WidgetConfig c)
+    public IEnumerable<ThemeElement> ToScreen(WidgetConfig c) => new[]
     {
-        var color = Paint.ThemeColor(c.Str("color", "#2dd4bf"));
-        return new(new[]
+        Element(c.X, c.Y, c.W, c.H, c.Str("data", "Cpu_Freq"), Paint.ThemeColor(c.Str("color", "#2dd4bf"))),
+    };
+
+    public static ThemeElement Element(int x, int y, int w, int h, string data, string color) =>
+        new(new[]
         {
-            ("z", "2"), ("y", $"{c.Y}"), ("x", $"{c.X}"), ("w", $"{c.W}"), ("type", "102"),
-            ("system_data_name", c.Str("data", "Cpu_Freq")), ("system_data_flag", "1"), ("scale", "1"),
+            ("z", "2"), ("y", $"{y}"), ("x", $"{x}"), ("w", $"{w}"), ("type", "102"),
+            ("system_data_name", data), ("system_data_flag", "1"), ("scale", "1"),
             ("rotate", "0"), ("lock", "1"), ("lineargradient_flag", "0"), ("lineargradient_color", color),
-            ("itemName", "bar"), ("h", $"{c.H}"), ("front_color", color), ("corner_radius", "6"),
+            ("itemName", "bar"), ("h", $"{h}"), ("front_color", color), ("corner_radius", "6"),
             ("border_width", "0"), ("border_color", "r=0,g=0,b=0,a=0"), ("back_color", "r=60,g=70,b=80,a=255"),
         }, HasResourceSlot: false);
+}
+
+/// <summary>Все ядра процессора: по живой полоске на каждое.</summary>
+public sealed class Cores : ILiveWidget
+{
+    public string Type => "cores";
+    public string Title => "Ядра процессора";
+    public (int W, int H) DefaultSize => (600, 200);
+    public IReadOnlyList<Field> Fields { get; } = new Field[]
+    {
+        new("color", "Цвет", "color", "#2dd4bf"), new("columns", "Столбцов", "number", 2),
+    };
+
+    private static IEnumerable<(int Core, Rectangle Area)> Grid(WidgetConfig c)
+    {
+        var count = Math.Min(Environment.ProcessorCount, 64);
+        var columns = (int)Math.Clamp(c.Num("columns", 2), 1, 8);
+        var rows = (count + columns - 1) / columns;
+        const int gap = 16;
+        var width = Math.Max(4, (c.W - gap * (columns - 1)) / columns);
+        var step = (float)c.H / rows;
+        for (var i = 0; i < count; i++)
+            yield return (i, new Rectangle(c.X + i / rows * (width + gap), c.Y + (int)(i % rows * step),
+                width, Math.Max(2, (int)(step * 0.7f))));
+    }
+
+    public void Draw(Graphics g, WidgetConfig c, Frame frame)
+    {
+        using var back = new SolidBrush(Color.FromArgb(60, 70, 80));
+        using var front = new SolidBrush(Paint.Parse(c.Str("color", "#2dd4bf")));
+        foreach (var (core, area) in Grid(c))
+        {
+            var load = frame.Data.TryGetValue($"core.{core}", out var v) ? (float)v / 100 : 0;
+            g.FillRectangle(back, area);
+            g.FillRectangle(front, area.X, area.Y, area.Width * load, area.Height);
+        }
+    }
+
+    public IEnumerable<ThemeElement> ToScreen(WidgetConfig c)
+    {
+        var color = Paint.ThemeColor(c.Str("color", "#2dd4bf"));
+        return Grid(c).Select(cell =>
+            Bar.Element(cell.Area.X, cell.Area.Y, cell.Area.Width, cell.Area.Height, $"Core_{cell.Core}", color));
     }
 }
 
@@ -79,11 +126,11 @@ public sealed class Ring : ILiveWidget
         g.DrawArc(front, area, -90, 360 * Percent.Of(c, frame));
     }
 
-    public ThemeElement ToScreen(WidgetConfig c) => new(new[]
+    public IEnumerable<ThemeElement> ToScreen(WidgetConfig c) => new ThemeElement[] { new(new[]
     {
         ("z", "2"), ("y", $"{c.Y}"), ("x", $"{c.X}"), ("type", "101"),
         ("system_data_name", c.Str("data", "Cpu_Freq")), ("system_data_flag", "1"), ("scale", "1"), ("rotate", "0"),
         ("radius", $"{Math.Min(c.W, c.H) / 2}"), ("margin", $"{Thickness(c)}"), ("lock", "1"), ("itemName", "ring"),
         ("front_color", Paint.ThemeColor(c.Str("color", "#2dd4bf"))), ("back_color", "r=60,g=70,b=80,a=255"),
-    }, HasResourceSlot: false);
+    }, HasResourceSlot: false) };
 }

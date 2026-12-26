@@ -44,9 +44,23 @@ public static class SelfTest
         Check("словарь строк туда и обратно", () =>
             Protocol.DecodeMap(Protocol.EncodeMap(new[] { ("ключ", "48℃") }))["ключ"] == "48℃");
 
-        var layout = engine.Layout;
-        Check("макет из themes/layout.json не пустой", () => layout.Widgets.Count > 0);
-        Check("все элементы макета известны", () => layout.Widgets.All(w => engine.Widgets.ContainsKey(w.Type)));
+        var layout = engine.Layouts.Get(LayoutStore.Main);
+        Check("основная тема не пустая", () => layout.Widgets.Count > 0);
+        Check("все темы собираются, все элементы известны", () => engine.Layouts.All.All(l =>
+            l.Layout.Widgets.All(w => engine.Widgets.ContainsKey(w.Type)) &&
+            ScreenTheme.Build(engine, l.Layout, LayoutStore.ScreenName(l.Id), new byte[] { 1 }).Length > 1000));
+        Check("автосмена: программа важнее часов, ночь через полночь", () =>
+        {
+            var themes = new List<(string, Layout)>
+            {
+                (LayoutStore.Main, new Layout()),
+                ("night", new Layout { Auto = new AutoRule { From = "23:00", To = "07:00" } }),
+                ("game", new Layout { Auto = new AutoRule { App = "game.exe" } }),
+            };
+            string? Pick(int hour, bool game) => AutoSwitch.Pick(themes, TimeSpan.FromHours(hour), _ => game);
+            return Pick(2, false) == "night" && Pick(12, false) == LayoutStore.Main && Pick(2, true) == "game"
+                   && AutoSwitch.Pick(themes.Take(1).ToList(), default, _ => true) is null;
+        });
         Check("каждый элемент рисуется с настройками по умолчанию", () => engine.Widgets.Values.All(w =>
         {
             var config = new WidgetConfig { Type = w.Type, W = w.DefaultSize.W, H = w.DefaultSize.H };
@@ -62,12 +76,12 @@ public static class SelfTest
         });
         Check("файл темы собирается", () =>
         {
-            var file = ScreenTheme.Build(engine, layout, new byte[] { 1, 2, 3 });
+            var file = ScreenTheme.Build(engine, layout, "MiniPC", new byte[] { 1, 2, 3 });
             return Encoding.ASCII.GetString(file, 0, 10) == "Author:SYK" && file.Length > 1000;
         });
         Check("после полосок и колец нет поля вложения", () =>
             engine.Widgets.Values.OfType<ILiveWidget>().All(w =>
-                w.ToScreen(new WidgetConfig { Type = w.Type }).HasResourceSlot == (w.Type == "value")));
+                w.ToScreen(new WidgetConfig { Type = w.Type }).All(e => e.HasResourceSlot == (w.Type == "value"))));
         Check("макет переживает сохранение в JSON", () =>
             JsonSerializer.Deserialize<Layout>(JsonSerializer.Serialize(layout, Engine.Json), Engine.Json)!
                 .Widgets.Count == layout.Widgets.Count);

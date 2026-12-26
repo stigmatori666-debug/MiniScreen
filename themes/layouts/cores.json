@@ -1,0 +1,17 @@
+{
+  "title": "Процессор по ядрам",
+  "backgroundTop": "#05060f",
+  "backgroundBottom": "#111a33",
+  "widgets": [
+    { "type": "aurora", "x": 0, "y": 0, "w": 1024, "h": 600, "options": { "color1": "#2563eb", "color2": "#7c3aed", "color3": "#06b6d4", "shape": 2 } },
+    { "type": "panel", "x": 24, "y": 24, "w": 314, "h": 224, "options": { "label": "ПРОЦЕССОР", "color": "#38bdf8" } },
+    { "type": "panel", "x": 355, "y": 24, "w": 314, "h": 224, "options": { "label": "ВИДЕОКАРТА", "color": "#a78bfa" } },
+    { "type": "panel", "x": 686, "y": 24, "w": 314, "h": 224, "options": { "label": "ПАМЯТЬ", "color": "#fbbf24" } },
+    { "type": "panel", "x": 24, "y": 268, "w": 976, "h": 308, "options": { "label": "ЗАНЯТО ЯДЕР", "color": "#38bdf8" } },
+    { "type": "value", "x": 54, "y": 62, "w": 300, "h": 145, "options": { "data": "Cpu_Freq", "size": 100, "color": "#ffffff" } },
+    { "type": "value", "x": 385, "y": 62, "w": 300, "h": 145, "options": { "data": "GPU_Temp", "size": 100, "color": "#ffffff" } },
+    { "type": "value", "x": 716, "y": 62, "w": 300, "h": 145, "options": { "data": "Memory_Load", "size": 100, "color": "#ffffff" } },
+    { "type": "value", "x": 262, "y": 266, "w": 102, "h": 49, "options": { "data": "Cores_Busy", "size": 34, "color": "#38bdf8" } },
+    { "type": "cores", "x": 48, "y": 336, "w": 928, "h": 218, "options": { "color": "#38bdf8", "columns": 2 } }
+  ]
+}
