@@ -12,7 +12,7 @@ public sealed class Clock : IWidget
     public void Draw(Graphics g, WidgetConfig c, Frame frame)
     {
         var now = DateTime.Now;
-        using var big = Paint.Font(c.H * 0.6f, true);
+        using var big = new Font(c.Str("font", "Segoe UI"), c.H * 0.66f, GraphicsUnit.Pixel);
         using var small = Paint.Font(c.H * 0.18f);
         using var brush = new SolidBrush(Paint.Parse(c.Str("color", "#ffffff")));
         g.DrawString(now.ToString(c.Str("format", "HH:mm:ss")), big, brush, c.X, c.Y);

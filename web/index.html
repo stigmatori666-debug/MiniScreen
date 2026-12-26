@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Мини-экран</title>
+<title>Мини-PC Монитор</title>
 <style>
   body { margin:0; background:#111318; color:#e6e8ee; font:14px "Segoe UI",sans-serif; }
+  header { padding:14px 16px 0; font-size:20px; font-weight:600; color:#2dd4bf; }
   main { display:flex; flex-wrap:wrap; gap:16px; padding:16px; align-items:flex-start; }
   #stage { position:relative; flex:1 1 520px; max-width:1024px; user-select:none; }
   #stage img { width:100%; display:block; border-radius:8px; }
@@ -20,6 +21,7 @@
 </style>
 </head>
 <body>
+<header>Мини-PC Монитор</header>
 <main>
   <div id="stage"><img id="frame" alt="Предпросмотр экрана" draggable="false"></div>
   <aside>

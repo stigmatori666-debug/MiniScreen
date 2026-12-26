@@ -80,7 +80,7 @@ app.MapPost("/api/screen", async (HttpRequest request) =>
     catch (Exception e) when (e is JsonException or ArgumentException or FormatException) { return Results.BadRequest(e.Message); }
 });
 
-Console.WriteLine("Предпросмотр: http://127.0.0.1:5599");
+Console.WriteLine("Мини-PC Монитор: http://127.0.0.1:5599");
 app.Run();
 
 internal sealed record ScreenAction(string Action, string? Value);
