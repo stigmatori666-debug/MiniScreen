@@ -113,20 +113,22 @@ public sealed class Engine : IDisposable
         finally { _busy = 0; }
     }
 
-    public Bitmap Render()
+    public Bitmap Render() => Render(Theme);
+
+    public Bitmap Render(Theme theme)
     {
         lock (_lock)
         {
-            var bitmap = new Bitmap(_theme.Width, _theme.Height, PixelFormat.Format32bppArgb);
+            var bitmap = new Bitmap(theme.Width, theme.Height, PixelFormat.Format32bppArgb);
             using var g = Graphics.FromImage(bitmap);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            DrawBackground(g);
+            DrawBackground(g, theme);
 
             var frame = new Frame(_data, _history.ToDictionary(p => p.Key, p => p.Value.ToArray()));
-            foreach (var config in _theme.Widgets)
+            foreach (var config in theme.Widgets)
             {
                 var state = g.Save();
                 try
@@ -150,15 +152,15 @@ public sealed class Engine : IDisposable
         }
     }
 
-    private void DrawBackground(Graphics g)
+    private void DrawBackground(Graphics g, Theme theme)
     {
-        var area = new Rectangle(0, 0, _theme.Width, _theme.Height);
+        var area = new Rectangle(0, 0, theme.Width, theme.Height);
         using (var brush = new LinearGradientBrush(area,
-                   Paint.Parse(_theme.BackgroundTop), Paint.Parse(_theme.BackgroundBottom), 90f))
+                   Paint.Parse(theme.BackgroundTop), Paint.Parse(theme.BackgroundBottom), 90f))
             g.FillRectangle(brush, area);
 
-        if (string.IsNullOrEmpty(_theme.BackgroundImage)) return;
-        var path = Path.Combine(_root, "assets", Path.GetFileName(_theme.BackgroundImage));
+        if (string.IsNullOrEmpty(theme.BackgroundImage)) return;
+        var path = Path.Combine(_root, "assets", Path.GetFileName(theme.BackgroundImage));
         if (!File.Exists(path)) return;
         try
         {

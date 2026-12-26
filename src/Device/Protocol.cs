@@ -10,6 +10,7 @@ namespace MiniScreen.Device;
 public enum Command : uint
 {
     Ping = 0, Data = 1, SelectTheme = 2, ListThemes = 3, Brightness = 4,
+    BeginUpload = 6, EndUpload = 7,
     Version = 8, CanvasSettings = 9, ScreenInfo = 10,
 }
 

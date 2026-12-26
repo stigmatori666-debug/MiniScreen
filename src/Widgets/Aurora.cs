@@ -36,7 +36,7 @@ public sealed class Aurora : IWidget
                 var points = new PointF[17];
                 for (var i = 0; i < points.Length; i++)
                 {
-                    var x = c.X + c.W * i / (float)(points.Length - 1);
+                    var x = c.X - 90 + (c.W + 180) * i / (float)(points.Length - 1); // концы лент за краем экрана
                     var wave = Math.Sin(i * 0.42 + band * 2.1 + time) * 46 + Math.Sin(i * 0.17 - time * 0.7 + band) * 34;
                     points[i] = new PointF(x, (float)(c.Y + c.H * (0.22 + band * 0.2) + wave));
                 }

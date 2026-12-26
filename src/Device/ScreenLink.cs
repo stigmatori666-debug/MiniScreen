@@ -82,7 +82,33 @@ public sealed class ScreenLink : IOutput
                 ("Cpu_Temp", Value("cpu.temp", "0", "℃")),
                 ("Cpu_Freq", Value("cpu.load", "0", "%")), // PC Monitor кладёт сюда загрузку
                 ("Cpu_Fan", Value("cpu.fan", "0", "RPM")),
+                ("Net_Down", Value("net.down", "0.00", "")), // своё поле для нашей темы
             }));
+        }
+    }
+
+    /// <summary>Загружает тему в память экрана и включает её.</summary>
+    public void Upload(string name, int width, int height, byte[] file)
+    {
+        lock (_lock)
+        {
+            if (_port is null) throw new ArgumentException("Сначала подключите экран");
+            var path = $"/data/theme/{width}x{height}/{name}.Theme";
+            try
+            {
+                _port.Write(Protocol.AbortTransfer);
+                Request(Command.BeginUpload, Protocol.EncodeMap(new[] { (path, file.Length.ToString(CultureInfo.InvariantCulture)) }));
+                for (var at = 0; at < file.Length; at += 4095)
+                    _port.Write(file.AsSpan(at, Math.Min(4095, file.Length - at)).ToArray());
+                Request(Command.EndUpload, Protocol.EncodeMap(new[] { (path, Protocol.Crc32(file).ToString(CultureInfo.InvariantCulture)) }));
+                Request(Command.SelectTheme, Encoding.UTF8.GetBytes(path));
+                if (!Themes.Contains(path)) Themes = Themes.Append(path).OrderBy(k => k).ToArray();
+            }
+            catch (Exception e)
+            {
+                Drop(e.Message);
+                throw new ArgumentException($"Загрузка не удалась: {e.Message}");
+            }
         }
     }
 
@@ -101,7 +127,7 @@ public sealed class ScreenLink : IOutput
         _port!.Write(Protocol.Build(command, payload));
         var buffer = new byte[4096];
         var timer = Stopwatch.StartNew();
-        while (timer.ElapsedMilliseconds < 2000)
+        while (timer.ElapsedMilliseconds < (command == Command.EndUpload ? 15000 : 2000))
         {
             while (Protocol.TryParse(_incoming) is { } message)
                 if (message.Direction == 2 && message.Command == command) return message;

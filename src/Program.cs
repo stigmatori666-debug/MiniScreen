@@ -59,6 +59,19 @@ app.MapPost("/api/theme", async (HttpRequest request) =>
 });
 
 var screen = engine.Output<ScreenLink>();
+
+// Шрифт берём из установленного PC Monitor (путь можно задать переменной MINIPC_FONT).
+byte[] Font() => File.ReadAllBytes(Environment.GetEnvironmentVariable("MINIPC_FONT") ?? Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+    @"Downloads\PCMonitor_V2.25\PCMonitor_V2.25\fonts\Oswald-DemiBold.ttf"));
+app.MapGet("/screen.theme", () => Results.Bytes(ScreenTheme.Load(root).Build(engine, Font()), "application/octet-stream"));
+app.MapGet("/screen.png", () =>
+{
+    using var bitmap = ScreenTheme.Load(root).Preview(engine, Font());
+    var stream = new MemoryStream();
+    bitmap.Save(stream, ImageFormat.Png);
+    return Results.Bytes(stream.ToArray(), "image/png");
+});
 object ScreenState() => new { screen.Connected, screen.Status, screen.Themes };
 app.MapGet("/api/screen", () => Results.Json(ScreenState(), Engine.Json));
 app.MapPost("/api/screen", async (HttpRequest request) =>
@@ -73,6 +86,10 @@ app.MapPost("/api/screen", async (HttpRequest request) =>
             case "disconnect": screen.Disconnect(); break;
             case "theme": screen.SelectTheme(body.Value ?? ""); break;
             case "brightness": screen.SetBrightness(int.Parse(body.Value ?? "")); break;
+            case "upload":
+                var design = ScreenTheme.Load(root);
+                screen.Upload(design.Name, design.Background.Width, design.Background.Height, design.Build(engine, Font()));
+                break;
             default: return Results.BadRequest("Неизвестное действие");
         }
         return Results.Json(ScreenState(), Engine.Json);

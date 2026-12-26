@@ -1,0 +1,26 @@
+{
+  "name": "MiniPC",
+  "background": {
+    "width": 1024, "height": 600, "backgroundTop": "#03070d", "backgroundBottom": "#0a1a22",
+    "widgets": [
+      { "type": "aurora", "x": 0, "y": 0, "w": 1024, "h": 600 },
+      { "type": "panel", "x": 700, "y": 32, "w": 300, "h": 180, "options": { "label": "СЕТЬ, МБ/с", "color": "#2dd4bf" } },
+      { "type": "panel", "x": 24, "y": 250, "w": 314, "h": 320, "options": { "label": "ПРОЦЕССОР", "color": "#2dd4bf" } },
+      { "type": "panel", "x": 355, "y": 250, "w": 314, "h": 320, "options": { "label": "ВИДЕОКАРТА", "color": "#a5b4fc" } },
+      { "type": "panel", "x": 686, "y": 250, "w": 314, "h": 320, "options": { "label": "ПАМЯТЬ", "color": "#fbbf24" } }
+    ]
+  },
+  "live": [
+    { "data": "time", "sample": "22:30:00", "x": 36, "y": 16, "size": 104, "color": "#ffffff" },
+    { "data": "date", "sample": "2026-12-26", "x": 46, "y": 172, "size": 30, "color": "#cbe7e4" },
+    { "data": "Net_Down", "sample": "0.00", "x": 724, "y": 96, "size": 56, "color": "#ffffff" },
+    { "data": "Cpu_Freq", "sample": "88%", "x": 46, "y": 312, "size": 80, "color": "#ffffff" },
+    { "data": "Gpu_Load", "sample": "88%", "x": 377, "y": 312, "size": 80, "color": "#ffffff" },
+    { "data": "Memory_Load", "sample": "88%", "x": 708, "y": 312, "size": 80, "color": "#ffffff" },
+    { "bar": true, "data": "Cpu_Freq", "x": 46, "y": 456, "w": 270, "h": 20, "color": "#2dd4bf" },
+    { "bar": true, "data": "Gpu_Load", "x": 377, "y": 456, "w": 270, "h": 20, "color": "#a5b4fc" },
+    { "bar": true, "data": "Memory_Load", "x": 708, "y": 456, "w": 270, "h": 20, "color": "#fbbf24" },
+    { "data": "GPU_Temp", "sample": "48℃", "x": 377, "y": 496, "size": 32, "color": "#cbe7e4" },
+    { "data": "Memory_Used", "sample": "10.0GB", "x": 708, "y": 496, "size": 32, "color": "#cbe7e4" }
+  ]
+}

@@ -30,6 +30,8 @@
       <select id="screenTheme" aria-label="Тема на экране" hidden></select>
     </div>
     <label id="lightRow" hidden>Яркость экрана <input id="light" type="range" min="5" max="100" value="11"></label>
+    <button id="upload" hidden>Отправить своё оформление на экран</button>
+    <a href="screen.png" target="_blank" style="color:#2dd4bf">Как оно будет выглядеть</a>
     <div id="screenStatus" role="status"></div>
     <div class="row">
       <select id="type" aria-label="Тип элемента"></select>
@@ -103,7 +105,7 @@ function showScreen(s) {
   connected = s.connected;
   $('screenStatus').textContent = s.status;
   $('connect').textContent = connected ? 'Отключить экран' : 'Подключить экран';
-  $('screenTheme').hidden = $('lightRow').hidden = !connected;
+  $('screenTheme').hidden = $('lightRow').hidden = $('upload').hidden = !connected;
   if ($('screenTheme').options.length !== s.themes.length + 1) {
     $('screenTheme').replaceChildren(new Option('Тема на экране…', ''), ...s.themes.map(t => new Option(t.split('/').pop().replace('.Theme',''), t)));
   }
@@ -114,6 +116,7 @@ async function screenDo(action, value) {
 }
 $('connect').onclick = () => screenDo(connected ? 'disconnect' : 'connect');
 $('screenTheme').onchange = e => e.target.value && screenDo('theme', e.target.value);
+$('upload').onclick = async () => { $('screenStatus').textContent = 'Загружаю…'; await screenDo('upload'); };
 $('light').onchange = e => screenDo('brightness', e.target.value);
 setInterval(async () => showScreen(await (await fetch('api/screen')).json()), 3000);
 
