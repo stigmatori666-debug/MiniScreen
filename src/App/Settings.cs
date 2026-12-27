@@ -14,6 +14,12 @@ public sealed class Settings
     /// <summary>Подключать экран самой и переподключать после обрыва.</summary>
     public bool AutoConnect { get; set; } = true;
 
+    /// <summary>Менять темы по кругу каждые столько секунд; 0 — не менять.</summary>
+    public int CarouselSeconds { get; set; }
+
+    /// <summary>Темы, которые в карусель не входят (новые входят сами).</summary>
+    public System.Collections.Generic.List<string> CarouselSkip { get; set; } = new();
+
     /// <summary>Когда сторож перезапускал программу в последний раз.</summary>
     public DateTime LastRestart { get; set; }
 

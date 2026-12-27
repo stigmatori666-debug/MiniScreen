@@ -185,6 +185,7 @@ async function openTheme(id) {
   layout = await (await send(layoutUrl())).json();
   saved = JSON.stringify(layout);
   history.length = 0; $('undo').disabled = true;
+  $('carouselIn').checked = !skipped.includes(current);
   showTheme(); draw(); select(-1); refresh();
 }
 function showTheme() {
@@ -225,9 +226,12 @@ $('screenTheme').onchange = e => e.target.value && screenDo('theme', e.target.va
 $('light').value = localStorage.getItem('light') || 30;
 $('light').onchange = e => { localStorage.setItem('light', e.target.value); screenDo('brightness', e.target.value); };
 // ── программа ──
+let skipped = [];
 async function programPoll() {
   const s = await (await send('api/settings')).json();
   $('autostart').checked = s.autostart; $('startInTray').checked = s.startInTray;
+  skipped = s.carouselSkip; $('carouselSeconds').value = s.carouselSeconds; $('carouselIn').checked = !skipped.includes(current);
+  $('carouselNext').disabled = !connected;
   const h = await (await send('api/health')).json();
   $('health').textContent = h.memoryMb ? `Расход: процессор ${h.cpu.toFixed(1)}%, память ${Math.round(h.memoryMb)} МБ. ${h.warning}` : '';
 }
@@ -235,6 +239,13 @@ for (const id of ['autostart', 'startInTray'])
   $(id).onchange = async e => {
     try { await post('api/settings', {[id]: e.target.checked}); await programPoll(); } catch (err) { fail(err); }
   };
+$('carouselSeconds').onchange = e => post('api/settings', {carouselSeconds: Number(e.target.value)}).catch(fail);
+$('carouselIn').onchange = async e => {
+  skipped = skipped.filter(id => id !== current);
+  if (!e.target.checked) skipped.push(current);
+  try { await post('api/settings', {carouselSkip: skipped}); } catch (err) { fail(err); }
+};
+$('carouselNext').onclick = () => screenDo('next');
 // ── живая картинка ──
 let liveOn = false, liveBusy = false;
 function showLive(s) {

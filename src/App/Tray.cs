@@ -8,7 +8,7 @@ namespace MiniScreen.App;
 
 /// <summary>Действия программы, доступные из значка у часов.</summary>
 public sealed record TrayActions(
-    Action Open, Func<bool> Connected, Action ToggleScreen,
+    Action Open, Func<bool> Connected, Action ToggleScreen, Action NextTheme,
     Func<bool> StartInTray, Action<bool> SetStartInTray, Action Exit);
 
 public sealed class Tray : IDisposable
@@ -33,12 +33,13 @@ public sealed class Tray : IDisposable
         using var menu = new ContextMenuStrip();
         var open = new ToolStripMenuItem("Открыть", null, (_, _) => Safe(actions.Open));
         var screen = new ToolStripMenuItem("Подключить экран", null, (_, _) => ThreadPool.QueueUserWorkItem(_ => Safe(actions.ToggleScreen)));
+        var next = new ToolStripMenuItem("Следующая тема", null, (_, _) => ThreadPool.QueueUserWorkItem(_ => Safe(actions.NextTheme)));
         var autostart = new ToolStripMenuItem("Запускать с Windows");
         autostart.Click += (_, _) => Safe(() => Autostart.Set(!autostart.Checked));
         var hidden = new ToolStripMenuItem("Запускаться в трее, без окна");
         hidden.Click += (_, _) => Safe(() => actions.SetStartInTray(!hidden.Checked));
         var exit = new ToolStripMenuItem("Выход", null, (_, _) => Safe(actions.Exit));
-        menu.Items.AddRange(new ToolStripItem[] { open, screen, new ToolStripSeparator(), autostart, hidden, new ToolStripSeparator(), exit });
+        menu.Items.AddRange(new ToolStripItem[] { open, screen, next, new ToolStripSeparator(), autostart, hidden, new ToolStripSeparator(), exit });
         menu.Opening += (_, _) => Safe(() =>
         {
             screen.Text = actions.Connected() ? "Отключить экран" : "Подключить экран";

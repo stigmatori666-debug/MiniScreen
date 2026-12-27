@@ -81,25 +81,6 @@ async System.Threading.Tasks.Task<T> Body<T>(HttpRequest request)
 
 Layout Get(string? id) => engine.Layouts.Get(id ?? LayoutStore.Main);
 
-// Автосмена тем: переключаем только когда правило стало указывать на другую тему,
-// чтобы не перебивать ручной выбор.
-string? automatic = null;
-using var switcher = new System.Threading.Timer(_ =>
-{
-    try
-    {
-        if (!screen.Connected || screen.Live is not null) { automatic = null; return; }
-        var pick = AutoSwitch.Pick(engine.Layouts.All, DateTime.Now.TimeOfDay,
-            app => System.Diagnostics.Process.GetProcessesByName(Path.GetFileNameWithoutExtension(app)).Length > 0);
-        if (pick is null || pick == automatic) return;
-        var suffix = $"/{ScreenLink.Slot(LayoutStore.ScreenName(pick))}.Theme";
-        if (screen.Themes.FirstOrDefault(t => t.EndsWith(suffix)) is not { } path) return; // ещё не отправлена
-        screen.SelectTheme(path);
-        automatic = pick;
-    }
-    catch (Exception e) { Console.Error.WriteLine($"Автосмена: {e.Message}"); }
-}, null, 3000, 3000);
-
 // Фоновая работа: сам подключает экран и переподключает после обрыва.
 var connecting = 0;
 using var keeper = new System.Threading.Timer(_ =>
@@ -127,6 +108,8 @@ using var watchdog = new Watchdog(() => engine.Beat, reason =>
     Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--tray --restarted") { UseShellExecute = false });
     Environment.Exit(1); // зависший поток обычным выходом не остановить
 });
+
+using var switcher = new ThemeSwitcher(engine.Layouts, screen, settings);
 
 var images = Path.Combine(root, "assets", "images");
 
@@ -193,7 +176,8 @@ app.MapPost("/api/screen", async (HttpRequest request) =>
     {
         case "connect": Connect(true); break;
         case "disconnect": Connect(false); break;
-        case "theme": screen.SelectTheme(body.Value ?? ""); break;
+        case "theme": screen.SelectTheme(body.Value ?? ""); switcher.Chosen(body.Value ?? ""); break;
+        case "next": switcher.Skip(); break;
         case "brightness": screen.SetBrightness(int.Parse(body.Value ?? "")); break;
         case "upload":
             var id = body.Value ?? LayoutStore.Main;
@@ -253,20 +237,34 @@ app.MapPost("/api/live", async (HttpRequest request) =>
     return Results.Json(LiveState(), Engine.Json);
 });
 
-object SettingsState() => new { Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect };
+object SettingsState() => new
+{
+    Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect, settings.CarouselSeconds, settings.CarouselSkip,
+};
 app.MapGet("/api/settings", () => Results.Json(SettingsState(), Engine.Json));
 app.MapPost("/api/settings", async (HttpRequest request) =>
 {
     var body = await Body<SettingsChange>(request);
     if (body.Autostart is { } autostart) Autostart.Set(autostart);
     if (body.StartInTray is { } hidden) { settings.StartInTray = hidden; settings.Save(); }
+    if (body.CarouselSeconds is { } seconds)
+    {
+        if (seconds != 0 && seconds is < ThemeSwitcher.MinSeconds or > 3600) throw new ArgumentException("Недопустимый интервал");
+        settings.CarouselSeconds = seconds;
+        settings.Save();
+    }
+    if (body.CarouselSkip is { } skip)
+    {
+        settings.CarouselSkip = skip.Where(id => engine.Layouts.All.Any(l => l.Id == id)).Distinct().ToList();
+        settings.Save();
+    }
     return Results.Json(SettingsState(), Engine.Json);
 });
 app.MapGet("/api/health", () => Results.Json(watchdog.Current, Engine.Json));
 
 app.Start(); // если порт занят, упадём здесь, до значка в трее
 using (new Tray(root, new TrayActions(
-    OpenEditor, () => screen.Connected, () => Connect(!screen.Connected),
+    OpenEditor, () => screen.Connected, () => Connect(!screen.Connected), switcher.Skip,
     () => settings.StartInTray, value => { settings.StartInTray = value; settings.Save(); },
     () => app.Lifetime.StopApplication())))
 {
@@ -287,4 +285,4 @@ static string Root()
 
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
-internal sealed record SettingsChange(bool? Autostart, bool? StartInTray);
+internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip);

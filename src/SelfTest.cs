@@ -197,6 +197,15 @@ public static class SelfTest
             return data.Count == 1 && (float)data["cpu.temp"] == 61 && broken.Count == 0;
         });
 
+        Check("карусель идёт по кругу", () =>
+        {
+            string[] ids = { "main", "clock", "neon" };
+            return App.ThemeSwitcher.Next(ids, null) == "main" && App.ThemeSwitcher.Next(ids, "neon") == "main"
+                   && App.ThemeSwitcher.Next(ids, "main") == "clock" && App.ThemeSwitcher.Next(ids, "удалена") == "main"
+                   && App.ThemeSwitcher.Next(new[] { "main" }, "main") is null
+                   && App.ThemeSwitcher.Next(Array.Empty<string>(), null) is null;
+        });
+
         Console.WriteLine(failed == 0 ? "Все проверки прошли" : $"Не прошло: {failed}");
         return failed == 0 ? 0 : 1;
     }

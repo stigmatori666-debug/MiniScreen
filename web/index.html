@@ -47,6 +47,21 @@
       <p class="hint">Закрытое окно браузера экрану не мешает: программа работает у часов.</p>
       <p id="health" class="hint" role="status"></p>
     </details>
+    <details>
+      <summary>Карусель</summary>
+      <label class="check">Менять темы
+        <select id="carouselSeconds">
+          <option value="0">не менять</option>
+          <option value="15">каждые 15 секунд</option>
+          <option value="30">каждые 30 секунд</option>
+          <option value="60">каждую минуту</option>
+          <option value="300">каждые 5 минут</option>
+        </select>
+      </label>
+      <label class="check"><input id="carouselIn" type="checkbox"> Выбранная тема участвует</label>
+      <div class="row"><button id="carouselNext" type="button">Следующая тема</button></div>
+      <p class="hint">Крутятся только темы, уже отправленные на экран.</p>
+    </details>
     <h2>Тема</h2>
     <div class="row">
       <select id="layoutSelect" aria-label="Тема"></select>
