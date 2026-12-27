@@ -163,6 +163,18 @@
         "size": 62,
         "color": "#ffffff"
       }
+    },
+    {
+      "type": "value",
+      "x": 40,
+      "y": 60,
+      "w": 520,
+      "h": 79,
+      "options": {
+        "data": "Gpu_Name",
+        "size": 44,
+        "color": "#e2e8f0"
+      }
     }
   ]
 }

@@ -162,6 +162,30 @@
         "size": 54,
         "color": "#ffffff"
       }
+    },
+    {
+      "type": "value",
+      "x": 682,
+      "y": 38,
+      "w": 320,
+      "h": 43,
+      "options": {
+        "data": "Gpu_Name",
+        "size": 24,
+        "color": "#e2e8f0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 682,
+      "y": 334,
+      "w": 320,
+      "h": 43,
+      "options": {
+        "data": "Cpu_Name",
+        "size": 24,
+        "color": "#e2e8f0"
+      }
     }
   ]
 }

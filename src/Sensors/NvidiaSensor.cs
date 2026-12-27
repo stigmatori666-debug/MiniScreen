@@ -26,7 +26,19 @@ public sealed class NvidiaSensor : ISensor
     [DllImport(Library)] private static extern int nvmlDeviceGetPowerUsage(IntPtr device, out uint milliwatts);
     [DllImport(Library)] private static extern int nvmlDeviceGetFanSpeed(IntPtr device, out uint percent);
 
+    [DllImport(Library)] private static extern int nvmlDeviceGetName(IntPtr device, byte[] name, uint length);
+
     private IntPtr _device;
+    private string? _name;
+
+    /// <summary>Короткое имя: «NVIDIA GeForce RTX 4080 SUPER» → «RTX 4080 SUPER».</summary>
+    private string Name()
+    {
+        if (_name is not null) return _name;
+        var text = new byte[96];
+        if (nvmlDeviceGetName(_device, text, (uint)text.Length) != 0) return "";
+        return _name = System.Text.Encoding.UTF8.GetString(text).TrimEnd('\0').Replace("NVIDIA ", "").Replace("GeForce ", "");
+    }
     private bool _missing;
 
     public void Read(IDictionary<string, object> data)
@@ -36,6 +48,7 @@ public sealed class NvidiaSensor : ISensor
         var failed = 0;
         bool Ok(int code) { if (code != 0) failed++; return code == 0; }
 
+        if (Name() is { Length: > 0 } name) data["gpu.name"] = name;
         if (Ok(nvmlDeviceGetUtilizationRates(_device, out var load))) data["gpu.load"] = (float)load.Gpu;
         if (Ok(nvmlDeviceGetTemperature(_device, 0, out var temp))) data["gpu.temp"] = (float)temp;
         if (Ok(nvmlDeviceGetMemoryInfo(_device, out var memory)))

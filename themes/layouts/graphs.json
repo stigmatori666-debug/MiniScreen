@@ -149,6 +149,54 @@
         "color": "#4ade80",
         "max": 100
       }
+    },
+    {
+      "type": "value",
+      "x": 28,
+      "y": 45,
+      "w": 320,
+      "h": 36,
+      "options": {
+        "data": "Cpu_Name",
+        "size": 20,
+        "color": "#e2e8f0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 536,
+      "y": 45,
+      "w": 320,
+      "h": 36,
+      "options": {
+        "data": "Gpu_Name",
+        "size": 20,
+        "color": "#e2e8f0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 28,
+      "y": 341,
+      "w": 320,
+      "h": 36,
+      "options": {
+        "data": "Cpu_Name",
+        "size": 20,
+        "color": "#e2e8f0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 536,
+      "y": 341,
+      "w": 320,
+      "h": 36,
+      "options": {
+        "data": "Gpu_Name",
+        "size": 20,
+        "color": "#e2e8f0"
+      }
     }
   ]
 }

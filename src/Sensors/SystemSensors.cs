@@ -24,6 +24,30 @@ public sealed class CpuSensor : ISensor
     }
 }
 
+/// <summary>Название процессора из реестра Windows.</summary>
+public sealed class CpuNameSensor : ISensor
+{
+    private readonly string _name = Short(Microsoft.Win32.Registry.GetValue(
+        @"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString", null) as string ?? "");
+
+    /// <summary>«Intel(R) Core(TM) i5-14600KF» → «Core i5-14600KF».</summary>
+    public static string Short(string full)
+    {
+        var name = full.Replace("(R)", "").Replace("(TM)", "").Replace("Intel ", "").Replace("AMD ", "").Replace(" Processor", "");
+        var cut = name.IndexOf(" CPU", StringComparison.Ordinal);
+        if (cut < 0) cut = name.IndexOf('@');
+        if (cut > 0) name = name[..cut];
+        cut = name.IndexOf("-Core", StringComparison.Ordinal); // «Ryzen 7 7800X3D 8-Core»
+        if (cut > 0) name = name[..name.LastIndexOf(' ', cut)];
+        return name.Trim();
+    }
+
+    public void Read(IDictionary<string, object> data)
+    {
+        if (_name.Length > 0) data["cpu.name"] = _name;
+    }
+}
+
 public sealed class MemorySensor : ISensor
 {
     private readonly int _clock = ReadClock();

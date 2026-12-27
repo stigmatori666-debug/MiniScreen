@@ -259,6 +259,9 @@ public static class SelfTest
             var values = history.Snapshot();
             return values["cpu.temp"].Length == History.Length && values["cpu.temp"][^1] == History.Length + 4 && !values.ContainsKey("game.fps");
         });
+        Check("название процессора сокращается", () =>
+            Sensors.CpuNameSensor.Short("Intel(R) Core(TM) i5-14600KF") == "Core i5-14600KF"
+            && Sensors.CpuNameSensor.Short("AMD Ryzen 7 7800X3D 8-Core Processor") == "Ryzen 7 7800X3D");
         Check("первый запуск кладёт темы и не затирает свои", () =>
         {
             var temp = Path.Combine(Path.GetTempPath(), "miniscreen-test-" + Guid.NewGuid().ToString("N"));

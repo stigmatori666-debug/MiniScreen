@@ -68,6 +68,8 @@ public static class DataCatalog
         new("Frametime", "Время кадра, мс", "6.9", d => Number(d, "game.frametime", "0.0", "")),
         new("Gpu_Clock", "Частота видеокарты, МГц", "2610", d => Number(d, "gpu.clock", "0", "")),
         new("Gpu_Mem_Clock", "Частота видеопамяти, МГц", "11700", d => Number(d, "gpu.memclock", "0", "")),
+        new("Cpu_Name", "Название процессора", "Core i5-14600KF", d => d.TryGetValue("cpu.name", out var c) ? (string)c : " "),
+        new("Gpu_Name", "Название видеокарты", "RTX 4080 SUPER", d => d.TryGetValue("gpu.name", out var g) ? (string)g : " "),
         new("Ram_Clock", "Частота оперативной памяти, МГц", "6000", d => Number(d, "ram.clock", "0", "")),
         // Эти три и вентиляторы платы даёт помощник датчиков (папка helper).
         new("Ram_Temp", "Температура оперативной памяти", "40℃", d => Number(d, "ram.temp", "0", "℃")),

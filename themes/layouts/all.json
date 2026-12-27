@@ -614,6 +614,30 @@
         "size": 38,
         "color": "#ffffff"
       }
+    },
+    {
+      "type": "value",
+      "x": 26,
+      "y": 44,
+      "w": 300,
+      "h": 43,
+      "options": {
+        "data": "Cpu_Name",
+        "size": 24,
+        "color": "#e2e8f0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 366,
+      "y": 44,
+      "w": 300,
+      "h": 43,
+      "options": {
+        "data": "Gpu_Name",
+        "size": 24,
+        "color": "#e2e8f0"
+      }
     }
   ]
 }
