@@ -383,12 +383,37 @@ static void backlight(uint32_t value) {
     put("start", "1");
 }
 
-int main(void) {
+// Проигрывает ролик из файла (tools/bootanim): u32 длина + один кадр H.264, так до конца файла.
+static int play(const char *path, void *before, size_t size) {
+    static uint8_t unit[1 << 20];
+    FILE *file = fopen(path, "r");
+    if (!file) { printf("%s: %s\n", path, strerror(errno)); return 1; }
+    uint32_t length;
+    int sent = 0;
+    double start = now();
+    while (fread(&length, 4, 1, file) == 1 && length && length <= sizeof unit && fread(unit, 1, length, file) == length) {
+        double wait = start + sent / 58.0 - now();
+        if (wait > 0) usleep((useconds_t)(wait * 1e6));
+        if (!video_put(unit, length, W, H)) break;
+        sent++;
+    }
+    fclose(file);
+    usleep(500000); // декодер дорисовывает последние кадры
+    double total = now() - start - 0.5;
+    video_close();
+    memcpy(fb, before, size);
+    ioctl(fbdev, FBIOPAN_DISPLAY, &var);
+    printf("played %d shown %d in %.2f s, draw %.1f ms\n", sent, frames, total, frames ? decode_time / frames * 1000 : 0);
+    return 0;
+}
+
+int main(int argc, char **argv) {
+    int playing = argc == 3 && !strcmp(argv[1], "play");
     for (int i = 0; i < 4096; i++)
         expand[i] = (i & 7) | (i >> 3 & 7) << 8 | (i >> 6 & 7) << 16 | (uint32_t)(i >> 9 & 7) << 24;
     cpu_times(&busy_at_start, &total_at_start);
     fbdev = open("/dev/fb0", O_RDWR);
-    tty = open("/dev/ttyGS0", O_RDWR | O_NOCTTY);
+    tty = open(playing ? "/dev/null" : "/dev/ttyGS0", O_RDWR | O_NOCTTY);
     struct fb_fix_screeninfo fix;
     if (fbdev < 0 || tty < 0 || ioctl(fbdev, FBIOGET_VSCREENINFO, &var) || ioctl(fbdev, FBIOGET_FSCREENINFO, &fix)) {
         printf("open failed: %s\n", strerror(errno));
@@ -405,6 +430,14 @@ int main(void) {
     if (fb == MAP_FAILED || !before) return 1;
     memcpy(before, fb, size);
     for (int i = 0; i < SLOTS; i++) if (!(slots[i] = malloc(FRAME))) return 1;
+
+    if (playing) {
+        page = var.yoffset ? 0 : 1;
+        pthread_t helper;
+        pthread_create(&helper, 0, half_thread, 0);
+        alarm(30);
+        return play(argv[2], before, size);
+    }
 
     struct termios raw;
     tcgetattr(tty, &old);
