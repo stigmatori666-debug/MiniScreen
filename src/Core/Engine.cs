@@ -44,6 +44,10 @@ public sealed class Engine : IDisposable
 
     public LayoutStore Layouts { get; }
 
+    /// <summary>Растёт с каждым законченным опросом: по нему сторож видит, что программа жива.</summary>
+    public long Beat => Interlocked.Read(ref _beat);
+    private long _beat;
+
     public T Output<T>() where T : IOutput => _outputs.OfType<T>().First();
 
     public Dictionary<string, object> Data { get { lock (_lock) return new(_data); } }
@@ -108,7 +112,7 @@ public sealed class Engine : IDisposable
                 catch (Exception e) { Console.Error.WriteLine($"Вывод {output.Name}: {e.Message}"); }
             }
         }
-        finally { _busy = 0; }
+        finally { Interlocked.Increment(ref _beat); _busy = 0; }
     }
 
     /// <param name="live">false — только неподвижный фон (для файла темы).</param>

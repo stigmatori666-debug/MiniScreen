@@ -1,0 +1,70 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace MiniScreen.App;
+
+/// <summary>Действия программы, доступные из значка у часов.</summary>
+public sealed record TrayActions(
+    Action Open, Func<bool> Connected, Action ToggleScreen,
+    Func<bool> StartInTray, Action<bool> SetStartInTray, Action Exit);
+
+public sealed class Tray : IDisposable
+{
+    private readonly Thread _thread;
+    private readonly ManualResetEventSlim _ready = new();
+    private ApplicationContext? _context;
+    private SynchronizationContext? _ui;
+
+    public Tray(string root, TrayActions actions)
+    {
+        _thread = new Thread(() => Run(root, actions)) { IsBackground = true, Name = "tray" };
+        _thread.SetApartmentState(ApartmentState.STA);
+        _thread.Start();
+        _ready.Wait(5000);
+    }
+
+    private void Run(string root, TrayActions actions)
+    {
+        var iconPath = Path.Combine(root, "web", "favicon.ico");
+        using var icon = File.Exists(iconPath) ? new Icon(iconPath, SystemInformation.SmallIconSize) : (Icon)SystemIcons.Application.Clone();
+        using var menu = new ContextMenuStrip();
+        var open = new ToolStripMenuItem("Открыть", null, (_, _) => Safe(actions.Open));
+        var screen = new ToolStripMenuItem("Подключить экран", null, (_, _) => ThreadPool.QueueUserWorkItem(_ => Safe(actions.ToggleScreen)));
+        var autostart = new ToolStripMenuItem("Запускать с Windows");
+        autostart.Click += (_, _) => Safe(() => Autostart.Set(!autostart.Checked));
+        var hidden = new ToolStripMenuItem("Запускаться в трее, без окна");
+        hidden.Click += (_, _) => Safe(() => actions.SetStartInTray(!hidden.Checked));
+        var exit = new ToolStripMenuItem("Выход", null, (_, _) => Safe(actions.Exit));
+        menu.Items.AddRange(new ToolStripItem[] { open, screen, new ToolStripSeparator(), autostart, hidden, new ToolStripSeparator(), exit });
+        menu.Opening += (_, _) => Safe(() =>
+        {
+            screen.Text = actions.Connected() ? "Отключить экран" : "Подключить экран";
+            autostart.Checked = Autostart.Enabled;
+            hidden.Checked = actions.StartInTray();
+        });
+
+        using var notify = new NotifyIcon { Icon = icon, Text = "Мини-PC Монитор", ContextMenuStrip = menu, Visible = true };
+        notify.DoubleClick += (_, _) => Safe(actions.Open);
+
+        _ui = new WindowsFormsSynchronizationContext();
+        _context = new ApplicationContext();
+        _ready.Set();
+        Application.Run(_context);
+        notify.Visible = false; // иначе значок висит, пока на него не навести мышь
+    }
+
+    private static void Safe(Action action)
+    {
+        try { action(); }
+        catch (Exception e) { Console.Error.WriteLine($"Значок в трее: {e.Message}"); }
+    }
+
+    public void Dispose()
+    {
+        _ui?.Post(_ => _context?.ExitThread(), null);
+        _thread.Join(3000);
+    }
+}

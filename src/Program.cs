@@ -1,23 +1,47 @@
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using MiniScreen;
+using MiniScreen.App;
 using MiniScreen.Core;
 using MiniScreen.Device;
 using MiniScreen.Live;
 
-var root = Directory.GetCurrentDirectory();
+const string Url = "http://127.0.0.1:5599";
+// Из автозапуска текущая папка чужая, поэтому папку программы ищем от самого exe.
+var root = Root();
+Directory.SetCurrentDirectory(root);
 if (args.Contains("--selftest")) return SelfTest.Run(root);
 
+void OpenEditor() => Process.Start(new ProcessStartInfo(Url) { UseShellExecute = true });
+
+// Второй запуск только открывает окно: экран и порт 5599 одни.
+using var instance = new Mutex(false, "MiniScreen-5599");
+try
+{
+    if (!instance.WaitOne(args.Contains("--restarted") ? 20000 : 0))
+    {
+        if (!args.Contains("--tray")) OpenEditor();
+        return 0;
+    }
+}
+catch (AbandonedMutexException) { /* прошлый экземпляр упал, место свободно */ }
+
+Console.SetError(new Log(root, Console.Error));
+var settings = Settings.Load(root);
+
 var builder = WebApplication.CreateBuilder(args);
-builder.WebHost.UseSetting("urls", "http://127.0.0.1:5599");
+builder.WebHost.UseSetting("urls", Url);
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
 var app = builder.Build();
 using var engine = new Engine(root);
@@ -75,6 +99,34 @@ using var switcher = new System.Threading.Timer(_ =>
     }
     catch (Exception e) { Console.Error.WriteLine($"Автосмена: {e.Message}"); }
 }, null, 3000, 3000);
+
+// Фоновая работа: сам подключает экран и переподключает после обрыва.
+var connecting = 0;
+using var keeper = new System.Threading.Timer(_ =>
+{
+    if (!settings.AutoConnect || screen.Connected || Interlocked.Exchange(ref connecting, 1) == 1) return;
+    try { screen.Connect(); }
+    catch (Exception e) { Console.Error.WriteLine($"Подключение: {e.Message}"); }
+    finally { connecting = 0; }
+}, null, 1000, 5000);
+
+void Connect(bool on)
+{
+    settings.AutoConnect = on; // отключил сам пользователь: не подключать обратно
+    settings.Save();
+    if (on) screen.Connect(); else screen.Disconnect();
+}
+
+using var watchdog = new Watchdog(() => engine.Beat, reason =>
+{
+    Console.Error.WriteLine($"Сторож: {reason}");
+    // Не чаще раза в десять минут, чтобы не крутиться по кругу.
+    if (DateTime.UtcNow - settings.LastRestart < TimeSpan.FromMinutes(10)) return;
+    settings.LastRestart = DateTime.UtcNow;
+    settings.Save();
+    Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--tray --restarted") { UseShellExecute = false });
+    Environment.Exit(1); // зависший поток обычным выходом не остановить
+});
 
 var images = Path.Combine(root, "assets", "images");
 
@@ -139,8 +191,8 @@ app.MapPost("/api/screen", async (HttpRequest request) =>
     var body = await Body<ScreenAction>(request);
     switch (body.Action)
     {
-        case "connect": screen.Connect(); break;
-        case "disconnect": screen.Disconnect(); break;
+        case "connect": Connect(true); break;
+        case "disconnect": Connect(false); break;
         case "theme": screen.SelectTheme(body.Value ?? ""); break;
         case "brightness": screen.SetBrightness(int.Parse(body.Value ?? "")); break;
         case "upload":
@@ -201,9 +253,38 @@ app.MapPost("/api/live", async (HttpRequest request) =>
     return Results.Json(LiveState(), Engine.Json);
 });
 
-Console.WriteLine("Мини-PC Монитор: http://127.0.0.1:5599");
-app.Run();
+object SettingsState() => new { Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect };
+app.MapGet("/api/settings", () => Results.Json(SettingsState(), Engine.Json));
+app.MapPost("/api/settings", async (HttpRequest request) =>
+{
+    var body = await Body<SettingsChange>(request);
+    if (body.Autostart is { } autostart) Autostart.Set(autostart);
+    if (body.StartInTray is { } hidden) { settings.StartInTray = hidden; settings.Save(); }
+    return Results.Json(SettingsState(), Engine.Json);
+});
+app.MapGet("/api/health", () => Results.Json(watchdog.Current, Engine.Json));
+
+app.Start(); // если порт занят, упадём здесь, до значка в трее
+using (new Tray(root, new TrayActions(
+    OpenEditor, () => screen.Connected, () => Connect(!screen.Connected),
+    () => settings.StartInTray, value => { settings.StartInTray = value; settings.Save(); },
+    () => app.Lifetime.StopApplication())))
+{
+    Console.WriteLine($"Мини-PC Монитор: {Url}");
+    if (!args.Contains("--tray") && !args.Contains("--no-browser") && !settings.StartInTray) OpenEditor();
+    app.WaitForShutdown();
+}
+screen.Disconnect();
 return 0;
+
+static string Root()
+{
+    for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
+        if (Directory.Exists(Path.Combine(folder.FullName, "web")) && Directory.Exists(Path.Combine(folder.FullName, "device")))
+            return folder.FullName;
+    return Directory.GetCurrentDirectory();
+}
 
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
+internal sealed record SettingsChange(bool? Autostart, bool? StartInTray);

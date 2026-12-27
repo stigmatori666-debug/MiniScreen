@@ -40,6 +40,13 @@
     </form>
   </section>
   <aside>
+    <details>
+      <summary>Программа</summary>
+      <label class="check"><input id="autostart" type="checkbox"> Запускать с Windows</label>
+      <label class="check"><input id="startInTray" type="checkbox"> Запускаться в трее, без окна</label>
+      <p class="hint">Закрытое окно браузера экрану не мешает: программа работает у часов.</p>
+      <p id="health" class="hint" role="status"></p>
+    </details>
     <h2>Тема</h2>
     <div class="row">
       <select id="layoutSelect" aria-label="Тема"></select>

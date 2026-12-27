@@ -147,6 +147,36 @@ public static class SelfTest
             });
         });
 
+        Check("сторож замечает зависание и рост памяти, но не тревожится зря", () =>
+        {
+            using var dog = new App.Watchdog(() => 0, _ => { });
+            var calm = Enumerable.Range(1, 30).All(i => dog.Judge(i, 100) is null);
+            var stuck = Enumerable.Range(0, 20).Select(_ => dog.Judge(1000, 100)).ToList().Any(r => r is not null);
+            var heavy = Enumerable.Range(1, 10).Select(i => dog.Judge(2000 + i, 900)).ToList().Any(r => r is not null);
+            return calm && stuck && heavy;
+        });
+        Check("настройки сохраняются и читаются", () =>
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "miniscreen-test-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var settings = App.Settings.Load(folder);
+                if (!settings.AutoConnect || settings.StartInTray) return false;
+                settings.StartInTray = true;
+                settings.Save();
+                return App.Settings.Load(folder).StartInTray;
+            }
+            finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+        });
+        Check("видеокарта читается напрямую, без nvidia-smi", () =>
+        {
+            if (!File.Exists(Path.Combine(Environment.SystemDirectory, "nvml.dll"))) return true;
+            var data = new Dictionary<string, object>();
+            new Sensors.NvidiaSensor().Read(data);
+            Console.WriteLine($"     {data["gpu.temp"]}°C, память {data["gpu.vram.used"]:F1} из {data["gpu.vram.total"]:F0} ГБ");
+            return (float)data["gpu.vram.total"] > 1;
+        });
+
         Console.WriteLine(failed == 0 ? "Все проверки прошли" : $"Не прошло: {failed}");
         return failed == 0 ? 0 : 1;
     }

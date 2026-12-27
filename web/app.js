@@ -224,6 +224,17 @@ $('connect').onclick = () => screenDo(connected ? 'disconnect' : 'connect');
 $('screenTheme').onchange = e => e.target.value && screenDo('theme', e.target.value);
 $('light').value = localStorage.getItem('light') || 30;
 $('light').onchange = e => { localStorage.setItem('light', e.target.value); screenDo('brightness', e.target.value); };
+// ── программа ──
+async function programPoll() {
+  const s = await (await send('api/settings')).json();
+  $('autostart').checked = s.autostart; $('startInTray').checked = s.startInTray;
+  const h = await (await send('api/health')).json();
+  $('health').textContent = h.memoryMb ? `Расход: процессор ${h.cpu.toFixed(1)}%, память ${Math.round(h.memoryMb)} МБ. ${h.warning}` : '';
+}
+for (const id of ['autostart', 'startInTray'])
+  $(id).onchange = async e => {
+    try { await post('api/settings', {[id]: e.target.checked}); await programPoll(); } catch (err) { fail(err); }
+  };
 // ── живая картинка ──
 let liveOn = false, liveBusy = false;
 function showLive(s) {
@@ -292,6 +303,7 @@ $('messageForm').onsubmit = async e => {
       if (!liveBusy) showLive(await (await send('api/live')).json());
     };
     await listSources();
+    await programPoll(); setInterval(() => programPoll().catch(fail), 5000);
     await poll(); setInterval(() => poll().catch(fail), 3000);
   } catch (e) { fail(e); }
 })();

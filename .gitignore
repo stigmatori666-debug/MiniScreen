@@ -5,3 +5,4 @@ assets/
 themes/layouts/*.deleted
 themes/slot-*.txt
 themes/screen-gamma.txt
+data/

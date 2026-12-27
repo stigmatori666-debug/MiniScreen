@@ -30,4 +30,5 @@ button.primary { background:#0f766e; border-color:#2dd4bf; }
 .panel h2 { margin:8px 0; }
 #liveSource { max-width:260px; }
 #liveLink { flex:1 1 220px; }
+.check { display:flex; gap:8px; align-items:center; margin:6px 0; }
 [hidden] { display:none !important; }

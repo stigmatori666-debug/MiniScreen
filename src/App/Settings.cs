@@ -1,0 +1,46 @@
+using System;
+using System.IO;
+using System.Text.Json;
+using MiniScreen.Core;
+
+namespace MiniScreen.App;
+
+/// <summary>Настройки самой программы, отдельно от тем и кода: data/settings.json.</summary>
+public sealed class Settings
+{
+    /// <summary>При запуске не открывать окно в браузере, только значок в трее.</summary>
+    public bool StartInTray { get; set; }
+
+    /// <summary>Подключать экран самой и переподключать после обрыва.</summary>
+    public bool AutoConnect { get; set; } = true;
+
+    /// <summary>Когда сторож перезапускал программу в последний раз.</summary>
+    public DateTime LastRestart { get; set; }
+
+    private string _path = "";
+    private readonly object _lock = new();
+
+    public static Settings Load(string root)
+    {
+        var path = Path.Combine(root, "data", "settings.json");
+        Settings? settings = null;
+        try
+        {
+            if (File.Exists(path)) settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), Engine.Json);
+        }
+        catch (Exception e) when (e is JsonException or IOException) { Console.Error.WriteLine($"Настройки не прочитались: {e.Message}"); }
+        settings ??= new Settings();
+        settings._path = path;
+        return settings;
+    }
+
+    public void Save()
+    {
+        lock (_lock)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            File.WriteAllText(_path + ".tmp", JsonSerializer.Serialize(this, Engine.Json));
+            File.Move(_path + ".tmp", _path, true);
+        }
+    }
+}
