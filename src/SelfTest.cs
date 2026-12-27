@@ -206,6 +206,12 @@ public static class SelfTest
                    && App.ThemeSwitcher.Next(Array.Empty<string>(), null) is null;
         });
 
+        Check("строка помощника датчиков разбирается, чужое отбрасывается", () =>
+        {
+            var values = Sensors.BoardSensor.Parse("cpu.temp=54.5;fan.1=900;gpu.temp=1;cpu.power=abc;cpu.clock=-5");
+            return values.Count == 3 && values["cpu.temp"] == 54.5f && values["cpu.fan"] == 900;
+        });
+
         Console.WriteLine(failed == 0 ? "Все проверки прошли" : $"Не прошло: {failed}");
         return failed == 0 ? 0 : 1;
     }

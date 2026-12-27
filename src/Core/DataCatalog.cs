@@ -20,6 +20,9 @@ public static class DataCatalog
     public static readonly IReadOnlyList<Item> Items = Build();
 
     private static IReadOnlyList<Item> Build() => Basic.Concat(
+        // Разъёмы вентиляторов на плате: Fan_1, Fan_2, …
+        Enumerable.Range(1, 8).Select(i =>
+            new Item($"Fan_{i}", $"Вентилятор, разъём {i}", "900RPM", d => Number(d, $"fan.{i}", "0", "RPM")))).Concat(
         // По значению на каждое ядро: Core_0, Core_1, …
         Enumerable.Range(0, Math.Min(Environment.ProcessorCount, 64)).Select(i =>
             new Item($"Core_{i}", $"Ядро {i + 1}", "50%", d => Number(d, $"core.{i}", "0", "%")))).ToList();
@@ -60,7 +63,7 @@ public static class DataCatalog
         new("Cpu_Power", "Мощность процессора, Вт", "90", d => Number(d, "cpu.power", "0", "")),
         new("Fps", "Кадров в секунду в игре", "144", d => Number(d, "game.fps", "0", "")),
         new("Frametime", "Время кадра, мс", "6.9", d => Number(d, "game.frametime", "0.0", "")),
-        // Нужен штатным темам экрана; своего датчика пока нет.
-        new("Cpu_Fan", "Вентилятор процессора", "--", d => Number(d, "cpu.fan", "0", "RPM"), false),
+        // Вентиляторы платы даёт помощник датчиков (папка helper).
+        new("Cpu_Fan", "Вентилятор процессора", "--", d => Number(d, "cpu.fan", "0", "RPM")),
     };
 }

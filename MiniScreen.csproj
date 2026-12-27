@@ -9,9 +9,9 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="tools\**" />
-    <Content Remove="tools\**" />
-    <None Remove="tools\**" />
-    <EmbeddedResource Remove="tools\**" />
+    <Compile Remove="tools\**;helper\**" />
+    <Content Remove="tools\**;helper\**" />
+    <None Remove="tools\**;helper\**" />
+    <EmbeddedResource Remove="tools\**;helper\**" />
   </ItemGroup>
 </Project>
