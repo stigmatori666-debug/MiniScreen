@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -21,20 +22,31 @@ public sealed unsafe class ThemePicture : IPicture
     private string? _id;
     private long _beat;
 
-    private const double SlideSeconds = 0.6;
+    private const double SlideSeconds = 0.6, GlideSeconds = 0.6;
+    private const int FrameMs = 50; // с анимацией — двадцать кадров в секунду
+
+    private readonly Func<bool> _animate;
+    private readonly Stopwatch _clock = Stopwatch.StartNew(), _gliding = new();
+    private Dictionary<string, object> _from = new(), _to = new();
+    private long _read = -1;
+    private bool _moves;
     private readonly Func<bool> _slide;
     private readonly Stopwatch _moving = new();
     private byte[] _old = new byte[FrameCodec.Width * FrameCodec.Height * 4], _new = new byte[FrameCodec.Width * FrameCodec.Height * 4];
 
     /// <param name="slide">Перелистывать ли темы вбок при смене.</param>
-    public ThemePicture(Engine engine, Func<string> shown, Func<bool> slide) => (_engine, _shown, _slide) = (engine, shown, slide);
+    /// <param name="animate">Живой фон и плавные цифры.</param>
+    public ThemePicture(Engine engine, Func<string> shown, Func<bool> slide, Func<bool> animate) =>
+        (_engine, _shown, _slide, _animate) = (engine, shown, slide, animate);
 
     public bool Grab(byte[] output)
     {
         var (id, beat) = (_shown(), _engine.Beat);
         if (_moving.IsRunning) return Slide(output);
         // Раз в секунду перерисовываем и без новых данных: макет могли поправить в редакторе.
-        if (_age.IsRunning && id == _id && beat == _beat && _age.ElapsedMilliseconds < 1000) return false;
+        // Пока идёт игра, анимации стоят: кадры нужнее ей.
+        _moves = _animate() && !_engine.Data.ContainsKey("game.fps");
+        if (_age.IsRunning && id == _id && _age.ElapsedMilliseconds < (_moves ? FrameMs : beat == _beat ? 1000 : 0)) return false;
         var turn = _id is not null && id != _id && _slide();
         (_id, _beat) = (id, beat);
         _age.Restart();
@@ -62,12 +74,24 @@ public sealed unsafe class ThemePicture : IPicture
 
     private void Render(string id, byte[] output)
     {
-        using var bitmap = _engine.Render(_engine.Layouts.Get(id));
+        using var bitmap = _engine.Render(_engine.Layouts.Get(id), true, _moves ? Glide() : null, _moves ? _clock.Elapsed.TotalSeconds + 1 : 0);
         if (_scaler is null || _scaler.SourceWidth != bitmap.Width || _scaler.SourceHeight != bitmap.Height)
             _scaler = new Scaler(bitmap.Width, bitmap.Height);
         var data = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
         try { _scaler.Fit((byte*)data.Scan0, data.Stride, output); }
         finally { bitmap.UnlockBits(data); }
+    }
+
+    private Dictionary<string, object> Glide()
+    {
+        if (_engine.Beat != _read)
+        {
+            _from = Motion.Between(_from, _to, _gliding.Elapsed.TotalSeconds / GlideSeconds); // с того, что сейчас на экране
+            _to = _engine.Data;
+            _read = _engine.Beat;
+            _gliding.Restart();
+        }
+        return Motion.Between(_from, _to, _gliding.Elapsed.TotalSeconds / GlideSeconds);
     }
 
     public void Dispose() { }

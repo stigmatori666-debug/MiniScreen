@@ -22,7 +22,7 @@ public sealed class Aurora : IWidget
 
     public void Draw(Graphics g, WidgetConfig c, Frame frame)
     {
-        var shape = c.Num("shape", 0);
+        var shape = c.Num("shape", 0) + (float)(frame.Time * 0.35);
         var colors = new[]
         {
             Paint.Parse(c.Str("color1", "#14b8a6")),
@@ -38,6 +38,21 @@ public sealed class Aurora : IWidget
             g.FillEllipse(star, c.X + random.Next(Math.Max(1, c.W)), c.Y + random.Next(Math.Max(1, c.H / 2)), size, size);
         }
 
+        if (frame.Time == 0) { Bands(g, c, colors, shape); return; }
+        // В движении ленты рисуются вчетверо меньше и растягиваются: они размыты, а стоит это в разы дешевле.
+        using var small = new Bitmap(Math.Max(1, c.W / 4), Math.Max(1, c.H / 4), System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        using (var into = Graphics.FromImage(small))
+        {
+            into.SmoothingMode = SmoothingMode.AntiAlias;
+            into.ScaleTransform(small.Width / (float)c.W, small.Height / (float)c.H);
+            into.TranslateTransform(-c.X, -c.Y);
+            Bands(into, c, colors, shape);
+        }
+        Motion.Stretch(g, small, new Rectangle(c.X, c.Y, c.W, c.H));
+    }
+
+    private static void Bands(Graphics g, WidgetConfig c, Color[] colors, float shape)
+    {
         for (var band = 0; band < colors.Length; band++)
         {
             // Несколько полупрозрачных слоёв дают мягкие края.

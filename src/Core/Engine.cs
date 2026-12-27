@@ -122,7 +122,7 @@ public sealed class Engine : IDisposable
     }
 
     /// <param name="live">false — только неподвижный фон (для файла темы).</param>
-    public Bitmap Render(Layout layout, bool live = true)
+    public Bitmap Render(Layout layout, bool live = true, IReadOnlyDictionary<string, object>? data = null, double time = 0)
     {
         var bitmap = new Bitmap(layout.Width, layout.Height, PixelFormat.Format32bppArgb);
         using var g = Graphics.FromImage(bitmap);
@@ -136,10 +136,13 @@ public sealed class Engine : IDisposable
                    Paint.Parse(layout.BackgroundTop), Paint.Parse(layout.BackgroundBottom), 90f))
             g.FillRectangle(brush, area);
 
-        var frame = new Frame(Data, Root, _history.Snapshot());
+        var frame = new Frame(data ?? Data, Root, _history.Snapshot(), time);
         // Как на экране: сначала весь фон, поверх него живые элементы.
+        // Живой фон — поверх карточек (иначе их затемнение почти гасит его), но под цифрами.
+        var moving = time > 0;
         foreach (var config in layout.Widgets.OrderBy(c => Widgets.GetValueOrDefault(c.Type) is ILiveWidget ? 1 : 0))
         {
+            if (moving && Widgets.GetValueOrDefault(config.Type) is ILiveWidget) { Motion.Background(g, layout, time); moving = false; }
             var state = g.Save();
             try
             {

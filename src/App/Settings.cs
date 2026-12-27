@@ -29,6 +29,9 @@ public sealed class Settings
     /// <summary>Перелистывать темы вбок при смене (когда их рисует компьютер).</summary>
     public bool Slide { get; set; } = true;
 
+    /// <summary>Живой фон и плавные цифры (когда темы рисует компьютер); в игре стоят.</summary>
+    public bool Animate { get; set; } = true;
+
     /// <summary>Город для погоды; пусто — погоду не запрашиваем.</summary>
     public string City { get; set; } = "";
 

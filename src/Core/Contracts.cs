@@ -47,7 +47,7 @@ public sealed record Choice(string Value, string Title);
 
 /// <summary>Данные для отрисовки одного кадра.</summary>
 public sealed record Frame(IReadOnlyDictionary<string, object> Data, string Root,
-    IReadOnlyDictionary<string, float[]>? History = null);
+    IReadOnlyDictionary<string, float[]>? History = null, double Time = 0); // Time — секунды анимации, 0 — неподвижно
 
 public sealed class WidgetConfig
 {
