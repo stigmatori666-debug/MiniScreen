@@ -177,6 +177,26 @@ public static class SelfTest
             return (float)data["gpu.vram.total"] > 1;
         });
 
+        Check("память Afterburner разбирается, мусор пропускается", () =>
+        {
+            const int header = 32, size = 1324;
+            var memory = new byte[header + size * 2];
+            void Put(int at, uint value) => BitConverter.GetBytes(value).CopyTo(memory, at);
+            Put(0, 0x4D41484D); Put(8, header); Put(12, 2); Put(16, size);
+            void Entry(int i, string name, float value)
+            {
+                Encoding.ASCII.GetBytes(name).CopyTo(memory, header + i * size);
+                BitConverter.GetBytes(value).CopyTo(memory, header + i * size + 1300);
+            }
+            Entry(0, "CPU temperature", 61);
+            Entry(1, "Framerate", float.MaxValue);
+            var data = new Dictionary<string, object>();
+            Sensors.AfterburnerSensor.Parse(new MemoryStream(memory), data);
+            var broken = new Dictionary<string, object>();
+            Sensors.AfterburnerSensor.Parse(new MemoryStream(memory, 0, 100), broken);
+            return data.Count == 1 && (float)data["cpu.temp"] == 61 && broken.Count == 0;
+        });
+
         Console.WriteLine(failed == 0 ? "Все проверки прошли" : $"Не прошло: {failed}");
         return failed == 0 ? 0 : 1;
     }

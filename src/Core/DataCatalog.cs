@@ -54,8 +54,13 @@ public static class DataCatalog
             d => d.TryGetValue("message", out var m) ? (string)m : " "),
         new("Claude", "Строка Claude", "Claude 22:30: здесь мои сообщения",
             d => d.TryGetValue("claude", out var m) ? (string)m : " "),
-        // Нужны штатным темам экрана; своих датчиков пока нет.
-        new("Cpu_Temp", "Температура процессора", "--", d => Number(d, "cpu.temp", "0", "℃"), false),
+        // Ниже то, что даёт запущенный MSI Afterburner; без него будет «--».
+        new("Cpu_Temp", "Температура процессора", "55℃", d => Number(d, "cpu.temp", "0", "℃")),
+        new("Cpu_Clock", "Частота процессора, МГц", "4800", d => Number(d, "cpu.clock", "0", "")),
+        new("Cpu_Power", "Мощность процессора, Вт", "90", d => Number(d, "cpu.power", "0", "")),
+        new("Fps", "Кадров в секунду в игре", "144", d => Number(d, "game.fps", "0", "")),
+        new("Frametime", "Время кадра, мс", "6.9", d => Number(d, "game.frametime", "0.0", "")),
+        // Нужен штатным темам экрана; своего датчика пока нет.
         new("Cpu_Fan", "Вентилятор процессора", "--", d => Number(d, "cpu.fan", "0", "RPM"), false),
     };
 }
