@@ -186,6 +186,26 @@
         "size": 24,
         "color": "#e2e8f0"
       }
+    },
+    {
+      "type": "badge",
+      "x": 936,
+      "y": 22,
+      "w": 60,
+      "h": 38,
+      "options": {
+        "data": "gpu"
+      }
+    },
+    {
+      "type": "badge",
+      "x": 936,
+      "y": 318,
+      "w": 60,
+      "h": 38,
+      "options": {
+        "data": "cpu"
+      }
     }
   ]
 }

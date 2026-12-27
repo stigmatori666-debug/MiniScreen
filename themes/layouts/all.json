@@ -638,6 +638,26 @@
         "size": 24,
         "color": "#e2e8f0"
       }
+    },
+    {
+      "type": "badge",
+      "x": 264,
+      "y": 18,
+      "w": 58,
+      "h": 40,
+      "options": {
+        "data": "cpu"
+      }
+    },
+    {
+      "type": "badge",
+      "x": 604,
+      "y": 18,
+      "w": 58,
+      "h": 40,
+      "options": {
+        "data": "gpu"
+      }
     }
   ]
 }
