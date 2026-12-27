@@ -28,6 +28,14 @@
         <button id="liveStart" class="primary">Показать</button>
         <button id="liveStop" type="button">Стоп</button>
         <button id="liveColor" type="button">Настроить цвет</button>
+        <label title="Меньше кадров — меньше нагрузка на компьютер. Одинаковые кадры не отправляются никогда.">Кадров в секунду
+          <select id="liveFps">
+            <option value="0">авто</option>
+            <option value="40">до 40</option>
+            <option value="30">до 30</option>
+            <option value="15">до 15</option>
+          </select>
+        </label>
       </form>
       <div id="liveColumns" hidden>
         <p class="hint">Посмотрите на мини-экран с метра, прищурившись. Какой прямоугольник сливается с полосками?</p>

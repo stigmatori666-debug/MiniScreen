@@ -16,6 +16,7 @@ public sealed class LiveCast
     private readonly string _source;
     private readonly ScreenColor _color;
     private readonly Action<string?> _ended;
+    private readonly Func<int> _limit;
     private readonly Thread _capture, _send;
     private readonly object _lock = new();
     private byte[] _ready = Message(), _spare = Message();
@@ -30,9 +31,9 @@ public sealed class LiveCast
     public double WorstGapMs { get; private set; }
 
     /// <param name="ended">Вызывается один раз в конце; текст ошибки или null.</param>
-    public LiveCast(ComPort port, string source, ScreenColor color, Action<string?> ended)
+    public LiveCast(ComPort port, string source, ScreenColor color, Func<int> limit, Action<string?> ended)
     {
-        (_port, _source, _color, _ended) = (port, source, color, ended);
+        (_port, _source, _color, _limit, _ended) = (port, source, color, limit, ended);
         _capture = new Thread(CaptureLoop) { IsBackground = true, Name = "live-capture" };
         _send = new Thread(SendLoop) { IsBackground = true, Name = "live-send" };
         _capture.Start();
@@ -73,6 +74,9 @@ public sealed class LiveCast
             var picture = new byte[FrameCodec.Width * FrameCodec.Height * 4];
             var packed = new byte[FrameCodec.Size];
             var clock = new Stopwatch();
+            var sent = new byte[FrameCodec.Size];
+            var sinceSent = Stopwatch.StartNew();
+            var sinceChange = Stopwatch.StartNew();
             while (!_stop)
             {
                 clock.Restart();
@@ -82,6 +86,24 @@ public sealed class LiveCast
                     codec.Encode(picture, packed);
                 }
                 CaptureMs = CaptureMs * 0.9 + clock.Elapsed.TotalMilliseconds * 0.1;
+                if (packed.AsSpan().SequenceEqual(sent))
+                {
+                    // Та же картинка: не гоняем кабель. Раз в полсекунды всё же шлём, чтобы экран не счёл связь пропавшей.
+                    if (sinceSent.ElapsedMilliseconds < 500)
+                    {
+                        Thread.Sleep(sinceChange.ElapsedMilliseconds > 1000 ? 50 : 10);
+                        continue;
+                    }
+                }
+                else sinceChange.Restart();
+                var limit = _limit();
+                if (limit > 0)
+                {
+                    var wait = 1000.0 / limit - sinceSent.Elapsed.TotalMilliseconds;
+                    if (wait >= 1) Thread.Sleep((int)wait);
+                }
+                packed.CopyTo(sent, 0);
+                sinceSent.Restart();
                 lock (_lock)
                 {
                     packed.CopyTo(_spare, 8);

@@ -237,6 +237,14 @@ public static class SelfTest
             finally { if (Directory.Exists(temp)) Directory.Delete(temp, true); }
         });
 
+        Check("авто-частота снижается не сразу и возвращается не сразу", () =>
+        {
+            var rate = new FrameRate();
+            return rate.Limit(30, 100, 0) == 30
+                   && rate.Limit(0, 95, 1) == 0 && rate.Limit(0, 95, 5) == FrameRate.Busy
+                   && rate.Limit(0, 10, 6) == FrameRate.Busy && rate.Limit(0, 10, 17) == 0;
+        });
+
         Console.WriteLine(failed == 0 ? "Все проверки прошли" : $"Не прошло: {failed}");
         return failed == 0 ? 0 : 1;
     }

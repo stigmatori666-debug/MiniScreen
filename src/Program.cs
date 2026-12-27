@@ -114,6 +114,19 @@ using var watchdog = new Watchdog(() => engine.Beat, reason =>
 
 using var switcher = new ThemeSwitcher(engine.Layouts, screen, settings);
 
+// Предел кадров спрашивают перед каждым кадром, а загрузку процессора берём раз в секунду.
+var rate = new FrameRate();
+var rateClock = Stopwatch.StartNew();
+var (rateAt, rateNow) = (-1.0, 0);
+screen.FrameLimit = () =>
+{
+    var seconds = rateClock.Elapsed.TotalSeconds;
+    if (seconds - rateAt < 1 && settings.LiveFps == FrameRate.Auto) return rateNow;
+    rateAt = seconds;
+    var cpu = settings.LiveFps == FrameRate.Auto && engine.Data.TryGetValue("cpu.load", out var load) ? (float)load : 0;
+    return rateNow = rate.Limit(settings.LiveFps, cpu, seconds);
+};
+
 var images = Path.Combine(home, "assets", "images");
 
 app.MapGet("/preview.png", (HttpContext context, string? id) =>
@@ -242,7 +255,7 @@ app.MapPost("/api/live", async (HttpRequest request) =>
 
 object SettingsState() => new
 {
-    Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect, settings.CarouselSeconds, settings.CarouselSkip,
+    Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect, settings.CarouselSeconds, settings.CarouselSkip, settings.LiveFps,
 };
 app.MapGet("/api/settings", () => Results.Json(SettingsState(), Engine.Json));
 app.MapPost("/api/settings", async (HttpRequest request) =>
@@ -254,6 +267,12 @@ app.MapPost("/api/settings", async (HttpRequest request) =>
     {
         if (seconds != 0 && seconds is < ThemeSwitcher.MinSeconds or > 3600) throw new ArgumentException("Недопустимый интервал");
         settings.CarouselSeconds = seconds;
+        settings.Save();
+    }
+    if (body.LiveFps is { } fps)
+    {
+        if (!FrameRate.Choices.Contains(fps)) throw new ArgumentException("Недопустимое число кадров");
+        settings.LiveFps = fps;
         settings.Save();
     }
     if (body.CarouselSkip is { } skip)
@@ -300,4 +319,4 @@ return 0;
 
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
-internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip);
+internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps);

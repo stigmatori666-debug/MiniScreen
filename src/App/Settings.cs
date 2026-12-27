@@ -20,6 +20,9 @@ public sealed class Settings
     /// <summary>Темы, которые в карусель не входят (новые входят сами).</summary>
     public System.Collections.Generic.List<string> CarouselSkip { get; set; } = new();
 
+    /// <summary>Предел кадров живой картинки; 0 — авто.</summary>
+    public int LiveFps { get; set; }
+
     /// <summary>Когда сторож перезапускал программу в последний раз.</summary>
     public DateTime LastRestart { get; set; }
 

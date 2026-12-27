@@ -256,6 +256,7 @@ async function programPoll() {
   $('autostart').checked = s.autostart; $('startInTray').checked = s.startInTray;
   skipped = s.carouselSkip; $('carouselSeconds').value = s.carouselSeconds; $('carouselIn').checked = !skipped.includes(current);
   $('carouselNext').disabled = !connected;
+  $('liveFps').value = s.liveFps;
   const h = await (await send('api/health')).json();
   $('health').textContent = h.memoryMb ? `Расход: процессор ${h.cpu.toFixed(1)}%, память ${Math.round(h.memoryMb)} МБ. ${h.warning}` : '';
 }
@@ -270,6 +271,7 @@ $('carouselIn').onchange = async e => {
   try { await post('api/settings', {carouselSkip: skipped}); } catch (err) { fail(err); }
 };
 $('carouselNext').onclick = () => screenDo('next');
+$('liveFps').onchange = e => post('api/settings', {liveFps: Number(e.target.value)}).catch(fail);
 // ── обновления ──
 function showUpdate(s, checked) {
   $('version').textContent = 'Версия ' + s.current + (s.latest ? `. Есть новая: ${s.latest}` : checked ? '. Это самая новая.' : '')
