@@ -114,7 +114,37 @@ public static class SelfTest
             return psnr > 32;
         });
 
+        Check("монитор вписывается в экран без искажений", () => Fits(2560, 1440, 12) && Fits(1024, 600, 0) && Fits(640, 360, 12));
+        Check("снимок монитора получается", () =>
+        {
+            var picture = new byte[FrameCodec.Width * FrameCodec.Height * 4];
+            using var desktop = new DesktopCapture("monitor");
+            var codec = new FrameCodec();
+            var packed = new byte[FrameCodec.Size];
+            desktop.Grab(picture);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (var i = 0; i < 20; i++) { if (!desktop.Grab(picture)) return false; codec.Encode(picture, packed); }
+            Console.WriteLine($"     снимок и сжатие {clock.Elapsed.TotalMilliseconds / 20:F1} мс");
+            return picture.Any(b => b != 0);
+        });
+
         Console.WriteLine(failed == 0 ? "Все проверки прошли" : $"Не прошло: {failed}");
         return failed == 0 ? 0 : 1;
+    }
+
+    // Ровный цвет должен остаться ровным, а поля сверху и снизу чёрными.
+    private static unsafe bool Fits(int width, int height, int bar)
+    {
+        var source = new byte[width * height * 4];
+        for (var i = 0; i < source.Length; i++) source[i] = (byte)(50 + i % 4 * 60);
+        var result = new byte[FrameCodec.Width * FrameCodec.Height * 4];
+        fixed (byte* p = source) new Scaler(width, height).Fit(p, width * 4, result);
+        for (var i = 0; i < FrameCodec.Width * FrameCodec.Height; i++)
+        {
+            var y = i / FrameCodec.Width;
+            var inside = y >= bar && y < FrameCodec.Height - bar;
+            for (var c = 0; c < 3; c++) if (result[i * 4 + c] != (inside ? 50 + c * 60 : 0)) return false;
+        }
+        return true;
     }
 }

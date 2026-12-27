@@ -153,6 +153,35 @@ app.MapPost("/api/screen", async (HttpRequest request) =>
     return Results.Json(ScreenState(), Engine.Json);
 });
 
+object LiveState() => new
+{
+    On = screen.Live is not null, screen.Live?.Source, screen.Live?.Fps, screen.Live?.CaptureMs, screen.Live?.WorstGapMs, screen.Status,
+};
+app.MapGet("/api/live", () => Results.Json(LiveState(), Engine.Json));
+app.MapGet("/api/live.png", (HttpContext context) =>
+{
+    if (screen.Live is not { } live) return Results.NotFound();
+    using var bitmap = new Bitmap(FrameCodec.Width, FrameCodec.Height, PixelFormat.Format32bppRgb);
+    var data = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.WriteOnly, bitmap.PixelFormat);
+    System.Runtime.InteropServices.Marshal.Copy(live.Shown(), 0, data.Scan0, FrameCodec.Width * FrameCodec.Height * 4);
+    bitmap.UnlockBits(data);
+    var stream = new MemoryStream();
+    bitmap.Save(stream, ImageFormat.Png);
+    context.Response.Headers.CacheControl = "no-store";
+    return Results.Bytes(stream.ToArray(), "image/png");
+});
+app.MapPost("/api/live", async (HttpRequest request) =>
+{
+    var body = await Body<ScreenAction>(request);
+    switch (body.Action)
+    {
+        case "start": screen.StartLive(body.Value ?? "monitor", File.ReadAllBytes(Path.Combine(root, "device", "cast"))); break;
+        case "stop": screen.StopLive(); break;
+        default: throw new ArgumentException("Неизвестное действие");
+    }
+    return Results.Json(LiveState(), Engine.Json);
+});
+
 Console.WriteLine("Мини-PC Монитор: http://127.0.0.1:5599");
 app.Run();
 return 0;

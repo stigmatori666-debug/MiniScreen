@@ -11,6 +11,7 @@
 #include <linux/fb.h>
 #include <poll.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,11 +40,19 @@ static uint8_t *fb;
 static int stride, tty, fbdev;
 static struct fb_var_screeninfo var;
 static double decode_time, flip_time;
+static struct termios old;
 
 // Вторая половина кадра распаковывается на втором ядре.
 static struct { const uint8_t *src; uint8_t *dst; int job, done; } half;
 static pthread_mutex_t hlock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t hcond = PTHREAD_COND_INITIALIZER;
+
+// Последняя страховка: если что-то зависло, выходим, и штатная программа продолжит работу.
+static void stuck(int sig) {
+    (void)sig;
+    tcsetattr(tty, TCSANOW, &old);
+    _exit(3);
+}
 
 static double now(void) {
     struct timespec t;
@@ -189,7 +198,7 @@ int main(void) {
     memcpy(before, fb, size);
     for (int i = 0; i < SLOTS; i++) if (!(slots[i] = malloc(FRAME))) return 1;
 
-    struct termios old, raw;
+    struct termios raw;
     tcgetattr(tty, &old);
     raw = old;
     cfmakeraw(&raw);
@@ -200,6 +209,8 @@ int main(void) {
     pthread_t show, second;
     pthread_create(&second, 0, half_thread, 0);
     pthread_create(&show, 0, show_thread, 0);
+    signal(SIGALRM, stuck);
+    alarm(15);
     const char ready[] = "MINICAST-READY\n";
     if (write(tty, ready, sizeof ready - 1) < 0) return 1;
 
@@ -213,6 +224,7 @@ int main(void) {
         memcpy(&length, head + 4, 4);
         if (!length) { why = "done"; break; }
         if (length != FRAME) { why = "bad length"; break; }
+        alarm(15);
         if (!start) start = now();
         pthread_mutex_lock(&lock);
         while (filled - shown >= SLOTS) pthread_cond_wait(&changed, &lock);

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Мини-плеер</title>
+<style>html, body, iframe { margin: 0; width: 100%; height: 100%; border: 0; background: #000; overflow: hidden; display: block }</style>
+<body>
+<script>
+  // player.html?v=код ролика YouTube. Без звука, иначе браузер не начнёт сам.
+  const id = new URLSearchParams(location.search).get('v') || '';
+  if (/^[\w-]{11}$/.test(id)) {
+    const frame = document.createElement('iframe');
+    frame.allow = 'autoplay; encrypted-media; fullscreen';
+    frame.referrerPolicy = 'origin';
+    frame.src = `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&playsinline=1&rel=0&loop=1&playlist=${id}`;
+    document.body.append(frame);
+  } else document.body.textContent = 'Нужен код ролика: player.html?v=…';
+</script>
