@@ -83,7 +83,8 @@ public sealed unsafe class DesktopCapture : IPicture
         return list;
     }
 
-    private static IntPtr Page(IntPtr found)
+    /// <summary>Страница внутри окна браузера; у прочих окон — само окно.</summary>
+    public static IntPtr Page(IntPtr found)
     {
         // У браузера берём только страницу, без заголовка и вкладок.
         var page = found;

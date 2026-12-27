@@ -19,15 +19,16 @@ public sealed class FrameCodec
     private readonly byte[] _u = new byte[Width * Height / 4], _v = new byte[Width * Height / 4];
 
     /// <param name="bgra">1024x600, 4 байта на пиксель, без отступов между строками.</param>
-    public void Encode(byte[] bgra, byte[] output)
+    /// <param name="start">С какого байта писать в output.</param>
+    public void Encode(byte[] bgra, byte[] output, int start = 0)
     {
-        if (bgra.Length < Width * Height * 4 || output.Length < Size) throw new ArgumentException("Неверный размер кадра");
+        if (bgra.Length < Width * Height * 4 || output.Length < start + Size) throw new ArgumentException("Неверный размер кадра");
         Parallel.For(0, Height / 8, strip =>
         {
             ToYuv(bgra, strip * 8);
-            for (var row = strip * 2; row < strip * 2 + 2; row++) PackRow(_y, Width, row, output, 0);
-            PackRow(_u, Width / 2, strip, output, LumaSize);
-            PackRow(_v, Width / 2, strip, output, LumaSize + ChromaSize);
+            for (var row = strip * 2; row < strip * 2 + 2; row++) PackRow(_y, Width, row, output, start);
+            PackRow(_u, Width / 2, strip, output, start + LumaSize);
+            PackRow(_v, Width / 2, strip, output, start + LumaSize + ChromaSize);
         });
     }
 

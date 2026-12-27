@@ -243,7 +243,7 @@ app.MapPost("/api/screen", async (HttpRequest request) =>
 void Start(string source) => screen.StartLive(source, File.ReadAllBytes(Path.Combine(root, "device", "cast")));
 object LiveState() => new
 {
-    On = screen.Live is not null, screen.Live?.Source, screen.Live?.Fps, screen.Live?.CaptureMs, screen.Live?.WorstGapMs, screen.Status, screen.Color.Gamma,
+    On = screen.Live is not null, screen.Live?.Source, screen.Live?.Video, screen.Live?.Fps, screen.Live?.CaptureMs, screen.Live?.WorstGapMs, screen.Status, screen.Color.Gamma,
 };
 app.MapGet("/api/live", () => Results.Json(LiveState(), Engine.Json));
 app.MapGet("/api/live/windows", () => Results.Json(DesktopCapture.Windows()

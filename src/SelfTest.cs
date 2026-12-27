@@ -115,6 +115,29 @@ public static class SelfTest
             return psnr > 32;
         });
 
+        Check("видеокарта сжимает видео для экрана", () =>
+        {
+            var picture = new byte[FrameCodec.Width * FrameCodec.Height * 4];
+            var output = new byte[1000];
+            VideoEncoder encoder;
+            try { encoder = new VideoEncoder(FrameCodec.Width, FrameCodec.Height, 60, 20_000_000); }
+            catch (IOException e) { Console.WriteLine($"     {e.Message}: будет простое сжатие"); return true; }
+            using (encoder)
+            {
+                long bytes = 0;
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                for (var frame = 0; frame < 60; frame++)
+                {
+                    for (var i = 0; i < picture.Length; i++) picture[i] = (byte)(i / 4 % FrameCodec.Width / 4 + i / 4096 / 3 + frame * 2);
+                    var size = encoder.Encode(picture, ref output, 8);
+                    bytes += size;
+                    if (size < 10 || output[8] != 0 || output[9] != 0) return false; // поток начинается с нулей
+                }
+                Console.WriteLine($"     кадр {clock.Elapsed.TotalMilliseconds / 60:F1} мс, {bytes / 60 / 1024} КБ");
+            }
+            return true;
+        });
+
         Check("монитор вписывается в экран без искажений", () => Fits(2560, 1440, 12) && Fits(1024, 600, 0) && Fits(640, 360, 12));
         Check("снимок монитора получается", () =>
         {

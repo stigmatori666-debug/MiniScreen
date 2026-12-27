@@ -29,6 +29,9 @@ public sealed class Player : IDisposable
     [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr window, int index);
     [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr window, int index, int value);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint flags);
+    [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out Rect rect);
+    [DllImport("user32.dll")] private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
     [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
     [DllImport("kernel32.dll")] private static extern IntPtr CreateJobObject(IntPtr attributes, string? name);
     [DllImport("kernel32.dll")] private static extern bool SetInformationJobObject(IntPtr job, int kind, byte[] info, int size);
@@ -62,9 +65,11 @@ public sealed class Player : IDisposable
             "--autoplay-policy=no-user-gesture-required",
             // Без этих двух снимок окна на HDR-мониторе пересвечен.
             "--force-color-profile=srgb", "--disable-direct-composition",
+            // С видеокартой плеер замирает чёрным, как только монитор компьютера засыпает.
+            "--disable-gpu",
             // Плеер должен рисовать, даже когда его закрыли другие окна.
             "--disable-features=CalculateNativeWindowOcclusion", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding",
-            "--window-size=1000,620", $"--window-position={x},{y}", $"--app=http://127.0.0.1:5599/player.html?v={id}{(sound ? "&sound=1" : "")}",
+            "--force-device-scale-factor=1", "--window-size=1040,660", $"--window-position={x},{y}", $"--app=http://127.0.0.1:5599/player.html?v={id}{(sound ? "&sound=1" : "")}",
         }) start.ArgumentList.Add(argument);
         _browser = Process.Start(start)!;
         Tie(_browser);
@@ -74,6 +79,7 @@ public sealed class Player : IDisposable
             var window = WindowOf(_browser.Id);
             if (window == IntPtr.Zero) continue;
             Hide(window, x, y);
+            Fit(window);
             if (before != IntPtr.Zero) SetForegroundWindow(before);
             return window;
         }
@@ -111,6 +117,27 @@ public sealed class Player : IDisposable
         SetWindowLong(window, -20, (GetWindowLong(window, -20) | 0x80 | 0x08000000) & ~0x40000);
         SetWindowPos(window, new IntPtr(1), x, y, 0, 0, 0x0001 | 0x0010);
         ShowWindow(window, 8);
+    }
+
+    /// <summary>Подгоняет окно, чтобы страница была ровно с экран: тогда картинку не приходится масштабировать.</summary>
+    private static void Fit(IntPtr window)
+    {
+        var old = SetThreadDpiAwarenessContext(new IntPtr(-4)); // настоящие пиксели
+        try
+        {
+            for (var i = 0; i < 40; i++)
+            {
+                var page = DesktopCapture.Page(window);
+                if (page != window && GetWindowRect(window, out var all) && GetWindowRect(page, out var inner))
+                {
+                    int w = FrameCodec.Width - (inner.Right - inner.Left), h = FrameCodec.Height - (inner.Bottom - inner.Top);
+                    if (w == 0 && h == 0) return;
+                    SetWindowPos(window, IntPtr.Zero, 0, 0, all.Right - all.Left + w, all.Bottom - all.Top + h, 0x0002 | 0x0004 | 0x0010);
+                }
+                Thread.Sleep(50);
+            }
+        }
+        finally { SetThreadDpiAwarenessContext(old); }
     }
 
     /// <summary>Закрывает только то окно, которое открыла эта программа.</summary>

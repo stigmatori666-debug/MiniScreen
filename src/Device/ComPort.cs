@@ -57,9 +57,11 @@ public sealed class ComPort : IDisposable
         throw new IOException($"{message}: {error}");
     }
 
-    public void Write(byte[] data)
+    public void Write(byte[] data) => Write(data, data.Length);
+
+    public void Write(byte[] data, int count)
     {
-        if (!WriteFile(_handle, data, data.Length, out var written, IntPtr.Zero) || written != data.Length)
+        if (!WriteFile(_handle, data, count, out var written, IntPtr.Zero) || written != count)
             throw new IOException("Экран не принял данные");
     }
 

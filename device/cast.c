@@ -4,6 +4,8 @@
 //
 // Кадр: "MPCF" + u32 длина (LE) + данные. Длина 0 означает «закончить».
 // Данные: плоскости Y, U, V (4:2:0) блоками 4x4 по 8 байт: min, max, 16 индексов по 3 бита.
+// "MPCV" + u32 длина + один кадр H.264: его распаковывает видеодекодер процессора (video.h).
+// Если декодера нет, отвечает 'X' и ждёт кадры "MPCF".
 // "MPCB" + u32 0..255 меняет яркость подсветки.
 // На каждый показанный кадр отвечает байтом 'K'.
 #include <arm_neon.h>
@@ -23,6 +25,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "video.h"
+
 #define W 1024
 #define H 600
 #define STRIPS (H / 8)
@@ -33,7 +37,7 @@
 
 static uint32_t expand[4096]; // 12 бит -> 4 индекса
 static uint8_t *slots[SLOTS];
-static int filled, shown, finished;
+static int filled, shown, finished, frames;
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t changed = PTHREAD_COND_INITIALIZER;
 
@@ -41,10 +45,11 @@ static uint8_t *fb;
 static int stride, tty, fbdev;
 static struct fb_var_screeninfo var;
 static double decode_time, flip_time;
+static int page; // рисуем на странице, которую сейчас не видно
 static struct termios old;
 
-// Вторая половина кадра распаковывается на втором ядре.
-static struct { const uint8_t *src; uint8_t *dst; int job, done; } half;
+// Вторая половина кадра рисуется на втором ядре.
+static struct { const uint8_t *src; const Picture *picture; uint8_t *dst; int job, done; } half;
 static pthread_mutex_t hlock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t hcond = PTHREAD_COND_INITIALIZER;
 
@@ -116,12 +121,42 @@ static void decode(const uint8_t *src, uint8_t *dst, int from, int to) {
     }
 }
 
+// То же для кадра из видеодекодера: у него цвета BT.709 и яркость 16..235, так сжимает видеокарта.
+static void video_row(const uint8_t *y, const uint8_t *u, const uint8_t *v, uint8_t *out) {
+    const uint8x8_t mid = vdup_n_u8(128), scale = vdup_n_u8(149);
+    const int16x8_t black = vdupq_n_s16(1192);
+    uint8x8x4_t px;
+    px.val[3] = vdup_n_u8(255);
+    for (int x = 0; x < W; x += 16, y += 16, u += 8, v += 8) {
+        int16x8_t cb = vreinterpretq_s16_u16(vsubl_u8(vld1_u8(u), mid));
+        int16x8_t cr = vreinterpretq_s16_u16(vsubl_u8(vld1_u8(v), mid));
+        int16x8_t r = vmulq_n_s16(cr, 115), g = vmlaq_n_s16(vmulq_n_s16(cb, 14), cr, 34), b = vmulq_n_s16(cb, 135);
+        int16x8x2_t rr = vzipq_s16(r, r), gg = vzipq_s16(g, g), bb = vzipq_s16(b, b);
+        for (int i = 0; i < 2; i++) {
+            int16x8_t l = vsubq_s16(vreinterpretq_s16_u16(vshrq_n_u16(vmull_u8(vld1_u8(y + 8 * i), scale), 1)), black);
+            px.val[0] = vqrshrun_n_s16(vqaddq_s16(l, bb.val[i]), 6);
+            px.val[1] = vqrshrun_n_s16(vqsubq_s16(l, gg.val[i]), 6);
+            px.val[2] = vqrshrun_n_s16(vqaddq_s16(l, rr.val[i]), 6);
+            vst4_u8(out, px);
+            out += 32;
+        }
+    }
+}
+
+static void draw(int from, int to) {
+    const Picture *p = half.picture;
+    if (!p) { decode(half.src, half.dst, from, to); return; }
+    const uint8_t *y = (uint8_t *)p->data[0], *v = (uint8_t *)p->data[1], *u = (uint8_t *)p->data[2];
+    for (int r = from * 8; r < to * 8; r++)
+        video_row(y + r * p->stride, u + r / 2 * (p->stride / 2), v + r / 2 * (p->stride / 2), half.dst + r * stride);
+}
+
 static void *half_thread(void *arg) {
     for (int job = 1;; job++) {
         pthread_mutex_lock(&hlock);
         while (half.job < job) pthread_cond_wait(&hcond, &hlock);
         pthread_mutex_unlock(&hlock);
-        decode(half.src, half.dst, STRIPS / 2, STRIPS);
+        draw(STRIPS / 2, STRIPS);
         pthread_mutex_lock(&hlock);
         half.done = job;
         pthread_cond_broadcast(&hcond);
@@ -130,38 +165,44 @@ static void *half_thread(void *arg) {
     return arg;
 }
 
+// Рисует кадр двумя ядрами, показывает его и отвечает компьютеру.
+static void show(const uint8_t *src, const Picture *picture) {
+    double t = now();
+    pthread_mutex_lock(&hlock);
+    half.src = src; half.picture = picture; half.dst = fb + page * H * stride; half.job++;
+    pthread_cond_broadcast(&hcond);
+    pthread_mutex_unlock(&hlock);
+    draw(0, STRIPS / 2);
+    pthread_mutex_lock(&hlock);
+    while (half.done < half.job) pthread_cond_wait(&hcond, &hlock);
+    pthread_mutex_unlock(&hlock);
+    double d = now();
+    struct fb_var_screeninfo next = var;
+    next.yoffset = page * H;
+    ioctl(fbdev, FBIOPAN_DISPLAY, &next);
+    page = !page;
+    decode_time += d - t;
+    flip_time += now() - d;
+    frames++;
+    if (write(tty, "K", 1) < 0) { /* компьютер отключился: заметит читающий поток */ }
+}
+
+static void show_picture(const Picture *p) {
+    if (p->stride >= W && p->h >= H) show(0, p);
+}
+
 static void *show_thread(void *arg) {
-    int page = var.yoffset ? 0 : 1; // рисуем на странице, которую сейчас не видно
     for (;;) {
         pthread_mutex_lock(&lock);
         while (filled == shown && !finished) pthread_cond_wait(&changed, &lock);
         if (filled == shown) { pthread_mutex_unlock(&lock); return arg; }
         const uint8_t *src = slots[shown % SLOTS];
         pthread_mutex_unlock(&lock);
-
-        double t = now();
-        uint8_t *dst = fb + page * H * stride;
-        pthread_mutex_lock(&hlock);
-        half.src = src; half.dst = dst; half.job++;
-        pthread_cond_broadcast(&hcond);
-        pthread_mutex_unlock(&hlock);
-        decode(src, dst, 0, STRIPS / 2);
-        pthread_mutex_lock(&hlock);
-        while (half.done < half.job) pthread_cond_wait(&hcond, &hlock);
-        pthread_mutex_unlock(&hlock);
-        double d = now();
-        struct fb_var_screeninfo next = var;
-        next.yoffset = page * H;
-        ioctl(fbdev, FBIOPAN_DISPLAY, &next);
-        page = !page;
-        decode_time += d - t;
-        flip_time += now() - d;
-
+        show(src, 0);
         pthread_mutex_lock(&lock);
         shown++;
         pthread_cond_broadcast(&changed);
         pthread_mutex_unlock(&lock);
-        if (write(tty, "K", 1) < 0) { /* компьютер отключился: заметит читающий поток */ }
     }
 }
 
@@ -225,14 +266,16 @@ int main(void) {
     raw.c_cc[VTIME] = 0;
     tcsetattr(tty, TCSANOW, &raw);
 
-    pthread_t show, second;
+    page = var.yoffset ? 0 : 1;
+    pthread_t showing, second;
     pthread_create(&second, 0, half_thread, 0);
-    pthread_create(&show, 0, show_thread, 0);
+    pthread_create(&showing, 0, show_thread, 0);
     signal(SIGALRM, stuck);
     alarm(15);
     const char ready[] = "MINICAST-READY\n";
     if (write(tty, ready, sizeof ready - 1) < 0) return 1;
 
+    static uint8_t unit[1 << 20];
     double start = 0;
     const char *why = "timeout";
     for (;;) {
@@ -241,6 +284,14 @@ int main(void) {
         if (!read_all(head, 8)) break;
         memcpy(&length, head + 4, 4);
         if (!memcmp(head, "MPCB", 4)) { backlight(length); continue; }
+        if (!memcmp(head, "MPCV", 4)) {
+            if (!length || length > sizeof unit) { why = "bad length"; break; }
+            alarm(15);
+            if (!start) start = now();
+            if (!read_all(unit, length)) break;
+            if (!video_put(unit, length, W, H) && write(tty, "X", 1) < 0) break;
+            continue;
+        }
         if (memcmp(head, "MPCF", 4)) { why = "bad header"; break; }
         if (!length) { why = "done"; break; }
         if (length != FRAME) { why = "bad length"; break; }
@@ -260,13 +311,14 @@ int main(void) {
     finished = 1;
     pthread_cond_broadcast(&changed);
     pthread_mutex_unlock(&lock);
-    pthread_join(show, 0);
+    pthread_join(showing, 0);
+    video_close();
     double total = start ? now() - start : 0;
 
     memcpy(fb, before, size);
     ioctl(fbdev, FBIOPAN_DISPLAY, &var);
     tcsetattr(tty, TCSANOW, &old);
-    printf("end: %s, frames %d in %.2f s = %.1f fps, decode %.1f ms, flip %.1f ms\n", why, shown, total,
-           total > 0 ? shown / total : 0, shown ? decode_time / shown * 1000 : 0, shown ? flip_time / shown * 1000 : 0);
+    printf("end: %s, frames %d in %.2f s = %.1f fps, draw %.1f ms, flip %.1f ms\n", why, frames, total,
+           total > 0 ? frames / total : 0, frames ? decode_time / frames * 1000 : 0, frames ? flip_time / frames * 1000 : 0);
     return 0;
 }

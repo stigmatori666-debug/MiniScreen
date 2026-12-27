@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.Intrinsics;
 using System.Threading.Tasks;
 
 namespace MiniScreen.Live;
@@ -55,18 +56,28 @@ public sealed unsafe class Scaler
 
     public void Fit(byte* source, int stride, byte[] output)
     {
+        if (output.Length < FrameCodec.Width * FrameCodec.Height * 4) throw new ArgumentException("Неверный размер кадра");
+        if ((SourceWidth, SourceHeight) == (FrameCodec.Width, FrameCodec.Height))
+        {
+            for (var y = 0; y < _height; y++) new Span<byte>(source + (long)y * stride, _width * 4).CopyTo(output.AsSpan(y * _width * 4));
+            return;
+        }
         Parallel.For(0, SourceHeight, y =>
         {
+            var line = source + (long)y * stride;
             fixed (byte* middle = _middle)
             {
-                var to = middle + y * _width * 4;
-                for (var x = 0; x < _width; x++, to += 4)
+                var to = (uint*)(middle + y * _width * 4);
+                if (SourceWidth == _width) { new Span<byte>(line, _width * 4).CopyTo(new Span<byte>(to, _width * 4)); return; }
+                for (var x = 0; x < _width; x++)
                 {
                     var (start, weights) = _columns[x];
-                    var from = source + (long)y * stride + start * 4;
-                    int b = 128, g = 128, r = 128;
-                    foreach (var w in weights) { b += from[0] * w; g += from[1] * w; r += from[2] * w; from += 4; }
-                    to[0] = (byte)(b >> 8); to[1] = (byte)(g >> 8); to[2] = (byte)(r >> 8);
+                    var from = (uint*)line + start;
+                    var sum = Vector128.Create((ushort)128);
+                    foreach (var w in weights)
+                        sum += Vector128.WidenLower(Vector128.CreateScalarUnsafe(*from++).AsByte()) * (ushort)w;
+                    sum = Vector128.ShiftRightLogical(sum, 8);
+                    to[x] = Vector128.Narrow(sum, sum).AsUInt32().ToScalar();
                 }
             }
         });
@@ -77,13 +88,28 @@ public sealed unsafe class Scaler
             fixed (byte* middle = _middle)
             fixed (byte* target = output)
             {
+                // Сумма весов 256, поэтому 16 бит хватает без переполнения.
                 var to = target + ((_top + y) * FrameCodec.Width + _left) * 4;
-                for (var x = 0; x < _width; x++, to += 4)
+                var from = middle + start * _width * 4;
+                int count = _width * 4, x = 0;
+                for (; x <= count - 16; x += 16)
                 {
-                    var from = middle + (start * _width + x) * 4;
-                    int b = 128, g = 128, r = 128;
-                    foreach (var w in weights) { b += from[0] * w; g += from[1] * w; r += from[2] * w; from += _width * 4; }
-                    to[0] = (byte)(b >> 8); to[1] = (byte)(g >> 8); to[2] = (byte)(r >> 8);
+                    Vector128<ushort> low = Vector128.Create((ushort)128), high = low;
+                    var row = from + x;
+                    foreach (var w in weights)
+                    {
+                        var pixels = Vector128.Load(row);
+                        low += Vector128.WidenLower(pixels) * (ushort)w;
+                        high += Vector128.WidenUpper(pixels) * (ushort)w;
+                        row += count;
+                    }
+                    Vector128.Narrow(Vector128.ShiftRightLogical(low, 8), Vector128.ShiftRightLogical(high, 8)).Store(to + x);
+                }
+                for (; x < count; x++)
+                {
+                    var sum = 128;
+                    for (var k = 0; k < weights.Length; k++) sum += from[k * count + x] * weights[k];
+                    to[x] = (byte)(sum >> 8);
                 }
             }
         });
