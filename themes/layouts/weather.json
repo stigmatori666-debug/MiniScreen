@@ -1,0 +1,193 @@
+{
+  "title": "Погода",
+  "auto": {
+    "from": "",
+    "to": "",
+    "app": ""
+  },
+  "width": 1024,
+  "height": 600,
+  "backgroundTop": "#03070d",
+  "backgroundBottom": "#0a1a22",
+  "widgets": [
+    {
+      "type": "panel",
+      "x": 8,
+      "y": 8,
+      "w": 1008,
+      "h": 584,
+      "options": {
+        "label": "ПОГОДА",
+        "color": "#38bdf8"
+      }
+    },
+    {
+      "type": "value",
+      "x": 640,
+      "y": 26,
+      "w": 370,
+      "h": 64,
+      "options": {
+        "data": "Weather_City",
+        "size": 40,
+        "color": "#e2e8f0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 40,
+      "y": 50,
+      "w": 560,
+      "h": 384,
+      "options": {
+        "data": "Weather_Temp",
+        "size": 240,
+        "color": "#38bdf8"
+      }
+    },
+    {
+      "type": "value",
+      "x": 40,
+      "y": 360,
+      "w": 960,
+      "h": 96,
+      "options": {
+        "data": "Weather_Text",
+        "size": 60,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 620,
+      "y": 110,
+      "w": 180,
+      "h": 41,
+      "options": {
+        "text": "Ощущается",
+        "size": 26,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 620,
+      "y": 128,
+      "w": 190,
+      "h": 112,
+      "options": {
+        "data": "Weather_Feels",
+        "size": 70,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 830,
+      "y": 110,
+      "w": 170,
+      "h": 41,
+      "options": {
+        "text": "Влажность",
+        "size": 26,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 830,
+      "y": 128,
+      "w": 170,
+      "h": 112,
+      "options": {
+        "data": "Weather_Humidity",
+        "size": 70,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 620,
+      "y": 232,
+      "w": 180,
+      "h": 41,
+      "options": {
+        "text": "Днём",
+        "size": 26,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 620,
+      "y": 250,
+      "w": 190,
+      "h": 112,
+      "options": {
+        "data": "Weather_Max",
+        "size": 70,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 830,
+      "y": 232,
+      "w": 170,
+      "h": 41,
+      "options": {
+        "text": "Ночью",
+        "size": 26,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 830,
+      "y": 250,
+      "w": 170,
+      "h": 112,
+      "options": {
+        "data": "Weather_Min",
+        "size": 70,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 40,
+      "y": 480,
+      "w": 200,
+      "h": 41,
+      "options": {
+        "text": "Ветер, м/с",
+        "size": 26,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 40,
+      "y": 498,
+      "w": 200,
+      "h": 89,
+      "options": {
+        "data": "Weather_Wind",
+        "size": 56,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "value",
+      "x": 720,
+      "y": 500,
+      "w": 280,
+      "h": 89,
+      "options": {
+        "data": "time",
+        "size": 56,
+        "color": "#9fb3c0"
+      }
+    }
+  ]
+}

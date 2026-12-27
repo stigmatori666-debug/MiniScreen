@@ -75,6 +75,15 @@ public static class DataCatalog
         new("Ram_Temp", "Температура оперативной памяти", "40℃", d => Number(d, "ram.temp", "0", "℃")),
         new("Gpu_Hotspot", "Горячая точка видеокарты", "60℃", d => Number(d, "gpu.hotspot", "0", "℃")),
         new("Gpu_Mem_Temp", "Температура видеопамяти", "60℃", d => Number(d, "gpu.memtemp", "0", "℃")),
+        // Погода: город задаётся в настройках программы.
+        new("Weather_Temp", "Погода: температура", "14°", d => Number(d, "weather.temp", "0", "°")),
+        new("Weather_Feels", "Погода: ощущается", "13°", d => Number(d, "weather.feels", "0", "°")),
+        new("Weather_Max", "Погода: днём", "21°", d => Number(d, "weather.max", "0", "°")),
+        new("Weather_Min", "Погода: ночью", "10°", d => Number(d, "weather.min", "0", "°")),
+        new("Weather_Humidity", "Погода: влажность", "80%", d => Number(d, "weather.humidity", "0", "%")),
+        new("Weather_Wind", "Погода: ветер, м/с", "2.0", d => Number(d, "weather.wind", "0.0", "")),
+        new("Weather_Text", "Погода: словами", "В основном ясно", d => d.TryGetValue("weather.text", out var w) ? (string)w : "Укажите город"),
+        new("Weather_City", "Погода: город", "Город", d => d.TryGetValue("weather.city", out var c) ? (string)c : " "),
         new("Cpu_Fan", "Вентилятор процессора", "--", d => Number(d, "cpu.fan", "0", "RPM")),
     };
 }

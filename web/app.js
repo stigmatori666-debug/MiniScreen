@@ -253,6 +253,7 @@ $('light').onchange = e => { localStorage.setItem('light', e.target.value); scre
 let skipped = [];
 async function programPoll() {
   const s = await (await send('api/settings')).json();
+  if (document.activeElement !== $('city')) $('city').value = s.city;
   $('autostart').checked = s.autostart; $('startInTray').checked = s.startInTray;
   skipped = s.carouselSkip; $('carouselSeconds').value = s.carouselSeconds; $('carouselIn').checked = !skipped.includes(current);
   $('carouselNext').disabled = !connected;
@@ -272,6 +273,7 @@ $('carouselIn').onchange = async e => {
   try { await post('api/settings', {carouselSkip: skipped}); } catch (err) { fail(err); }
 };
 $('carouselNext').onclick = () => screenDo('next');
+$('city').onchange = e => post('api/settings', {city: e.target.value}).catch(fail);
 $('pcThemes').onchange = e => post('api/settings', {pcThemes: e.target.checked}).then(programPoll).catch(fail);
 $('slide').onchange = e => post('api/settings', {slide: e.target.checked}).catch(fail);
 for (const id of ['cpuAlert', 'gpuAlert'])

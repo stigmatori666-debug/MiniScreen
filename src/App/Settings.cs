@@ -29,6 +29,9 @@ public sealed class Settings
     /// <summary>Перелистывать темы вбок при смене (когда их рисует компьютер).</summary>
     public bool Slide { get; set; } = true;
 
+    /// <summary>Город для погоды; пусто — погоду не запрашиваем.</summary>
+    public string City { get; set; } = "";
+
     /// <summary>Тревога на экране: с какой температуры; 0 — выключена.</summary>
     public int CpuAlert { get; set; } = 90;
     public int GpuAlert { get; set; } = 85;
