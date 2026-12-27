@@ -128,6 +128,13 @@ public static class SelfTest
             return picture.Any(b => b != 0);
         });
 
+        Check("поправка цвета не трогает чёрный и белый", () =>
+        {
+            byte[] same = ScreenColor.Curve(ScreenColor.Normal), curve = ScreenColor.Curve(1.2);
+            return same[100] == 100 && curve[0] == 0 && curve[255] == 255 && curve[128] < 128
+                   && Math.Abs(CalibrationPicture.GammaOf(4) - 1) < 0.02;
+        });
+
         Console.WriteLine(failed == 0 ? "Все проверки прошли" : $"Не прошло: {failed}");
         return failed == 0 ? 0 : 1;
     }

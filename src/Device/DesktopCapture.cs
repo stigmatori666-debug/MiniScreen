@@ -9,7 +9,7 @@ namespace MiniScreen.Device;
 /// Снимает монитор или окно (даже если его закрыли другие окна, но не свёрнутое). Источник: "monitor" или "window:часть заголовка".
 /// Создавать и использовать в одном потоке: настоящие пиксели включаются только для него.
 /// </summary>
-public sealed unsafe class DesktopCapture : IDisposable
+public sealed unsafe class DesktopCapture : IPicture
 {
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)]

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Проверка цветов</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden }
+  body { display: grid; grid-template-rows: 3fr 2fr 2fr }
+  div { display: flex }
+  span { flex: 1; font: bold 2.4vw Arial; display: flex; align-items: end; justify-content: center; color: #000 }
+  .dark { color: #fff }
+</style>
+<body>
+<div>
+  <span class="dark" style="background:#f00">красный</span><span style="background:#0f0">зелёный</span>
+  <span class="dark" style="background:#00f">синий</span><span style="background:#ff0">жёлтый</span>
+  <span style="background:#0ff">голубой</span><span style="background:#f0f">розовый</span>
+  <span style="background:#fff">белый</span><span style="background:#f0c8a0">кожа</span>
+</div>
+<div id="gray"></div>
+<div style="background:linear-gradient(90deg,#000,#fff)"></div>
+<script>
+  for (let i = 0; i < 8; i++) {
+    const s = document.createElement('span'), v = Math.round(i * 255 / 7);
+    s.style.background = `rgb(${v},${v},${v})`; s.textContent = v; if (v < 128) s.className = 'dark';
+    document.getElementById('gray').append(s);
+  }
+</script>

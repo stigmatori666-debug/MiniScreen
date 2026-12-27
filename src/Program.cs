@@ -155,7 +155,7 @@ app.MapPost("/api/screen", async (HttpRequest request) =>
 
 object LiveState() => new
 {
-    On = screen.Live is not null, screen.Live?.Source, screen.Live?.Fps, screen.Live?.CaptureMs, screen.Live?.WorstGapMs, screen.Status,
+    On = screen.Live is not null, screen.Live?.Source, screen.Live?.Fps, screen.Live?.CaptureMs, screen.Live?.WorstGapMs, screen.Status, screen.Color.Gamma,
 };
 app.MapGet("/api/live", () => Results.Json(LiveState(), Engine.Json));
 app.MapGet("/api/live.png", (HttpContext context) =>
@@ -177,6 +177,13 @@ app.MapPost("/api/live", async (HttpRequest request) =>
     {
         case "start": screen.StartLive(body.Value ?? "monitor", File.ReadAllBytes(Path.Combine(root, "device", "cast"))); break;
         case "stop": screen.StopLive(); break;
+        case "gamma": screen.Color.Set(double.Parse(body.Value ?? "", System.Globalization.CultureInfo.InvariantCulture)); break;
+        // Номер столбца, где серый квадрат слился с полосками.
+        case "calibrated":
+            var column = int.Parse(body.Value ?? "");
+            if (column < 1 || column > CalibrationPicture.Grays.Length) throw new ArgumentException("Нет такого столбца");
+            screen.Color.Set(CalibrationPicture.GammaOf(column));
+            break;
         default: throw new ArgumentException("Неизвестное действие");
     }
     return Results.Json(LiveState(), Engine.Json);

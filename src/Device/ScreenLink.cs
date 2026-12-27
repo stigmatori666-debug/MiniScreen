@@ -25,6 +25,7 @@ public sealed class ScreenLink : IOutput
 
     public string Name => "screen";
     public LiveCast? Live => _live;
+    public ScreenColor Color { get; } = new(Path.Combine(Directory.GetCurrentDirectory(), "themes", "screen-gamma.txt"));
     public string Status { get; private set; } = "Не подключён";
     public bool Connected { get { lock (_lock) return _port is not null; } }
     public string[] Themes { get; private set; } = Array.Empty<string>();
@@ -152,7 +153,7 @@ public sealed class ScreenLink : IOutput
                 WaitFor("MINICAST-READY", 10000);
                 _incoming.Clear();
                 Status = "Живая картинка";
-                _live = new LiveCast(_port, source, LiveEnded);
+                _live = new LiveCast(_port, source, Color, LiveEnded);
             }
             catch (IOException e) { Drop($"Живая картинка не запустилась: {e.Message}"); throw; }
         }
