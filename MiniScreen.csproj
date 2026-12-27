@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <Version>0.1.0</Version>
     <ApplicationIcon>web\favicon.ico</ApplicationIcon>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
@@ -9,9 +10,9 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="tools\**;helper\**" />
-    <Content Remove="tools\**;helper\**" />
-    <None Remove="tools\**;helper\**" />
-    <EmbeddedResource Remove="tools\**;helper\**" />
+    <Compile Remove="tools\**;helper\**;out\**" />
+    <Content Remove="tools\**;helper\**;out\**" />
+    <None Remove="tools\**;helper\**;out\**" />
+    <EmbeddedResource Remove="tools\**;helper\**;out\**" />
   </ItemGroup>
 </Project>

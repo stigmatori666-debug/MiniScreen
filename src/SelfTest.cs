@@ -212,6 +212,31 @@ public static class SelfTest
             return values.Count == 3 && values["cpu.temp"] == 54.5f && values["cpu.fan"] == 900;
         });
 
+        Check("обновление берётся только из нашего репозитория и с суммой", () =>
+        {
+            static string Json(string url, string digest) => "{\"tag_name\":\"v1.2.3\",\"assets\":[{\"name\":\"MiniScreenSetup.exe\",\"browser_download_url\":\"" + url + "\",\"digest\":\"" + digest + "\"}]}";
+            const string ours = "https://github.com/stigmatori666-debug/MiniScreen/releases/download/v1.2.3/MiniScreenSetup.exe";
+            return App.Updater.Read(Json(ours, "sha256:ab"))?.Version == new Version(1, 2, 3)
+                   && App.Updater.Read(Json("https://example.com/MiniScreenSetup.exe", "sha256:ab")) is null
+                   && App.Updater.Read(Json(ours, "")) is null;
+        });
+        Check("первый запуск кладёт темы и не затирает свои", () =>
+        {
+            var temp = Path.Combine(Path.GetTempPath(), "miniscreen-test-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var source = Path.Combine(temp, "code", "themes", "layouts");
+                Directory.CreateDirectory(source);
+                File.WriteAllText(Path.Combine(source, "main.json"), "1");
+                var copy = Path.Combine(temp, "data", "themes", "layouts", "main.json");
+                App.Folders.Seed(Path.Combine(temp, "code"), Path.Combine(temp, "data"));
+                File.WriteAllText(copy, "2");
+                App.Folders.Seed(Path.Combine(temp, "code"), Path.Combine(temp, "data"));
+                return File.ReadAllText(copy) == "2";
+            }
+            finally { if (Directory.Exists(temp)) Directory.Delete(temp, true); }
+        });
+
         Console.WriteLine(failed == 0 ? "Все проверки прошли" : $"Не прошло: {failed}");
         return failed == 0 ? 0 : 1;
     }

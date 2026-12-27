@@ -19,9 +19,11 @@ using MiniScreen.Live;
 
 const string Url = "http://127.0.0.1:5599";
 // Из автозапуска текущая папка чужая, поэтому папку программы ищем от самого exe.
-var root = Root();
-Directory.SetCurrentDirectory(root);
-if (args.Contains("--selftest")) return SelfTest.Run(root);
+// root — сама программа (web, device), home — темы, картинки и настройки пользователя.
+var folders = Folders.Find();
+var (root, home) = (folders.Code, folders.Data);
+Directory.SetCurrentDirectory(home);
+if (args.Contains("--selftest")) return SelfTest.Run(home);
 
 void OpenEditor() => Process.Start(new ProcessStartInfo(Url) { UseShellExecute = true });
 
@@ -37,14 +39,15 @@ try
 }
 catch (AbandonedMutexException) { /* прошлый экземпляр упал, место свободно */ }
 
-Console.SetError(new Log(root, Console.Error));
-var settings = Settings.Load(root);
+Console.SetError(new Log(home, Console.Error));
+var settings = Settings.Load(home);
+var updater = new Updater(folders);
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseSetting("urls", Url);
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
 var app = builder.Build();
-using var engine = new Engine(root);
+using var engine = new Engine(home);
 var screen = engine.Output<ScreenLink>();
 using var player = new Player();
 
@@ -111,7 +114,7 @@ using var watchdog = new Watchdog(() => engine.Beat, reason =>
 
 using var switcher = new ThemeSwitcher(engine.Layouts, screen, settings);
 
-var images = Path.Combine(root, "assets", "images");
+var images = Path.Combine(home, "assets", "images");
 
 app.MapGet("/preview.png", (HttpContext context, string? id) =>
 {
@@ -260,6 +263,26 @@ app.MapPost("/api/settings", async (HttpRequest request) =>
     }
     return Results.Json(SettingsState(), Engine.Json);
 });
+app.MapGet("/api/update", () => Results.Json(updater.State, Engine.Json));
+app.MapPost("/api/update", async (HttpRequest request) =>
+{
+    var body = await Body<ScreenAction>(request);
+    try
+    {
+        switch (body.Action)
+        {
+            case "check": await updater.Check(); break;
+            case "install": await updater.Install(); app.Lifetime.StopApplication(); break;
+            case "rollback": updater.RollBack(); app.Lifetime.StopApplication(); break;
+            default: throw new ArgumentException("Неизвестное действие");
+        }
+    }
+    catch (Exception e) when (e is System.Net.Http.HttpRequestException or System.Threading.Tasks.TaskCanceledException)
+    {
+        throw new ArgumentException("Не получилось связаться с GitHub");
+    }
+    return Results.Json(updater.State, Engine.Json);
+});
 app.MapGet("/api/health", () => Results.Json(watchdog.Current, Engine.Json));
 
 app.Start(); // если порт занят, упадём здесь, до значка в трее
@@ -274,14 +297,6 @@ using (new Tray(root, new TrayActions(
 }
 screen.Disconnect();
 return 0;
-
-static string Root()
-{
-    for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
-        if (Directory.Exists(Path.Combine(folder.FullName, "web")) && Directory.Exists(Path.Combine(folder.FullName, "device")))
-            return folder.FullName;
-    return Directory.GetCurrentDirectory();
-}
 
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);

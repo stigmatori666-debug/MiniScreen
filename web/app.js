@@ -270,6 +270,22 @@ $('carouselIn').onchange = async e => {
   try { await post('api/settings', {carouselSkip: skipped}); } catch (err) { fail(err); }
 };
 $('carouselNext').onclick = () => screenDo('next');
+// ── обновления ──
+function showUpdate(s, checked) {
+  $('version').textContent = 'Версия ' + s.current + (s.latest ? `. Есть новая: ${s.latest}` : checked ? '. Это самая новая.' : '')
+    + (s.installed ? '' : ' (копия для разработки, не обновляется)');
+  $('updateInstall').hidden = !(s.latest && s.installed);
+  $('updateRollback').hidden = !s.canRollBack;
+}
+async function update(action, text) {
+  $('version').textContent = text;
+  try { showUpdate(await (await post('api/update', {action})).json(), action === 'check'); }
+  catch (e) { fail(e); showUpdate(await (await send('api/update')).json()); }
+}
+$('updateCheck').onclick = () => update('check', 'Проверяю…');
+$('updateInstall').onclick = () => update('install', 'Скачиваю, программа перезапустится…');
+$('updateRollback').onclick = () => confirm('Вернуть прошлую версию?') && update('rollback', 'Возвращаю…');
+send('api/update').then(r => r.json()).then(s => showUpdate(s)).catch(fail);
 // ── живая картинка ──
 let liveOn = false, liveBusy = false;
 function showLive(s) {
