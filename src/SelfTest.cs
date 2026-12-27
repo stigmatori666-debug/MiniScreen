@@ -92,6 +92,28 @@ public static class SelfTest
             JsonSerializer.Deserialize<Layout>(JsonSerializer.Serialize(layout, Engine.Json), Engine.Json)!
                 .Widgets.Count == layout.Widgets.Count);
 
+        Check("сжатие живой картинки почти не портит кадр", () =>
+        {
+            // Плавный переход с цветом и резкие белые буквы: самое трудное для этого сжатия.
+            var source = new byte[FrameCodec.Width * FrameCodec.Height * 4];
+            for (var i = 0; i < FrameCodec.Width * FrameCodec.Height; i++)
+            {
+                int x = i % FrameCodec.Width, y = i / FrameCodec.Width;
+                var text = y > 400 && x / 3 % 5 == 0;
+                source[i * 4] = (byte)(text ? 255 : x / 4);
+                source[i * 4 + 1] = (byte)(text ? 255 : y / 3);
+                source[i * 4 + 2] = (byte)(text ? 255 : 200 - x / 8);
+            }
+            var packed = new byte[FrameCodec.Size];
+            new FrameCodec().Encode(source, packed);
+            var result = FrameCodec.Decode(packed);
+            double sum = 0;
+            for (var i = 0; i < source.Length; i++) if (i % 4 != 3) sum += Math.Pow(source[i] - result[i], 2);
+            var psnr = 10 * Math.Log10(255 * 255 / (sum / (source.Length * 0.75)));
+            Console.WriteLine($"     качество {psnr:F1} дБ");
+            return psnr > 32;
+        });
+
         Console.WriteLine(failed == 0 ? "Все проверки прошли" : $"Не прошло: {failed}");
         return failed == 0 ? 0 : 1;
     }

@@ -1,0 +1,240 @@
+// Живая картинка: принимает кадры по USB и показывает их на экране.
+// Работает вместо штатной программы, пока та приостановлена. Сама выходит,
+// если 5 секунд нет данных, и возвращает прежнюю картинку.
+//
+// Кадр: "MPCF" + u32 длина (LE) + данные. Длина 0 означает «закончить».
+// Данные: плоскости Y, U, V (4:2:0) блоками 4x4 по 8 байт: min, max, 16 индексов по 3 бита.
+// На каждый показанный кадр отвечает байтом 'K'.
+#include <arm_neon.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <linux/fb.h>
+#include <poll.h>
+#include <pthread.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <termios.h>
+#include <time.h>
+#include <unistd.h>
+
+#define W 1024
+#define H 600
+#define STRIPS (H / 8)
+#define Y_SIZE (W / 4 * (H / 4) * 8)
+#define C_SIZE (W / 8 * (H / 8) * 8)
+#define FRAME (Y_SIZE + 2 * C_SIZE)
+#define SLOTS 3
+
+static uint32_t expand[4096]; // 12 бит -> 4 индекса
+static uint8_t *slots[SLOTS];
+static int filled, shown, finished;
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t changed = PTHREAD_COND_INITIALIZER;
+
+static uint8_t *fb;
+static int stride, tty, fbdev;
+static struct fb_var_screeninfo var;
+static double decode_time, flip_time;
+
+// Вторая половина кадра распаковывается на втором ядре.
+static struct { const uint8_t *src; uint8_t *dst; int job, done; } half;
+static pthread_mutex_t hlock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t hcond = PTHREAD_COND_INITIALIZER;
+
+static double now(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec + t.tv_nsec / 1e9;
+}
+
+// Одна строка блоков плоскости: width / 4 блоков, 4 строки пикселей.
+static void plane_row(const uint8_t *src, uint8_t *out, int width) {
+    static const uint8_t steps[8] = {0, 37, 73, 110, 146, 183, 219, 255};
+    const uint8x8_t k = vld1_u8(steps);
+    for (int x = 0; x < width; x += 4, src += 8) {
+        uint8x8_t low = vdup_n_u8(src[0]), range = vdup_n_u8(src[1] - src[0]);
+        uint8x8_t palette = vadd_u8(low, vrshrn_n_u16(vmull_u8(range, k), 8));
+        uint64_t bits;
+        memcpy(&bits, src, 8);
+        uint32_t a = (uint32_t)(bits >> 16), b = (uint32_t)(bits >> 40);
+        uint32x2_t top = {expand[a & 4095], expand[a >> 12 & 4095]};
+        uint32x2_t bottom = {expand[b & 4095], expand[b >> 12 & 4095]};
+        uint32x2_t p = vreinterpret_u32_u8(vtbl1_u8(palette, vreinterpret_u8_u32(top)));
+        uint32x2_t q = vreinterpret_u32_u8(vtbl1_u8(palette, vreinterpret_u8_u32(bottom)));
+        vst1_lane_u32((uint32_t *)(out + x), p, 0);
+        vst1_lane_u32((uint32_t *)(out + x + width), p, 1);
+        vst1_lane_u32((uint32_t *)(out + x + 2 * width), q, 0);
+        vst1_lane_u32((uint32_t *)(out + x + 3 * width), q, 1);
+    }
+}
+
+static void color_row(const uint8_t *y, const uint8_t *u, const uint8_t *v, uint8_t *out) {
+    const uint8x8_t mid = vdup_n_u8(128);
+    uint8x8x4_t px;
+    px.val[3] = vdup_n_u8(255);
+    for (int x = 0; x < W; x += 16, y += 16, u += 8, v += 8) {
+        int16x8_t cb = vreinterpretq_s16_u16(vsubl_u8(vld1_u8(u), mid));
+        int16x8_t cr = vreinterpretq_s16_u16(vsubl_u8(vld1_u8(v), mid));
+        int16x8_t r = vrshrq_n_s16(vmulq_n_s16(cr, 90), 6);
+        int16x8_t g = vrshrq_n_s16(vmlaq_n_s16(vmulq_n_s16(cb, 22), cr, 46), 6);
+        int16x8_t b = vrshrq_n_s16(vmulq_n_s16(cb, 113), 6);
+        int16x8x2_t rr = vzipq_s16(r, r), gg = vzipq_s16(g, g), bb = vzipq_s16(b, b);
+        for (int i = 0; i < 2; i++) {
+            int16x8_t l = vreinterpretq_s16_u16(vmovl_u8(vld1_u8(y + 8 * i)));
+            px.val[0] = vqmovun_s16(vaddq_s16(l, bb.val[i]));
+            px.val[1] = vqmovun_s16(vsubq_s16(l, gg.val[i]));
+            px.val[2] = vqmovun_s16(vaddq_s16(l, rr.val[i]));
+            vst4_u8(out, px);
+            out += 32;
+        }
+    }
+}
+
+static void decode(const uint8_t *src, uint8_t *dst, int from, int to) {
+    uint8_t y[8 * W], u[4 * W / 2], v[4 * W / 2];
+    for (int s = from; s < to; s++) {
+        plane_row(src + s * 2 * (W / 4 * 8), y, W);
+        plane_row(src + (s * 2 + 1) * (W / 4 * 8), y + 4 * W, W);
+        plane_row(src + Y_SIZE + s * (W / 8 * 8), u, W / 2);
+        plane_row(src + Y_SIZE + C_SIZE + s * (W / 8 * 8), v, W / 2);
+        for (int r = 0; r < 8; r++)
+            color_row(y + r * W, u + r / 2 * (W / 2), v + r / 2 * (W / 2), dst + (s * 8 + r) * stride);
+    }
+}
+
+static void *half_thread(void *arg) {
+    for (int job = 1;; job++) {
+        pthread_mutex_lock(&hlock);
+        while (half.job < job) pthread_cond_wait(&hcond, &hlock);
+        pthread_mutex_unlock(&hlock);
+        decode(half.src, half.dst, STRIPS / 2, STRIPS);
+        pthread_mutex_lock(&hlock);
+        half.done = job;
+        pthread_cond_broadcast(&hcond);
+        pthread_mutex_unlock(&hlock);
+    }
+    return arg;
+}
+
+static void *show_thread(void *arg) {
+    int page = var.yoffset ? 0 : 1; // рисуем на странице, которую сейчас не видно
+    for (;;) {
+        pthread_mutex_lock(&lock);
+        while (filled == shown && !finished) pthread_cond_wait(&changed, &lock);
+        if (filled == shown) { pthread_mutex_unlock(&lock); return arg; }
+        const uint8_t *src = slots[shown % SLOTS];
+        pthread_mutex_unlock(&lock);
+
+        double t = now();
+        uint8_t *dst = fb + page * H * stride;
+        pthread_mutex_lock(&hlock);
+        half.src = src; half.dst = dst; half.job++;
+        pthread_cond_broadcast(&hcond);
+        pthread_mutex_unlock(&hlock);
+        decode(src, dst, 0, STRIPS / 2);
+        pthread_mutex_lock(&hlock);
+        while (half.done < half.job) pthread_cond_wait(&hcond, &hlock);
+        pthread_mutex_unlock(&hlock);
+        double d = now();
+        struct fb_var_screeninfo next = var;
+        next.yoffset = page * H;
+        ioctl(fbdev, FBIOPAN_DISPLAY, &next);
+        page = !page;
+        decode_time += d - t;
+        flip_time += now() - d;
+
+        pthread_mutex_lock(&lock);
+        shown++;
+        pthread_cond_broadcast(&changed);
+        pthread_mutex_unlock(&lock);
+        if (write(tty, "K", 1) < 0) { /* компьютер отключился: заметит читающий поток */ }
+    }
+}
+
+static int read_all(uint8_t *p, size_t n) {
+    while (n) {
+        struct pollfd f = {tty, POLLIN, 0};
+        if (poll(&f, 1, 5000) <= 0) return 0;
+        ssize_t got = read(tty, p, n);
+        if (got <= 0) { if (got < 0 && (errno == EINTR || errno == EAGAIN)) continue; return 0; }
+        p += got;
+        n -= got;
+    }
+    return 1;
+}
+
+int main(void) {
+    for (int i = 0; i < 4096; i++)
+        expand[i] = (i & 7) | (i >> 3 & 7) << 8 | (i >> 6 & 7) << 16 | (uint32_t)(i >> 9 & 7) << 24;
+    fbdev = open("/dev/fb0", O_RDWR);
+    tty = open("/dev/ttyGS0", O_RDWR | O_NOCTTY);
+    struct fb_fix_screeninfo fix;
+    if (fbdev < 0 || tty < 0 || ioctl(fbdev, FBIOGET_VSCREENINFO, &var) || ioctl(fbdev, FBIOGET_FSCREENINFO, &fix)) {
+        printf("open failed: %s\n", strerror(errno));
+        return 1;
+    }
+    stride = fix.line_length;
+    printf("fb %ux%u virtual %ux%u bpp %u stride %d offsets r%u g%u b%u yoffset %u\n", var.xres, var.yres,
+           var.xres_virtual, var.yres_virtual, var.bits_per_pixel, stride, var.red.offset, var.green.offset,
+           var.blue.offset, var.yoffset);
+    if (var.xres != W || var.yres != H || var.bits_per_pixel != 32 || var.yres_virtual < 2 * H) return 1;
+    size_t size = 2 * H * stride;
+    fb = mmap(0, size, PROT_READ | PROT_WRITE, MAP_SHARED, fbdev, 0);
+    uint8_t *before = malloc(size);
+    if (fb == MAP_FAILED || !before) return 1;
+    memcpy(before, fb, size);
+    for (int i = 0; i < SLOTS; i++) if (!(slots[i] = malloc(FRAME))) return 1;
+
+    struct termios old, raw;
+    tcgetattr(tty, &old);
+    raw = old;
+    cfmakeraw(&raw);
+    raw.c_cc[VMIN] = 1;
+    raw.c_cc[VTIME] = 0;
+    tcsetattr(tty, TCSANOW, &raw);
+
+    pthread_t show, second;
+    pthread_create(&second, 0, half_thread, 0);
+    pthread_create(&show, 0, show_thread, 0);
+    const char ready[] = "MINICAST-READY\n";
+    if (write(tty, ready, sizeof ready - 1) < 0) return 1;
+
+    double start = 0;
+    const char *why = "timeout";
+    for (;;) {
+        uint8_t head[8];
+        uint32_t length;
+        if (!read_all(head, 8)) break;
+        if (memcmp(head, "MPCF", 4)) { why = "bad header"; break; }
+        memcpy(&length, head + 4, 4);
+        if (!length) { why = "done"; break; }
+        if (length != FRAME) { why = "bad length"; break; }
+        if (!start) start = now();
+        pthread_mutex_lock(&lock);
+        while (filled - shown >= SLOTS) pthread_cond_wait(&changed, &lock);
+        uint8_t *slot = slots[filled % SLOTS];
+        pthread_mutex_unlock(&lock);
+        if (!read_all(slot, length)) break;
+        pthread_mutex_lock(&lock);
+        filled++;
+        pthread_cond_broadcast(&changed);
+        pthread_mutex_unlock(&lock);
+    }
+    pthread_mutex_lock(&lock);
+    finished = 1;
+    pthread_cond_broadcast(&changed);
+    pthread_mutex_unlock(&lock);
+    pthread_join(show, 0);
+    double total = start ? now() - start : 0;
+
+    memcpy(fb, before, size);
+    ioctl(fbdev, FBIOPAN_DISPLAY, &var);
+    tcsetattr(tty, TCSANOW, &old);
+    printf("end: %s, frames %d in %.2f s = %.1f fps, decode %.1f ms, flip %.1f ms\n", why, shown, total,
+           total > 0 ? shown / total : 0, shown ? decode_time / shown * 1000 : 0, shown ? flip_time / shown * 1000 : 0);
+    return 0;
+}
