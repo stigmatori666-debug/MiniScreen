@@ -184,9 +184,21 @@ screen.FrameLimit = () =>
 
 var images = Path.Combine(home, "assets", "images");
 
-app.MapGet("/preview.png", (HttpContext context, string? id) =>
+// skip — без этих элементов, only — только они на прозрачном фоне: окно двигает их отдельно от остального.
+app.MapGet("/preview.png", (HttpContext context, string? id, string? skip, string? only) =>
 {
-    using var bitmap = engine.Render(Get(id));
+    var layout = Get(id);
+    var list = only ?? skip;
+    if (list is not null)
+    {
+        var chosen = list.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(t => int.TryParse(t, out var n) ? n : -1).ToHashSet();
+        layout = new Layout
+        {
+            Width = layout.Width, Height = layout.Height, BackgroundTop = layout.BackgroundTop, BackgroundBottom = layout.BackgroundBottom,
+            Widgets = layout.Widgets.Where((_, n) => chosen.Contains(n) == (only is not null)).ToList(),
+        };
+    }
+    using var bitmap = engine.Render(layout, overlay: only is not null);
     var stream = new MemoryStream();
     bitmap.Save(stream, ImageFormat.Png);
     context.Response.Headers.CacheControl = "no-store";

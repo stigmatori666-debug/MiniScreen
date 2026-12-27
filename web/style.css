@@ -6,10 +6,25 @@ main { display:flex; flex-wrap:wrap; gap:16px; padding:16px; align-items:flex-st
 #left { flex:1 1 520px; max-width:1024px; }
 #stage { position:relative; user-select:none; }
 #stage img { width:100%; display:block; border-radius:8px; }
-.box { position:absolute; border:1px dashed transparent; cursor:move; touch-action:none; }
+.box { position:absolute; box-sizing:border-box; border:1px dashed transparent; border-radius:4px; cursor:move; touch-action:none; }
 .box:hover { border-color:#8ab4ff; }
-.box.sel { border:2px solid #8ab4ff; }
-.box.sel::after { content:""; position:absolute; right:-7px; bottom:-7px; width:12px; height:12px; background:#8ab4ff; border-radius:3px; cursor:nwse-resize; }
+.box.mate { border-color:#8ab4ff88; }
+.box.sel { border:1px solid #8ab4ff; box-shadow:0 0 0 1px #8ab4ff; z-index:2; }
+.handle { position:absolute; width:10px; height:10px; background:#fff; border:2px solid #3b82f6; border-radius:3px; box-sizing:border-box; }
+.handle.nw { left:-5px; top:-5px; cursor:nwse-resize; }
+.handle.n { left:calc(50% - 5px); top:-5px; cursor:ns-resize; }
+.handle.ne { right:-5px; top:-5px; cursor:nesw-resize; }
+.handle.e { right:-5px; top:calc(50% - 5px); cursor:ew-resize; }
+.handle.se { right:-5px; bottom:-5px; cursor:nwse-resize; }
+.handle.s { left:calc(50% - 5px); bottom:-5px; cursor:ns-resize; }
+.handle.sw { left:-5px; bottom:-5px; cursor:nesw-resize; }
+.handle.w { left:-5px; top:calc(50% - 5px); cursor:ew-resize; }
+.tip { position:absolute; left:0; top:0; padding:1px 6px; font-size:12px; background:#3b82f6; color:#fff; border-radius:0 0 6px 0; white-space:nowrap; pointer-events:none; }
+.sprite { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+.sprite img { will-change:transform; }
+.guide { position:absolute; pointer-events:none; z-index:3; background:#f472b6; }
+.guide.x { top:0; bottom:0; width:1px; }
+.guide.y { left:0; right:0; height:1px; }
 aside { flex:1 1 280px; max-width:380px; display:flex; flex-direction:column; gap:8px; }
 .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 .hint { color:#9aa3b5; margin:4px 0; }

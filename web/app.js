@@ -32,10 +32,10 @@ async function undo() {
 }
 let loading = false;
 function refresh() {
-  if (loading) return;
+  if (loading || dragging) return;
   loading = true;
   const next = new Image();
-  next.onload = () => { $('frame').src = next.src; loading = false; };
+  next.onload = () => { if (!dragging) $('frame').src = next.src; loading = false; };
   next.onerror = () => loading = false;
   next.src = 'preview.png?id=' + encodeURIComponent(current) + '&t=' + Date.now();
 }
@@ -59,38 +59,172 @@ function draw() {
     $('stage').appendChild(box);
   }
 }
+// Что едет вместе с элементом: части его блока, а за карточкой — всё, что лежит на ней.
+const whole = o => o.w >= layout.width && o.h >= layout.height; // фон на весь экран
+function company(i) {
+  const w = layout.widgets[i];
+  if (!w) return [];
+  return layout.widgets.map((o, n) => n).filter(n => {
+    const o = layout.widgets[n];
+    if (n === i) return true;
+    if (w.options?.group) return o.options?.group === w.options.group;
+    const x = o.x + o.w/2, y = o.y + o.h/2;
+    return w.type === 'panel' && n > i && !whole(w) && !whole(o) && o.w*o.h < w.w*w.h && x >= w.x && x <= w.x + w.w && y >= w.y && y <= w.y + w.h;
+  });
+}
+
+// Перетаскивание: сервер отдаёт неподвижную часть и отдельно то, что тянут, поэтому элемент едет вместе с мышью.
+let dragging = false;
+const picture = query => new Promise((done, failed) => {
+  const img = new Image();
+  img.onload = () => done(img); img.onerror = failed;
+  img.src = 'preview.png?id=' + encodeURIComponent(current) + query + '&t=' + Date.now();
+});
+// Линии, к которым прилипают края и середины: экран и остальные элементы.
+function guides(moving, axis, size) {
+  const full = axis === 'x' ? layout.width : layout.height, at = [0, full/2, full];
+  layout.widgets.forEach((o, n) => {
+    if (moving.includes(n) || (o.w >= layout.width && o.h >= layout.height)) return;
+    at.push(o[axis], o[axis] + o[size]/2, o[axis] + o[size]);
+  });
+  return at;
+}
+function nearest(points, lines, reach) {
+  let best = null;
+  for (const p of points)
+    for (const line of lines)
+      if (Math.abs(line - p) <= reach && (!best || Math.abs(line - p) < Math.abs(best.by))) best = {by: line - p, line};
+  return best;
+}
+function showGuide(axis, line) {
+  const g = document.createElement('div');
+  g.className = 'guide ' + axis;
+  g.style[axis === 'x' ? 'left' : 'top'] = 100*line/(axis === 'x' ? layout.width : layout.height) + '%';
+  $('stage').appendChild(g);
+}
+const clearGuides = () => document.querySelectorAll('.guide').forEach(g => g.remove());
+
 function drag(e, box, w, i) {
+  if (e.button !== 0 || dragging) return;
   e.preventDefault();
-  const rect = box.getBoundingClientRect();
-  const resizing = i === selected && e.clientX > rect.right - 10 && e.clientY > rect.bottom - 10;
+  const handle = i === selected ? e.target.dataset.h : undefined;
   select(i);
-  const scale = layout.width / $('stage').clientWidth, start = {...w}, sx = e.clientX, sy = e.clientY;
+  box = document.querySelector(`.box[data-i="${i}"]`);
+  const scale = layout.width / $('stage').clientWidth, sx = e.clientX, sy = e.clientY;
+  if (!handle && whole(w)) return; // фон на весь экран мышью не сдвигаем
+  const moving = handle || e.altKey ? [i] : company(i);
+  const before = moving.map(n => ({n, ...layout.widgets[n], size: layout.widgets[n].options?.size}));
+  const start = before.find(m => m.n === i);
+  const left = Math.min(...before.map(m => m.x)), top = Math.min(...before.map(m => m.y));
+  const right = Math.max(...before.map(m => m.x + m.w)), bottom = Math.max(...before.map(m => m.y + m.h));
+  const list = moving.join(',');
+  const images = Promise.all([picture('&skip=' + list), picture('&only=' + list)]).catch(() => null);
+  let moved = false, sprite = null, tip = null, over = false;
   box.setPointerCapture(e.pointerId);
-  // Части одного блока едут вместе.
-  const mates = resizing || e.altKey || !w.options?.group ? [] : layout.widgets
-    .map((other, n) => ({other, n, x:other.x, y:other.y}))
-    .filter(m => m.n !== i && m.other.options?.group === w.options.group);
-  box.onpointermove = m => {
-    const dx = Math.round((m.clientX - sx)*scale), dy = Math.round((m.clientY - sy)*scale);
-    if (resizing) {
-      w.w = Math.max(10, start.w + dx); w.h = Math.max(10, start.h + dy);
-      if (w.type === 'value') w.options.size = Math.max(8, Math.round(w.h / 1.45));
-    } else {
-      w.x = start.x + dx; w.y = start.y + dy;
-      for (const m of mates) {
-        m.other.x = m.x + dx; m.other.y = m.y + dy;
-        place(document.querySelector(`.box[data-i="${m.n}"]`), m.other);
+
+  function apply(m) {
+    let dx = (m.clientX - sx)*scale, dy = (m.clientY - sy)*scale;
+    const reach = m.ctrlKey ? -1 : 7*scale; // с Ctrl без прилипания
+    clearGuides();
+    if (handle) {
+      let {x, y, w: width, h: height} = start;
+      for (const [axis, size, low, high, d] of [['x','w','w','e',dx], ['y','h','n','s',dy]]) {
+        const atLow = handle.includes(low), atHigh = handle.includes(high);
+        if (!atLow && !atHigh) continue;
+        let edge = (atLow ? start[axis] : start[axis] + start[size]) + d;
+        const snap = nearest([edge], guides(moving, axis, size), reach);
+        if (snap) { edge += snap.by; showGuide(axis, snap.line); }
+        edge = Math.round(edge);
+        const from = atLow ? Math.min(edge, start[axis] + start[size] - 10) : start[axis];
+        const to = atLow ? start[axis] + start[size] : Math.max(edge, start[axis] + 10);
+        if (axis === 'x') { x = from; width = to - from; } else { y = from; height = to - from; }
       }
+      Object.assign(w, {x, y, w: width, h: height});
+      if (w.type === 'value') w.options.size = Math.max(8, Math.round(w.h / 1.45));
+      place(box, w);
+      if (sprite) {
+        sprite.style.transformOrigin = `${100*start.x/layout.width}% ${100*start.y/layout.height}%`;
+        sprite.style.transform = `translate(${(x - start.x)/scale}px, ${(y - start.y)/scale}px) scale(${width/start.w}, ${height/start.h})`;
+      }
+    } else {
+      if (m.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; } // строго по прямой
+      for (const [axis, size, low, high] of [['x','w',left,right], ['y','h',top,bottom]]) {
+        let d = axis === 'x' ? dx : dy;
+        const snap = nearest([low + d, (low + high)/2 + d, high + d], guides(moving, axis, size), reach);
+        if (snap) { d += snap.by; showGuide(axis, snap.line); }
+        const full = axis === 'x' ? layout.width : layout.height;
+        d = Math.round(Math.min(Math.max(d, Math.min(-low, 0)), Math.max(full - high, 0)));
+        if (axis === 'x') dx = d; else dy = d;
+      }
+      for (const b of before) {
+        const o = layout.widgets[b.n];
+        o.x = b.x + dx; o.y = b.y + dy;
+        place(document.querySelector(`.box[data-i="${b.n}"]`), o);
+      }
+      if (sprite) sprite.style.transform = `translate(${dx/scale}px, ${dy/scale}px)`;
     }
-    place(box, w);
+    tip.textContent = handle ? `${w.w} × ${w.h}` : `${w.x}, ${w.y}`;
+  }
+  let last = null;
+  async function begin() {
+    moved = dragging = true;
+    tip = document.createElement('span'); tip.className = 'tip'; box.appendChild(tip);
+    const got = await images;
+    if (!got || over) return;
+    $('frame').src = got[0].src;
+    const clip = document.createElement('div');
+    clip.className = 'sprite';
+    got[1].alt = '';
+    clip.appendChild(got[1]);
+    $('stage').insertBefore(clip, document.querySelector('.box'));
+    sprite = got[1];
+    apply(last);
+  }
+  async function finish(cancel) {
+    if (over) return;
+    over = true;
+    box.onpointermove = box.onpointerup = box.onpointercancel = box.onlostpointercapture = null;
+    document.removeEventListener('keydown', escape);
+    clearGuides(); tip?.remove();
+    if (!moved) return;
+    if (cancel)
+      for (const b of before) {
+        Object.assign(layout.widgets[b.n], {x: b.x, y: b.y, w: b.w, h: b.h});
+        if (b.size !== undefined) layout.widgets[b.n].options.size = b.size;
+      }
+    draw(); select(i);
+    await save();
+    // Отпущенный элемент остаётся на месте, пока не придёт настоящая картинка.
+    try { $('frame').src = (await picture('')).src; await $('frame').decode(); } catch { }
+    document.querySelectorAll('.sprite').forEach(s => s.remove());
+    dragging = false;
+  }
+  const escape = k => { if (k.key === 'Escape') finish(true); };
+  document.addEventListener('keydown', escape);
+  box.onpointermove = m => {
+    last = m;
+    if (!moved) { if (Math.hypot(m.clientX - sx, m.clientY - sy) < 3) return; begin(); }
+    apply(m);
   };
-  box.onpointerup = () => { box.onpointermove = null; select(i); save(); };
+  box.onpointerup = box.onlostpointercapture = () => finish(false);
+  box.onpointercancel = () => finish(true);
 }
 
 // ── настройки выбранного ──
 function select(i) {
   selected = i;
-  document.querySelectorAll('.box').forEach(b => b.classList.toggle('sel', +b.dataset.i === i));
+  const together = company(i);
+  document.querySelectorAll('.box').forEach(b => {
+    const n = +b.dataset.i;
+    b.classList.toggle('sel', n === i);
+    b.classList.toggle('mate', n !== i && together.includes(n));
+    b.querySelectorAll('.handle').forEach(h => h.remove());
+    if (n === i)
+      for (const h of ['nw','n','ne','e','se','s','sw','w']) {
+        const dot = document.createElement('i');
+        dot.className = 'handle ' + h; dot.dataset.h = h; b.appendChild(dot);
+      }
+  });
   const w = layout.widgets[i], type = w && types[w.type], props = $('props');
   $('propsTitle').textContent = type ? 'Настройки: ' + type.title : 'Настройки';
   props.replaceChildren();
