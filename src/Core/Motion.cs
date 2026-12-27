@@ -71,7 +71,7 @@ public static class Motion
     }
 
     /// <summary>Цвет темы: метка первой карточки или первого элемента с цветом.</summary>
-    private static Color Accent(Layout layout)
+    public static Color Accent(Layout layout)
     {
         var hex = layout.Widgets.Where(w => w.Type == "panel").Concat(layout.Widgets)
             .Select(w => w.Str("color", "")).FirstOrDefault(c => c.Length > 0 && !c.Equals("#ffffff", StringComparison.OrdinalIgnoreCase));

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Linq;
 using MiniScreen.Core;
 
 namespace MiniScreen.Live;
@@ -11,7 +12,7 @@ namespace MiniScreen.Live;
 /// Тема, которую рисует компьютер и шлёт на экран картинкой: переключение мгновенное,
 /// без загрузки темы самим экраном. Перерисовывается, только когда сменилась тема или пришли новые данные.
 /// </summary>
-public sealed unsafe class ThemePicture : IPicture
+public sealed unsafe class ThemePicture : ILayered
 {
     public const string Source = "themes";
 
@@ -34,6 +35,15 @@ public sealed unsafe class ThemePicture : IPicture
     private readonly Stopwatch _moving = new();
     private byte[] _old = new byte[FrameCodec.Width * FrameCodec.Height * 4], _new = new byte[FrameCodec.Width * FrameCodec.Height * 4];
 
+    /// <summary>Экран не умеет слои: до перезапуска программы шлём кадры целиком.</summary>
+    public static volatile bool NoLayers;
+
+    private bool _turn;
+
+    public byte[]? Backdrop { get; private set; }
+
+    public bool TakeTurn() => (_turn, _turn = false).Item1;
+
     /// <param name="slide">Перелистывать ли темы вбок при смене.</param>
     /// <param name="animate">Живой фон и плавные цифры.</param>
     public ThemePicture(Engine engine, Func<string> shown, Func<bool> slide, Func<bool> animate) =>
@@ -42,6 +52,8 @@ public sealed unsafe class ThemePicture : IPicture
     public bool Grab(byte[] output)
     {
         var (id, beat) = (_shown(), _engine.Beat);
+        if (_animate() && !NoLayers) return Layer(output, id, beat);
+        Backdrop = null;
         if (_moving.IsRunning) return Slide(output);
         // Раз в секунду перерисовываем и без новых данных: макет могли поправить в редакторе.
         // Пока идёт игра, анимации стоят: кадры нужнее ей.
@@ -55,6 +67,52 @@ public sealed unsafe class ThemePicture : IPicture
         if (turn) { _moving.Restart(); return Slide(output); }
         _new.CopyTo(output, 0);
         return true;
+    }
+
+    /// <summary>Только карточки и цифры: перерисовываются, пока числа доезжают, фон крутит сам экран.</summary>
+    private bool Layer(byte[] output, string id, long beat)
+    {
+        _moving.Reset();
+        var gliding = !_engine.Data.ContainsKey("game.fps") && _gliding.IsRunning && _gliding.Elapsed.TotalSeconds < GlideSeconds + 0.1;
+        if (Backdrop is not null && _age.IsRunning && id == _id && beat == _beat &&
+            _age.ElapsedMilliseconds < (gliding ? FrameMs : 1000)) return false;
+        _turn |= _id is not null && id != _id && _slide();
+        (_id, _beat) = (id, beat);
+        _age.Restart();
+        var layout = _engine.Layouts.Get(id);
+        using var bitmap = _engine.Render(layout, true, _engine.Data.ContainsKey("game.fps") ? null : Glide(), 0, overlay: true);
+        Fit(bitmap, output);
+        Backdrop = Describe(layout);
+        return true;
+    }
+
+    private static byte[] Describe(Layout layout)
+    {
+        var aurora = layout.Widgets.FirstOrDefault(w => w.Type == "aurora");
+        var accent = Motion.Accent(layout);
+        var colors = new[]
+        {
+            Paint.Parse(layout.BackgroundTop), Paint.Parse(layout.BackgroundBottom),
+            accent, Color.FromArgb(accent.B, accent.R, accent.G),
+            Paint.Parse(aurora?.Str("color1", "#14b8a6") ?? "#000000"),
+            Paint.Parse(aurora?.Str("color2", "#6366f1") ?? "#000000"),
+            Paint.Parse(aurora?.Str("color3", "#f59e0b") ?? "#000000"),
+        };
+        var scene = new byte[1 + colors.Length * 3 + 4];
+        scene[0] = (byte)(aurora is null ? 0 : 1);
+        for (var i = 0; i < colors.Length; i++)
+            (scene[1 + i * 3], scene[2 + i * 3], scene[3 + i * 3]) = (colors[i].B, colors[i].G, colors[i].R);
+        BitConverter.TryWriteBytes(scene.AsSpan(1 + colors.Length * 3), aurora?.Num("shape", 0) ?? 0f);
+        return scene;
+    }
+
+    private void Fit(Bitmap bitmap, byte[] output)
+    {
+        if (_scaler is null || _scaler.SourceWidth != bitmap.Width || _scaler.SourceHeight != bitmap.Height)
+            _scaler = new Scaler(bitmap.Width, bitmap.Height);
+        var data = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try { _scaler.Fit((byte*)data.Scan0, data.Stride, output); }
+        finally { bitmap.UnlockBits(data); }
     }
 
     /// <summary>Старая тема уезжает влево, новая въезжает справа.</summary>
@@ -75,11 +133,7 @@ public sealed unsafe class ThemePicture : IPicture
     private void Render(string id, byte[] output)
     {
         using var bitmap = _engine.Render(_engine.Layouts.Get(id), true, _moves ? Glide() : null, _moves ? _clock.Elapsed.TotalSeconds + 1 : 0);
-        if (_scaler is null || _scaler.SourceWidth != bitmap.Width || _scaler.SourceHeight != bitmap.Height)
-            _scaler = new Scaler(bitmap.Width, bitmap.Height);
-        var data = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-        try { _scaler.Fit((byte*)data.Scan0, data.Stride, output); }
-        finally { bitmap.UnlockBits(data); }
+        Fit(bitmap, output);
     }
 
     private Dictionary<string, object> Glide()

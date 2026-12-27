@@ -51,6 +51,13 @@ public sealed class ScreenColor
         return table;
     }
 
+    /// <summary>Та же поправка для цветов фона, который рисует сам экран (байты 1..21 описания).</summary>
+    public void Apply(Span<byte> colors)
+    {
+        if (Gamma == Normal) return;
+        for (var i = 0; i < colors.Length; i++) colors[i] = _table[colors[i]];
+    }
+
     public void Apply(byte[] picture)
     {
         if (Gamma == Normal) return;
@@ -58,7 +65,8 @@ public sealed class ScreenColor
         Parallel.For(0, FrameCodec.Height, y =>
         {
             var row = picture.AsSpan(y * FrameCodec.Width * 4, FrameCodec.Width * 4);
-            for (var i = 0; i < row.Length; i++) row[i] = table[row[i]];
+            for (var i = 0; i < row.Length; i += 4) // прозрачность не трогаем
+                (row[i], row[i + 1], row[i + 2]) = (table[row[i]], table[row[i + 1]], table[row[i + 2]]);
         });
     }
 }

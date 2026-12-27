@@ -122,7 +122,8 @@ public sealed class Engine : IDisposable
     }
 
     /// <param name="live">false — только неподвижный фон (для файла темы).</param>
-    public Bitmap Render(Layout layout, bool live = true, IReadOnlyDictionary<string, object>? data = null, double time = 0)
+    /// <param name="overlay">Только передний слой с прозрачностью: фон и сияние рисует сам экран.</param>
+    public Bitmap Render(Layout layout, bool live = true, IReadOnlyDictionary<string, object>? data = null, double time = 0, bool overlay = false)
     {
         var bitmap = new Bitmap(layout.Width, layout.Height, PixelFormat.Format32bppArgb);
         using var g = Graphics.FromImage(bitmap);
@@ -132,6 +133,7 @@ public sealed class Engine : IDisposable
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
         var area = new Rectangle(0, 0, layout.Width, layout.Height);
+        if (!overlay)
         using (var brush = new LinearGradientBrush(area,
                    Paint.Parse(layout.BackgroundTop), Paint.Parse(layout.BackgroundBottom), 90f))
             g.FillRectangle(brush, area);
@@ -143,6 +145,7 @@ public sealed class Engine : IDisposable
         foreach (var config in layout.Widgets.OrderBy(c => Widgets.GetValueOrDefault(c.Type) is ILiveWidget ? 1 : 0))
         {
             if (moving && Widgets.GetValueOrDefault(config.Type) is ILiveWidget) { Motion.Background(g, layout, time); moving = false; }
+            if (overlay && config.Type == "aurora") continue;
             var state = g.Save();
             try
             {

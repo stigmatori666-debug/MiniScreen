@@ -7,6 +7,8 @@
 // "MPCV" + u32 длина + один кадр H.264: его распаковывает видеодекодер процессора (video.h).
 // Если декодера нет, отвечает 'X' и ждёт кадры "MPCF".
 // "MPCB" + u32 0..255 меняет яркость подсветки.
+// "MPSC" и "MPOV": живой фон рисует сам экран, компьютер шлёт только передний слой (layers.h).
+// Если слои не вышли, отвечает 'N'. Кадр "MPCF" или "MPCV" выключает этот режим.
 // На каждый показанный кадр отвечает байтом 'K'.
 #include <arm_neon.h>
 #include <errno.h>
@@ -26,6 +28,7 @@
 #include <unistd.h>
 
 #include "video.h"
+#include "layers.h"
 
 #define W 1024
 #define H 600
@@ -54,8 +57,41 @@ static pthread_mutex_t hlock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t hcond = PTHREAD_COND_INITIALIZER;
 
 // Последняя страховка: если что-то зависло, выходим, и штатная программа продолжит работу.
+// Загрузка процессора экрана с момента запуска и состояние слоёв: остаётся в /tmp/cast.log для проверки.
+static long long busy_at_start, total_at_start;
+
+static void cpu_times(long long *busy, long long *total) {
+    long long v[8] = {0};
+    FILE *f = fopen("/proc/stat", "r");
+    if (f) { if (fscanf(f, "cpu %lld %lld %lld %lld %lld %lld %lld %lld", v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6, v + 7) < 4) v[0] = 0; fclose(f); }
+    *total = 0;
+    for (int i = 0; i < 8; i++) *total += v[i];
+    *busy = *total - v[3] - v[4];
+}
+
+static void copy_lines(const char *from, FILE *to) {
+    char line[256];
+    FILE *f = fopen(from, "r");
+    while (f && fgets(line, sizeof line, f)) fputs(line, to);
+    if (f) fclose(f);
+}
+
+static void log_state(void) {
+    FILE *log = fopen("/tmp/cast.log", "w");
+    if (!log) return;
+    long long busy, total;
+    cpu_times(&busy, &total);
+    fprintf(log, "layers %d shown %d frames %d cpu %.1f%%\ntemp ", layers.ready, layers.shown, frames,
+            total > total_at_start ? 100.0 * (busy - busy_at_start) / (total - total_at_start) : 0);
+    copy_lines("/sys/class/thermal/thermal_zone0/temp", log);
+    copy_lines("/sys/class/disp/disp/attr/sys", log);
+    fclose(log);
+}
+
 static void stuck(int sig) {
     (void)sig;
+    struct config2 *bg = &layers.bg;
+    if (layers.shown) { bg->enable = 0; layer_call(SET_CONFIG2, bg); }
     tcsetattr(tty, TCSANOW, &old);
     _exit(3);
 }
@@ -191,6 +227,49 @@ static void show_picture(const Picture *p) {
     if (p->stride >= W && p->h >= H) show(0, p);
 }
 
+static void pan(int to) {
+    struct fb_var_screeninfo next = var;
+    next.yoffset = to * H;
+    ioctl(fbdev, FBIOPAN_DISPLAY, &next);
+    page = !to;
+}
+
+// Старый передний слой уезжает влево, новый въезжает справа; фон под ними уже новый.
+static void slide(void) {
+    double from = now();
+    for (;;) {
+        double t = (now() - from) / 0.6;
+        if (t >= 1) break;
+        int shift = (int)(t * t * (3 - 2 * t) * W);
+        uint8_t *out = fb + page * H * stride;
+        for (int y = 0; y < H; y++) {
+            memcpy(out + y * stride, layers.before + (y * W + shift) * 4, (W - shift) * 4);
+            memcpy(out + y * stride + (W - shift) * 4, layers.front + y * W * 4, shift * 4);
+        }
+        pan(page);
+        usleep(12000);
+    }
+}
+
+// Передний слой из присланных кусков. Фон под ним крутится своим потоком.
+static int overlay(const uint8_t *data, uint32_t length) {
+    uint16_t turn;
+    if (length < 4 || !layers.on) return 0;
+    memcpy(&turn, data, 2);
+    if (turn && layers.shown) memcpy(layers.before, layers.front, W * H * 4);
+    if (!overlay_unpack(data, data + length)) return 0;
+    if (turn && layers.shown) slide();
+    uint16_t count;
+    memcpy(&count, data + 2, 2);
+    if (count || !layers.shown) {
+        uint8_t *out = fb + page * H * stride;
+        for (int y = 0; y < H; y++) memcpy(out + y * stride, layers.front + y * W * 4, W * 4);
+        pan(page);
+        scene_show();
+    }
+    return 1;
+}
+
 static void *show_thread(void *arg) {
     for (;;) {
         pthread_mutex_lock(&lock);
@@ -239,6 +318,7 @@ static void backlight(uint32_t value) {
 int main(void) {
     for (int i = 0; i < 4096; i++)
         expand[i] = (i & 7) | (i >> 3 & 7) << 8 | (i >> 6 & 7) << 16 | (uint32_t)(i >> 9 & 7) << 24;
+    cpu_times(&busy_at_start, &total_at_start);
     fbdev = open("/dev/fb0", O_RDWR);
     tty = open("/dev/ttyGS0", O_RDWR | O_NOCTTY);
     struct fb_fix_screeninfo fix;
@@ -276,6 +356,7 @@ int main(void) {
     if (write(tty, ready, sizeof ready - 1) < 0) return 1;
 
     static uint8_t unit[1 << 20];
+    static uint8_t cards[W * H * 4 + 4096];
     double start = 0;
     const char *why = "timeout";
     for (;;) {
@@ -284,7 +365,29 @@ int main(void) {
         if (!read_all(head, 8)) break;
         memcpy(&length, head + 4, 4);
         if (!memcmp(head, "MPCB", 4)) { backlight(length); continue; }
+        if (!memcmp(head, "MPSC", 4)) {
+            struct scene scene;
+            if (length != sizeof scene || !read_all((uint8_t *)&scene, length)) { why = "bad scene"; break; }
+            if (!layers_open()) { if (write(tty, "N", 1) < 0) break; continue; }
+            pthread_mutex_lock(&layers.lock);
+            layers.scene = scene;
+            layers.on = 1;
+            pthread_mutex_unlock(&layers.lock);
+            continue;
+        }
+        if (!memcmp(head, "MPOV", 4)) {
+            if (length > sizeof cards || !read_all(cards, length)) { why = "bad overlay"; break; }
+            alarm(15);
+            if (!start) start = now();
+            pthread_mutex_lock(&lock); // обычные кадры, если были в очереди, сначала дорисовываем
+            while (filled != shown) pthread_cond_wait(&changed, &lock);
+            pthread_mutex_unlock(&lock);
+            if (overlay(cards, length)) frames++;
+            if (write(tty, "K", 1) < 0) break;
+            continue;
+        }
         if (!memcmp(head, "MPCV", 4)) {
+            scene_off();
             if (!length || length > sizeof unit) { why = "bad length"; break; }
             alarm(15);
             if (!start) start = now();
@@ -295,6 +398,7 @@ int main(void) {
         if (memcmp(head, "MPCF", 4)) { why = "bad header"; break; }
         if (!length) { why = "done"; break; }
         if (length != FRAME) { why = "bad length"; break; }
+        scene_off();
         alarm(15);
         if (!start) start = now();
         pthread_mutex_lock(&lock);
@@ -313,6 +417,8 @@ int main(void) {
     pthread_mutex_unlock(&lock);
     pthread_join(showing, 0);
     video_close();
+    log_state();
+    scene_off();
     double total = start ? now() - start : 0;
 
     memcpy(fb, before, size);

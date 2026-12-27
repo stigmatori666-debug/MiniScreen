@@ -50,8 +50,14 @@ public sealed class LiveCast
     /// <summary>Последний отправленный кадр таким, каким его видно на экране (BGRA).</summary>
     public byte[] Shown()
     {
-        lock (_lock) return (byte[])_seen.Clone();
+        byte[] seen;
+        byte[]? backdrop;
+        lock (_lock) (seen, backdrop) = ((byte[])_seen.Clone(), _backdrop);
+        if (backdrop is not null) Overlay.Under(seen, backdrop);
+        return seen;
     }
+
+    private byte[]? _backdrop; // фон, который сейчас рисует сам экран
 
     /// <summary>Просит закончить и ждёт, пока порт освободится.</summary>
     public void Stop()
@@ -69,6 +75,13 @@ public sealed class LiveCast
         if (_noVideo || _source is "calibrate" or ThemePicture.Source) return null;
         try { return new VideoEncoder(FrameCodec.Width, FrameCodec.Height, 60, 20_000_000); }
         catch (IOException) { _noVideo = true; return null; }
+    }
+
+    private byte[] Corrected(byte[] backdrop)
+    {
+        var scene = (byte[])backdrop.Clone();
+        _color.Apply(scene.AsSpan(1, scene.Length - 5));
+        return scene;
     }
 
     private void CaptureLoop()
@@ -89,12 +102,16 @@ public sealed class LiveCast
             var repeats = 0;
             var time = Stopwatch.StartNew();
             double due = 0;
+            byte[]? scene = null; // описание фона, уже отправленное на экран
             while (!_stop)
             {
                 clock.Restart();
                 if (desktop.Grab(picture) && !table) _color.Apply(picture);
                 if (_noVideo && video is not null) { video.Dispose(); video = null; repeats = 0; }
-                if (picture.AsSpan().SequenceEqual(sent))
+                var backdrop = (desktop as ILayered)?.Backdrop;
+                if ((backdrop is null) != (scene is null)) { Array.Clear(sent); repeats = 0; }
+                var newScene = backdrop is not null && (scene is null || !Corrected(backdrop).AsSpan().SequenceEqual(scene));
+                if (!newScene && (backdrop is not null || scene is null) && picture.AsSpan().SequenceEqual(sent))
                 {
                     // Та же картинка: не гоняем кабель. Раз в полсекунды всё же шлём, чтобы экран не счёл связь пропавшей.
                     // Декодер показывает кадр, только получив следующий, поэтому последний сразу повторяем.
@@ -106,11 +123,37 @@ public sealed class LiveCast
                     repeats++;
                 }
                 else { sinceChange.Restart(); repeats = 0; }
-                int size;
-                if (video is not null) size = video.Encode(picture, ref message, 8);
-                else { codec.Encode(picture, message, 8); size = FrameCodec.Size; }
-                (video is not null ? "MPCV"u8 : "MPCF"u8).CopyTo(message);
-                BitConverter.TryWriteBytes(message.AsSpan(4), size);
+                int size, length;
+                var need = backdrop is not null ? Overlay.Most + 64 : 8 + FrameCodec.Size;
+                if (message.Length < need) message = new byte[need];
+                if (backdrop is not null)
+                {
+                    // Описание фона (если сменилось) и изменившиеся куски слоя уходят одной посылкой.
+                    var at = 0;
+                    var full = scene is null;
+                    var turn = ((ILayered)desktop).TakeTurn() && !full;
+                    if (newScene)
+                    {
+                        scene = Corrected(backdrop);
+                        "MPSC"u8.CopyTo(message);
+                        BitConverter.TryWriteBytes(message.AsSpan(4), scene.Length);
+                        scene.CopyTo(message, 8);
+                        at = 8 + scene.Length;
+                    }
+                    size = Overlay.Pack(picture, sent, full, turn, message, at + 8);
+                    "MPOV"u8.CopyTo(message.AsSpan(at));
+                    BitConverter.TryWriteBytes(message.AsSpan(at + 4), size);
+                    length = at + 8 + size;
+                }
+                else
+                {
+                    scene = null;
+                    if (video is not null) size = video.Encode(picture, ref message, 8);
+                    else { codec.Encode(picture, message, 8); size = FrameCodec.Size; }
+                    (video is not null ? "MPCV"u8 : "MPCF"u8).CopyTo(message);
+                    BitConverter.TryWriteBytes(message.AsSpan(4), size);
+                    length = 8 + size;
+                }
                 Video = video is not null;
                 CaptureMs = CaptureMs * 0.9 + clock.Elapsed.TotalMilliseconds * 0.1;
                 var limit = _limit();
@@ -126,8 +169,8 @@ public sealed class LiveCast
                 lock (_lock)
                 {
                     (message, _spare) = (_spare, message);
-                    if (message.Length < 8 + FrameCodec.Size) message = new byte[8 + FrameCodec.Size];
-                    _spareSize = 8 + size;
+                    _spareSize = length;
+                    _backdrop = scene;
                     picture.CopyTo(_seen, 0);
                     _fresh = true;
                     Monitor.PulseAll(_lock);
@@ -171,6 +214,7 @@ public sealed class LiveCast
                 var now = clock.Elapsed.TotalMilliseconds;
                 for (var i = 0; i < count; i++)
                 {
+                    if (answer[i] == 'N') ThemePicture.NoLayers = true;
                     if (answer[i] == 'X') { _noVideo = true; waiting--; last = now; }
                     if (answer[i] == 'K') { waiting--; shown++; worst = Math.Max(worst, now - last); last = now; }
                 }
