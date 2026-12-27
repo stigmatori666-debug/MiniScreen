@@ -268,6 +268,25 @@ public static class SelfTest
         Check("название процессора сокращается", () =>
             Sensors.CpuNameSensor.Short("Intel(R) Core(TM) i5-14600KF") == "Core i5-14600KF"
             && Sensors.CpuNameSensor.Short("AMD Ryzen 7 7800X3D 8-Core Processor") == "Ryzen 7 7800X3D");
+        Check("пульт пускает только с ключом", () =>
+        {
+            var key = App.Remote.NewKey();
+            return key.Length == 16 && App.Remote.KeyMatches(key, key) && !App.Remote.KeyMatches("", key)
+                   && !App.Remote.KeyMatches("", "") && !App.Remote.KeyMatches(key + "a", key);
+        });
+        Check("пульт отвечает по ключу и выполняет команду", () =>
+        {
+            var pressed = 0;
+            using var remote = new App.Remote(new App.RemoteActions(() => new { shown = "main" }, () => pressed++, _ => { }, _ => { }, _ => { }));
+            remote.Start("secret", "127.0.0.1"); // только сам компьютер: брандмауэр не спрашивает
+            using var http = new System.Net.Http.HttpClient();
+            var url = $"http://127.0.0.1:{App.Remote.Port}/api";
+            System.Net.Http.StringContent Next() => new("{\"action\":\"next\"}", System.Text.Encoding.UTF8, "application/json");
+            var denied = http.PostAsync(url, Next()).Result.StatusCode == System.Net.HttpStatusCode.Forbidden;
+            var done = http.PostAsync(url + "?k=secret", Next()).Result.IsSuccessStatusCode;
+            var page = http.GetStringAsync($"http://127.0.0.1:{App.Remote.Port}/?k=secret").Result.Contains("Следующая страница");
+            return denied && done && page && pressed == 1;
+        });
         Check("первый запуск кладёт темы и не затирает свои", () =>
         {
             var temp = Path.Combine(Path.GetTempPath(), "miniscreen-test-" + Guid.NewGuid().ToString("N"));

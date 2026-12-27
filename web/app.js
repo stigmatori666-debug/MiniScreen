@@ -256,7 +256,8 @@ async function programPoll() {
   $('autostart').checked = s.autostart; $('startInTray').checked = s.startInTray;
   skipped = s.carouselSkip; $('carouselSeconds').value = s.carouselSeconds; $('carouselIn').checked = !skipped.includes(current);
   $('carouselNext').disabled = !connected;
-  $('liveFps').value = s.liveFps; $('pcThemes').checked = s.pcThemes; $('slide').checked = s.slide; await showScenes(s.scenes); $('cpuAlert').value = s.cpuAlert; $('gpuAlert').value = s.gpuAlert;
+  $('liveFps').value = s.liveFps; $('pcThemes').checked = s.pcThemes; $('slide').checked = s.slide; $('remote').checked = s.remote;
+  $('remoteLink').textContent = s.remoteLink ? 'Откройте на телефоне: ' + s.remoteLink + '. Ссылку никому не давайте.' : ''; await showScenes(s.scenes); $('cpuAlert').value = s.cpuAlert; $('gpuAlert').value = s.gpuAlert;
   const h = await (await send('api/health')).json();
   $('health').textContent = h.memoryMb ? `Расход: процессор ${h.cpu.toFixed(1)}%, память ${Math.round(h.memoryMb)} МБ. ${h.warning}` : '';
 }
@@ -275,6 +276,7 @@ $('pcThemes').onchange = e => post('api/settings', {pcThemes: e.target.checked})
 $('slide').onchange = e => post('api/settings', {slide: e.target.checked}).catch(fail);
 for (const id of ['cpuAlert', 'gpuAlert'])
   $(id).onchange = e => post('api/settings', {[id]: Number(e.target.value)}).catch(fail);
+$('remote').onchange = e => post('api/settings', {remote: e.target.checked}).then(programPoll).catch(fail);
 $('liveFps').onchange = e => post('api/settings', {liveFps: Number(e.target.value)}).catch(fail);
 // ── сцены ──
 let scenes = [], sceneList = '';

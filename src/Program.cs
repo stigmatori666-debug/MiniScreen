@@ -117,6 +117,27 @@ void Connect(bool on)
     if (on) screen.Connect(); else screen.Disconnect();
 }
 
+using var remote = new Remote(new RemoteActions(
+    () => new { shown = switcher.Shown, themes = engine.Layouts.All.Select(l => new { id = l.Id, title = l.Layout.Title }) },
+    switcher.Skip,
+    id => { engine.Layouts.Get(id); switcher.Show(id); },
+    value =>
+    {
+        var light = value <= 0 ? 0 : Math.Clamp(value, 5, 100);
+        screen.SetBrightness(light);
+        if (light > 0) { settings.Brightness = light; settings.Save(); }
+    },
+    text => engine.SetMessage(text)));
+void ApplyRemote()
+{
+    if (!settings.Remote) { remote.Stop(); return; }
+    if (settings.RemoteKey.Length == 0) { settings.RemoteKey = Remote.NewKey(); settings.Save(); }
+    try { remote.Start(settings.RemoteKey); }
+    catch (Exception e) { Console.Error.WriteLine($"Пульт: {e.Message}"); }
+}
+ApplyRemote();
+
+
 screen.Pictures = source => source == ThemePicture.Source
     ? new ThemePicture(engine, () => switcher.Shown, () => settings.Slide)
     : new DesktopCapture(source);
@@ -296,7 +317,8 @@ app.MapPost("/api/live", async (HttpRequest request) =>
 object SettingsState() => new
 {
     Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect, settings.CarouselSeconds, settings.CarouselSkip, settings.LiveFps,
-    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness,
+    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness, settings.Remote,
+    RemoteLink = settings.Remote ? Remote.Link(settings.RemoteKey) : "",
 };
 app.MapGet("/api/settings", () => Results.Json(SettingsState(), Engine.Json));
 app.MapPost("/api/settings", async (HttpRequest request) =>
@@ -328,6 +350,7 @@ app.MapPost("/api/settings", async (HttpRequest request) =>
         settings.Scenes = scenes;
         settings.Save();
     }
+    if (body.Remote is { } on && on != settings.Remote) { settings.Remote = on; settings.Save(); ApplyRemote(); }
     if (body.LiveFps is { } fps)
     {
         if (!FrameRate.Choices.Contains(fps)) throw new ArgumentException("Недопустимое число кадров");
@@ -379,4 +402,4 @@ return 0;
 
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
-internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes);
+internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote);

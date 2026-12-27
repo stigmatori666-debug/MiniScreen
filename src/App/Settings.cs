@@ -38,6 +38,10 @@ public sealed class Settings
     /// <summary>Обычная яркость: к ней возвращаемся после сцены.</summary>
     public int Brightness { get; set; } = 30;
 
+    /// <summary>Пульт с телефона по домашней сети.</summary>
+    public bool Remote { get; set; }
+    public string RemoteKey { get; set; } = "";
+
     /// <summary>Какую тему рисовать.</summary>
     public string ThemeShown { get; set; } = "main";
 
