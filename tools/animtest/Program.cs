@@ -22,7 +22,8 @@ var incoming = new List<byte>();
 var text = new StringBuilder();
 var buffer = new byte[4096];
 var self = Process.GetCurrentProcess();
-var demo = args.Length > 1 && args[1] == "demo"; // только показать 40 секунд
+var mode = args.Length > 1 ? args[1] : ""; // demo: только показ, layers: проба аппаратных слоёв
+var demo = mode is "demo" or "layers";
 
 void Receive()
 {
@@ -87,9 +88,10 @@ port.Write(Protocol.AbortTransfer);
 port.Write(Protocol.Build(Command.Ping));
 Thread.Sleep(300);
 Send("/tmp/cast", File.ReadAllBytes(Path.Combine(here, "cast")));
-Send("/tmp/anim", File.ReadAllBytes(Path.Combine(here, "anim")));
-Send("/data/minipc.cmd", Encoding.ASCII.GetBytes("chmod +x /tmp/cast /tmp/anim\np=$(pidof PCMonitorLinux)\n[ -n \"$p\" ] || { echo no program; exit; }\n" +
-    "kill -STOP $p\n" + (demo ? "/tmp/anim demo\necho exit $?\nkill -CONT $p\n"
+var program = mode == "layers" ? "layers" : "anim";
+Send("/tmp/" + program, File.ReadAllBytes(Path.Combine(here, program)));
+Send("/data/minipc.cmd", Encoding.ASCII.GetBytes("chmod +x /tmp/cast /tmp/" + program + "\np=$(pidof PCMonitorLinux)\n[ -n \"$p\" ] || { echo no program; exit; }\n" +
+    "kill -STOP $p\n" + (mode == "layers" ? "/tmp/layers\necho exit $?\nkill -CONT $p\n" : demo ? "/tmp/anim demo\necho exit $?\nkill -CONT $p\n"
         : "/tmp/anim stat 60 > /tmp/stat.log &\n/tmp/cast\nwait\n/tmp/anim run\necho exit $?\nkill -CONT $p\ncat /tmp/stat.log\n") + "#MINIPC-READY\n"));
 if (!demo) WaitFor("MINICAST-READY", 15);
 
