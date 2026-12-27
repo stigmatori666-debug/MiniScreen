@@ -5,7 +5,7 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
     return
 }
 Unregister-ScheduledTask 'MiniScreen Sensors' -Confirm:$false -ErrorAction SilentlyContinue
-Get-Process MiniScreen.Sensors -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process MiniScreen.Sensors, PresentMon -ErrorAction SilentlyContinue | Stop-Process -Force
 $folder = Join-Path $env:ProgramFiles 'MiniScreen'
 if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
 $driver = 'D:\Claude\installers\pawnio\PawnIO_setup.exe'

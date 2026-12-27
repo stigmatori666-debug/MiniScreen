@@ -32,9 +32,10 @@ internal static class SensorHelper
                     computer = new Computer { IsCpuEnabled = true, IsMotherboardEnabled = true, IsMemoryEnabled = true, IsGpuEnabled = true };
                     computer.Open();
                 }
+                using var frames = new Frames(); // считаем кадры, только пока программа слушает
                 while (true)
                 {
-                    writer.WriteLine(Read(computer));
+                    writer.WriteLine(Read(computer, frames));
                     Thread.Sleep(2000);
                 }
             }
@@ -47,7 +48,7 @@ internal static class SensorHelper
         }
     }
 
-    private static string Read(Computer computer)
+    private static string Read(Computer computer, Frames frames)
     {
         var values = new Dictionary<string, float>();
         var fan = 0;
@@ -85,6 +86,7 @@ internal static class SensorHelper
                     if (fan <= 8 && sensor.Value is { } speed) values[$"fan.{fan}"] = speed;
                 }
         }
+        frames.Read(values);
         return string.Join(";", values.Select(v => v.Key + "=" + v.Value.ToString("0.#", CultureInfo.InvariantCulture)));
     }
 
