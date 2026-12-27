@@ -26,15 +26,18 @@ var (root, home) = (folders.Code, folders.Data);
 Directory.SetCurrentDirectory(home);
 if (args.Contains("--selftest")) return SelfTest.Run(home);
 
-void OpenEditor() => Process.Start(new ProcessStartInfo(Url) { UseShellExecute = true });
-
 // Второй запуск только открывает окно: экран и порт 5599 одни.
 using var instance = new Mutex(false, "MiniScreen-5599");
+using var openSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "MiniScreen-5599-open");
 try
 {
     if (!instance.WaitOne(args.Contains("--restarted") ? 20000 : 0))
     {
-        if (!args.Contains("--tray")) OpenEditor();
+        if (!args.Contains("--tray"))
+        {
+            Tray.AllowForeground(); // этот запуск сделал человек: передаём его право вывести окно вперёд
+            openSignal.Set(); // окно откроет уже запущенная программа
+        }
         return 0;
     }
 }
@@ -401,14 +404,16 @@ app.MapPost("/api/update", async (HttpRequest request) =>
 app.MapGet("/api/health", () => Results.Json(watchdog.Current, Engine.Json));
 
 app.Start(); // если порт занят, упадём здесь, до значка в трее
-using (new Tray(root, new TrayActions(
-    OpenEditor, () => screen.Connected, () => Connect(!screen.Connected), switcher.Skip,
+using (var tray = new Tray(root, new TrayActions(
+    Url, Path.Combine(home, "data", "window"), () => screen.Connected, () => Connect(!screen.Connected), switcher.Skip,
     () => settings.StartInTray, value => { settings.StartInTray = value; settings.Save(); },
     () => app.Lifetime.StopApplication())))
 {
     Console.WriteLine($"Мини-PC Монитор: {Url}");
-    if (!args.Contains("--tray") && !args.Contains("--no-browser") && !settings.StartInTray) OpenEditor();
+    if (!args.Contains("--tray") && !args.Contains("--no-browser") && !settings.StartInTray) tray.Open();
+    var waiting = ThreadPool.RegisterWaitForSingleObject(openSignal, (_, _) => tray.Open(), null, Timeout.Infinite, false);
     app.WaitForShutdown();
+    waiting.Unregister(null);
 }
 switcher.Restore();
 screen.Disconnect();

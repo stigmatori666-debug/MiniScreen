@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -8,7 +9,7 @@ namespace MiniScreen.App;
 
 /// <summary>Действия программы, доступные из значка у часов.</summary>
 public sealed record TrayActions(
-    Action Open, Func<bool> Connected, Action ToggleScreen, Action NextTheme,
+    string Url, string UserData, Func<bool> Connected, Action ToggleScreen, Action NextTheme,
     Func<bool> StartInTray, Action<bool> SetStartInTray, Action Exit);
 
 public sealed class Tray : IDisposable
@@ -17,6 +18,16 @@ public sealed class Tray : IDisposable
     private readonly ManualResetEventSlim _ready = new();
     private ApplicationContext? _context;
     private SynchronizationContext? _ui;
+    private Action? _open;
+
+    [DllImport("user32.dll")] private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+
+    [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int process);
+
+    public static void AllowForeground() => AllowSetForegroundWindow(-1);
+
+    /// <summary>Открывает окно программы; можно звать из любого потока.</summary>
+    public void Open() => _ui?.Post(_ => _open?.Invoke(), null);
 
     public Tray(string root, TrayActions actions)
     {
@@ -28,10 +39,13 @@ public sealed class Tray : IDisposable
 
     private void Run(string root, TrayActions actions)
     {
+        SetThreadDpiAwarenessContext(new IntPtr(-4)); // иначе окно размыто при увеличенном масштабе
         var iconPath = Path.Combine(root, "web", "favicon.ico");
         using var icon = File.Exists(iconPath) ? new Icon(iconPath, SystemInformation.SmallIconSize) : (Icon)SystemIcons.Application.Clone();
+        using var big = File.Exists(iconPath) ? new Icon(iconPath, 48, 48) : (Icon)SystemIcons.Application.Clone();
+        _open = () => Safe(() => EditorWindow.Open(actions.Url, actions.UserData, big));
         using var menu = new ContextMenuStrip();
-        var open = new ToolStripMenuItem("Открыть", null, (_, _) => Safe(actions.Open));
+        var open = new ToolStripMenuItem("Открыть", null, (_, _) => _open());
         var screen = new ToolStripMenuItem("Подключить экран", null, (_, _) => ThreadPool.QueueUserWorkItem(_ => Safe(actions.ToggleScreen)));
         var next = new ToolStripMenuItem("Следующая тема", null, (_, _) => ThreadPool.QueueUserWorkItem(_ => Safe(actions.NextTheme)));
         var autostart = new ToolStripMenuItem("Запускать с Windows");
@@ -48,7 +62,7 @@ public sealed class Tray : IDisposable
         });
 
         using var notify = new NotifyIcon { Icon = icon, Text = "Мини-PC Монитор", ContextMenuStrip = menu, Visible = true };
-        notify.DoubleClick += (_, _) => Safe(actions.Open);
+        notify.DoubleClick += (_, _) => _open();
 
         _ui = new WindowsFormsSynchronizationContext();
         _context = new ApplicationContext();
