@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using MiniScreen;
 using MiniScreen.Core;
 using MiniScreen.Device;
+using MiniScreen.Live;
 
 var root = Directory.GetCurrentDirectory();
 if (args.Contains("--selftest")) return SelfTest.Run(root);

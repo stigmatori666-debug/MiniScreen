@@ -7,7 +7,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 
-namespace MiniScreen.Device;
+namespace MiniScreen.Live;
 
 /// <summary>Откуда живой режим берёт кадры. Методы вызываются из одного потока.</summary>
 public interface IPicture : IDisposable

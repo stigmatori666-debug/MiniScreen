@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using MiniScreen.Core;
 using MiniScreen.Device;
+using MiniScreen.Live;
 
 namespace MiniScreen;
 

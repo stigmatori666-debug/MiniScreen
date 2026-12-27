@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32;
 
-namespace MiniScreen.Device;
+namespace MiniScreen.Live;
 
 /// <summary>Отдельное окно с роликом YouTube. Свой профиль: вкладки и вход пользователя не затрагиваются.</summary>
 public sealed class Player : IDisposable

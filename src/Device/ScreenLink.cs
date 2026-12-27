@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using MiniScreen.Core;
+using MiniScreen.Live;
 
 namespace MiniScreen.Device;
 
@@ -52,7 +53,8 @@ public sealed class ScreenLink : IOutput
                 var info = Protocol.DecodeMap(Request(Command.ScreenInfo).Payload);
                 var themes = Protocol.DecodeMap(Request(Command.ListThemes).Payload);
                 var size = $"{info.GetValueOrDefault("screen_width")}x{info.GetValueOrDefault("screen_height")}";
-                Themes = themes.Keys.Where(k => k.Contains($"/{size}/")).OrderBy(k => k).ToArray();
+                // Экран помнит и удалённые файлы: пробную тему из первых опытов не показываем.
+                Themes = themes.Keys.Where(k => k.Contains($"/{size}/") && !k.EndsWith("/MiniPCprobe.Theme")).OrderBy(k => k).ToArray();
                 Status = $"Подключён: {name}, {size}";
             }
             catch (Exception e) { Drop(e.Message); }

@@ -4,7 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace MiniScreen.Device;
+namespace MiniScreen.Live;
 
 /// <summary>
 /// Снимает монитор или окно (даже если его закрыли другие окна, но не свёрнутое). Источник: "monitor", "window:часть заголовка" или "hwnd:номер окна".

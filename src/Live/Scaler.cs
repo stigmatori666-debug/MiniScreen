@@ -1,7 +1,7 @@
 using System;
 using System.Threading.Tasks;
 
-namespace MiniScreen.Device;
+namespace MiniScreen.Live;
 
 /// <summary>Вписывает картинку любого размера в кадр экрана, сохраняя пропорции. Поля чёрные.</summary>
 public sealed unsafe class Scaler

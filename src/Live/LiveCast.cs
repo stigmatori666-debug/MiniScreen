@@ -2,8 +2,9 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
+using MiniScreen.Device;
 
-namespace MiniScreen.Device;
+namespace MiniScreen.Live;
 
 /// <summary>
 /// Гонит кадры на экран, где уже запущен device/cast.c. Один поток снимает и сжимает,

@@ -1,7 +1,7 @@
 using System;
 using System.Threading.Tasks;
 
-namespace MiniScreen.Device;
+namespace MiniScreen.Live;
 
 /// <summary>
 /// Сжатие кадра для живой картинки. Должно совпадать с device/cast.c:
