@@ -46,7 +46,8 @@ public sealed record Field(string Key, string Title, string Kind, object Default
 public sealed record Choice(string Value, string Title);
 
 /// <summary>Данные для отрисовки одного кадра.</summary>
-public sealed record Frame(IReadOnlyDictionary<string, object> Data, string Root);
+public sealed record Frame(IReadOnlyDictionary<string, object> Data, string Root,
+    IReadOnlyDictionary<string, float[]>? History = null);
 
 public sealed class WidgetConfig
 {

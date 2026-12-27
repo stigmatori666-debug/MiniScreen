@@ -246,6 +246,19 @@ public static class SelfTest
         Check("номер версии читается из адреса выпуска", () =>
             App.Updater.Tag(new Uri("https://github.com/a/b/releases/tag/v1.2.3")) == new Version(1, 2, 3)
             && App.Updater.Tag(new Uri("https://github.com/a/b/releases")) is null);
+        Check("тревога о перегреве только выше порога", () =>
+        {
+            var hot = new Dictionary<string, object> { ["cpu.temp"] = 91f, ["gpu.temp"] = 60f };
+            return Engine.AlertText(hot, 90, 85).Contains("ПРОЦЕССОР 91") && !Engine.AlertText(hot, 90, 85).Contains("ВИДЕОКАРТА")
+                   && Engine.AlertText(hot, 0, 85) == "" && Engine.AlertText(hot, 95, 85) == "";
+        });
+        Check("история хранит две минуты", () =>
+        {
+            var history = new History();
+            for (var i = 0; i < History.Length + 5; i++) history.Add(new Dictionary<string, object> { ["cpu.temp"] = (float)i });
+            var values = history.Snapshot();
+            return values["cpu.temp"].Length == History.Length && values["cpu.temp"][^1] == History.Length + 4 && !values.ContainsKey("game.fps");
+        });
         Check("первый запуск кладёт темы и не затирает свои", () =>
         {
             var temp = Path.Combine(Path.GetTempPath(), "miniscreen-test-" + Guid.NewGuid().ToString("N"));

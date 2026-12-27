@@ -1,0 +1,154 @@
+{
+  "title": "Графики",
+  "auto": {
+    "from": "",
+    "to": "",
+    "app": ""
+  },
+  "width": 1024,
+  "height": 600,
+  "backgroundTop": "#03070d",
+  "backgroundBottom": "#0a1a22",
+  "widgets": [
+    {
+      "type": "panel",
+      "x": 8,
+      "y": 8,
+      "w": 500,
+      "h": 288,
+      "options": {
+        "label": "ПРОЦЕССОР, °C",
+        "color": "#2dd4bf"
+      }
+    },
+    {
+      "type": "value",
+      "x": 368,
+      "y": 10,
+      "w": 140,
+      "h": 76,
+      "options": {
+        "data": "Cpu_Temp",
+        "size": 48,
+        "color": "#2dd4bf"
+      }
+    },
+    {
+      "type": "graph",
+      "x": 22,
+      "y": 78,
+      "w": 472,
+      "h": 204,
+      "options": {
+        "data": "cpu.temp",
+        "color": "#2dd4bf",
+        "max": 100
+      }
+    },
+    {
+      "type": "panel",
+      "x": 516,
+      "y": 8,
+      "w": 500,
+      "h": 288,
+      "options": {
+        "label": "ВИДЕОКАРТА, °C",
+        "color": "#a5b4fc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 876,
+      "y": 10,
+      "w": 140,
+      "h": 76,
+      "options": {
+        "data": "GPU_Temp",
+        "size": 48,
+        "color": "#a5b4fc"
+      }
+    },
+    {
+      "type": "graph",
+      "x": 530,
+      "y": 78,
+      "w": 472,
+      "h": 204,
+      "options": {
+        "data": "gpu.temp",
+        "color": "#a5b4fc",
+        "max": 100
+      }
+    },
+    {
+      "type": "panel",
+      "x": 8,
+      "y": 304,
+      "w": 500,
+      "h": 288,
+      "options": {
+        "label": "ЗАГРУЗКА ПРОЦЕССОРА, %",
+        "color": "#fbbf24"
+      }
+    },
+    {
+      "type": "value",
+      "x": 368,
+      "y": 306,
+      "w": 140,
+      "h": 76,
+      "options": {
+        "data": "Cpu_Freq",
+        "size": 48,
+        "color": "#fbbf24"
+      }
+    },
+    {
+      "type": "graph",
+      "x": 22,
+      "y": 374,
+      "w": 472,
+      "h": 204,
+      "options": {
+        "data": "cpu.load",
+        "color": "#fbbf24",
+        "max": 100
+      }
+    },
+    {
+      "type": "panel",
+      "x": 516,
+      "y": 304,
+      "w": 500,
+      "h": 288,
+      "options": {
+        "label": "ЗАГРУЗКА ВИДЕОКАРТЫ, %",
+        "color": "#4ade80"
+      }
+    },
+    {
+      "type": "value",
+      "x": 876,
+      "y": 306,
+      "w": 140,
+      "h": 76,
+      "options": {
+        "data": "Gpu_Load",
+        "size": 48,
+        "color": "#4ade80"
+      }
+    },
+    {
+      "type": "graph",
+      "x": 530,
+      "y": 374,
+      "w": 472,
+      "h": 204,
+      "options": {
+        "data": "gpu.load",
+        "color": "#4ade80",
+        "max": 100
+      }
+    }
+  ]
+}

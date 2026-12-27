@@ -13,7 +13,7 @@ public sealed record Folders(string Code, string Data, bool Installed)
     public const string Marker = "installed.txt";
 
     /// <summary>Темы, появившиеся в обновлениях: получают и те, у кого программа уже стоит.</summary>
-    private static readonly string[] Added = { "all.json", "cpu.json", "gpu.json", "ram.json" };
+    private static readonly string[] Added = { "all.json", "cpu.json", "gpu.json", "ram.json", "graphs.json", "game.json" };
 
     public static Folders Find()
     {

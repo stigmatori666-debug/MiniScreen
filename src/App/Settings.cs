@@ -29,6 +29,10 @@ public sealed class Settings
     /// <summary>Перелистывать темы вбок при смене (когда их рисует компьютер).</summary>
     public bool Slide { get; set; } = true;
 
+    /// <summary>Тревога на экране: с какой температуры; 0 — выключена.</summary>
+    public int CpuAlert { get; set; } = 90;
+    public int GpuAlert { get; set; } = 85;
+
     /// <summary>Какую тему рисовать.</summary>
     public string ThemeShown { get; set; } = "main";
 

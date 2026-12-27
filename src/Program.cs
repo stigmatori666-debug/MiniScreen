@@ -112,6 +112,7 @@ using var watchdog = new Watchdog(() => engine.Beat, reason =>
     Environment.Exit(1); // зависший поток обычным выходом не остановить
 });
 
+(engine.CpuAlert, engine.GpuAlert) = (settings.CpuAlert, settings.GpuAlert);
 using var switcher = new ThemeSwitcher(engine.Layouts, screen, settings);
 
 screen.Pictures = source => source == ThemePicture.Source
@@ -289,7 +290,7 @@ app.MapPost("/api/live", async (HttpRequest request) =>
 object SettingsState() => new
 {
     Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect, settings.CarouselSeconds, settings.CarouselSkip, settings.LiveFps,
-    settings.PcThemes, settings.Slide,
+    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert,
 };
 app.MapGet("/api/settings", () => Results.Json(SettingsState(), Engine.Json));
 app.MapPost("/api/settings", async (HttpRequest request) =>
@@ -311,6 +312,8 @@ app.MapPost("/api/settings", async (HttpRequest request) =>
         else if (screen.Live is { Source: ThemePicture.Source }) screen.StopLive();
     }
     if (body.Slide is { } slide) { settings.Slide = slide; settings.Save(); }
+    if (body.CpuAlert is { } cpuAlert) { settings.CpuAlert = engine.CpuAlert = Math.Clamp(cpuAlert, 0, 120); settings.Save(); }
+    if (body.GpuAlert is { } gpuAlert) { settings.GpuAlert = engine.GpuAlert = Math.Clamp(gpuAlert, 0, 120); settings.Save(); }
     if (body.LiveFps is { } fps)
     {
         if (!FrameRate.Choices.Contains(fps)) throw new ArgumentException("Недопустимое число кадров");
@@ -361,4 +364,4 @@ return 0;
 
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
-internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide);
+internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert);

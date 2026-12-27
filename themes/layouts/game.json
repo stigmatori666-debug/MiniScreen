@@ -1,0 +1,167 @@
+{
+  "title": "Игра",
+  "auto": {
+    "from": "",
+    "to": "",
+    "app": ""
+  },
+  "width": 1024,
+  "height": 600,
+  "backgroundTop": "#03070d",
+  "backgroundBottom": "#0a1a22",
+  "widgets": [
+    {
+      "type": "panel",
+      "x": 8,
+      "y": 8,
+      "w": 640,
+      "h": 584,
+      "options": {
+        "label": "КАДРЫ В СЕКУНДУ",
+        "color": "#4ade80"
+      }
+    },
+    {
+      "type": "value",
+      "x": 40,
+      "y": 20,
+      "w": 600,
+      "h": 416,
+      "options": {
+        "data": "Fps",
+        "size": 260,
+        "color": "#4ade80"
+      }
+    },
+    {
+      "type": "graph",
+      "x": 28,
+      "y": 390,
+      "w": 600,
+      "h": 188,
+      "options": {
+        "data": "game.fps",
+        "color": "#4ade80",
+        "max": 0
+      }
+    },
+    {
+      "type": "text",
+      "x": 440,
+      "y": 330,
+      "w": 300,
+      "h": 38,
+      "options": {
+        "text": "мс на кадр",
+        "size": 24,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 592,
+      "y": 320,
+      "w": 90,
+      "h": 54,
+      "options": {
+        "data": "Frametime",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "panel",
+      "x": 656,
+      "y": 8,
+      "w": 360,
+      "h": 288,
+      "options": {
+        "label": "ВИДЕОКАРТА",
+        "color": "#a5b4fc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 680,
+      "y": 44,
+      "w": 320,
+      "h": 176,
+      "options": {
+        "data": "GPU_Temp",
+        "size": 110,
+        "color": "#a5b4fc"
+      }
+    },
+    {
+      "type": "text",
+      "x": 680,
+      "y": 224,
+      "w": 300,
+      "h": 38,
+      "options": {
+        "text": "Загрузка",
+        "size": 24,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 850,
+      "y": 206,
+      "w": 160,
+      "h": 86,
+      "options": {
+        "data": "Gpu_Load",
+        "size": 54,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "panel",
+      "x": 656,
+      "y": 304,
+      "w": 360,
+      "h": 288,
+      "options": {
+        "label": "ПРОЦЕССОР",
+        "color": "#2dd4bf"
+      }
+    },
+    {
+      "type": "value",
+      "x": 680,
+      "y": 340,
+      "w": 320,
+      "h": 176,
+      "options": {
+        "data": "Cpu_Temp",
+        "size": 110,
+        "color": "#2dd4bf"
+      }
+    },
+    {
+      "type": "text",
+      "x": 680,
+      "y": 520,
+      "w": 300,
+      "h": 38,
+      "options": {
+        "text": "Загрузка",
+        "size": 24,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 850,
+      "y": 502,
+      "w": 160,
+      "h": 86,
+      "options": {
+        "data": "Cpu_Freq",
+        "size": 54,
+        "color": "#ffffff"
+      }
+    }
+  ]
+}

@@ -29,6 +29,11 @@ public sealed class Engine : IDisposable
     private string _message = "";
     private string _claude = "";
     private int _busy;
+    private readonly History _history = new();
+
+    /// <summary>С какой температуры показывать тревогу; 0 — не показывать.</summary>
+    public int CpuAlert { get; set; }
+    public int GpuAlert { get; set; }
 
     public IReadOnlyDictionary<string, IWidget> Widgets { get; } =
         Modules.Load<IWidget>().ToDictionary(w => w.Type);
@@ -106,6 +111,7 @@ public sealed class Engine : IDisposable
                 PutMessages();
             }
             var snapshot = Data;
+            _history.Add(snapshot);
             foreach (var output in _outputs)
             {
                 try { output.Send(snapshot); }
@@ -130,7 +136,7 @@ public sealed class Engine : IDisposable
                    Paint.Parse(layout.BackgroundTop), Paint.Parse(layout.BackgroundBottom), 90f))
             g.FillRectangle(brush, area);
 
-        var frame = new Frame(Data, Root);
+        var frame = new Frame(Data, Root, _history.Snapshot());
         // Как на экране: сначала весь фон, поверх него живые элементы.
         foreach (var config in layout.Widgets.OrderBy(c => Widgets.GetValueOrDefault(c.Type) is ILiveWidget ? 1 : 0))
         {
@@ -153,7 +159,29 @@ public sealed class Engine : IDisposable
             }
             finally { g.Restore(state); }
         }
+        if (live) Alert(g, layout.Width, frame.Data);
         return bitmap;
+    }
+
+    /// <summary>Текст тревоги о перегреве; пусто, когда всё в порядке.</summary>
+    public static string AlertText(IReadOnlyDictionary<string, object> data, int cpuLimit, int gpuLimit)
+    {
+        var hot = new List<string>();
+        if (cpuLimit > 0 && data.GetValueOrDefault("cpu.temp") is float c && c >= cpuLimit) hot.Add($"ПРОЦЕССОР {c:0}℃");
+        if (gpuLimit > 0 && data.GetValueOrDefault("gpu.temp") is float v && v >= gpuLimit) hot.Add($"ВИДЕОКАРТА {v:0}℃");
+        return hot.Count == 0 ? "" : "ПЕРЕГРЕВ: " + string.Join(", ", hot);
+    }
+
+    private void Alert(Graphics g, int width, IReadOnlyDictionary<string, object> data)
+    {
+        var text = AlertText(data, CpuAlert, GpuAlert);
+        if (text.Length == 0) return;
+        var on = DateTime.Now.Second % 2 == 0;
+        using var back = new SolidBrush(on ? Color.FromArgb(235, 220, 38, 38) : Color.FromArgb(235, 127, 29, 29));
+        g.FillRectangle(back, 0, 0, width, 76);
+        using var font = new Font("Bahnschrift", 44, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+        g.DrawString(text, font, Brushes.White, new RectangleF(0, 0, width, 76), format);
     }
 
     public void Dispose() => _timer?.Dispose();
