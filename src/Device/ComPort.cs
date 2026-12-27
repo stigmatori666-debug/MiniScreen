@@ -36,7 +36,10 @@ public sealed class ComPort : IDisposable
 
     public ComPort(string name)
     {
-        _handle = CreateFile($@"\\.\{name}", 0xC0000000, 0, IntPtr.Zero, 3, 0, IntPtr.Zero);
+        SafeFileHandle Open() => CreateFile($@"\\.\{name}", 0xC0000000, 0, IntPtr.Zero, 3, 0, IntPtr.Zero);
+        _handle = Open();
+        // Порт занят заводской программой: двум сразу экран не отдать, закрываем её и пробуем ещё раз.
+        if (_handle.IsInvalid && CloseFactoryProgram()) _handle = Open();
         if (_handle.IsInvalid) Fail($"Не открылся {name} (закройте PC Monitor)");
         var dcb = new Dcb { Length = (uint)Marshal.SizeOf<Dcb>() };
         if (!GetCommState(_handle, ref dcb)) Fail("Порт не настроился");
@@ -48,6 +51,26 @@ public sealed class ComPort : IDisposable
         if (!SetCommState(_handle, ref dcb)) Fail("Порт не настроился");
         var timeouts = new Timeouts { ReadInterval = uint.MaxValue, ReadMultiplier = uint.MaxValue, ReadConstant = 100, WriteConstant = 1000 };
         if (!SetCommTimeouts(_handle, ref timeouts)) Fail("Порт не настроился");
+    }
+
+    private static bool CloseFactoryProgram()
+    {
+        var closed = false;
+        foreach (var process in System.Diagnostics.Process.GetProcesses())
+            using (process)
+            {
+                if (!process.ProcessName.StartsWith("PCMonitor", StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    process.Kill();
+                    closed |= process.WaitForExit(3000);
+                }
+                catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+                {
+                    Console.Error.WriteLine($"Не удалось закрыть {process.ProcessName}: {e.Message}");
+                }
+            }
+        return closed;
     }
 
     private void Fail(string message)

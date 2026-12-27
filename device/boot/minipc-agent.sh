@@ -4,6 +4,7 @@ cmd=${1:-/data/minipc.cmd}
 tty=${2:-/dev/ttyGS0}
 tmp=${3:-/tmp}
 rm -f $cmd
+[ -f /data/minipc/boot.sh ] && sh /data/minipc/boot.sh > $tmp/boot.log 2>&1
 while :; do
   sleep 1
   [ -f $cmd ] || continue

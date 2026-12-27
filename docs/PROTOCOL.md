@@ -66,7 +66,10 @@ USB High Speed, приём около 16 МБ/с. Кадровый буфер `/
 |---|---|
 | `/data/serial_uart.sh` | пробует второй порт, при неудаче работает как раньше |
 | `/data/qt_env.sh` | последняя строка запускает помощника |
-| `/data/minipc-agent.sh` | помощник: выполняет `/data/minipc.cmd`, ответ шлёт в тот же порт |
+| `/data/minipc-agent.sh` | помощник: один раз при включении играет анимацию, затем выполняет `/data/minipc.cmd`, ответ шлёт в тот же порт |
+| `/data/minipc/` | анимация включения: `boot.sh`, `player` (это `device/cast`), `boot.bin` (`tools/bootanim/render.py`), `agent.before` |
+
+Убрать анимацию: удалить `/data/minipc`. Прежний помощник лежит там же в `agent.before`.
 
 ## Живая картинка
 
