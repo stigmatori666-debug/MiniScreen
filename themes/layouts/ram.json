@@ -1,0 +1,168 @@
+{
+  "title": "Память",
+  "auto": {
+    "from": "",
+    "to": "",
+    "app": ""
+  },
+  "width": 1024,
+  "height": 600,
+  "backgroundTop": "#03070d",
+  "backgroundBottom": "#0a1a22",
+  "widgets": [
+    {
+      "type": "panel",
+      "x": 8,
+      "y": 8,
+      "w": 1008,
+      "h": 584,
+      "options": {
+        "label": "ПАМЯТЬ",
+        "color": "#fbbf24"
+      }
+    },
+    {
+      "type": "value",
+      "x": 40,
+      "y": 40,
+      "w": 520,
+      "h": 400,
+      "options": {
+        "data": "Ram_Temp",
+        "size": 250,
+        "color": "#fbbf24"
+      }
+    },
+    {
+      "type": "bar",
+      "x": 40,
+      "y": 440,
+      "w": 520,
+      "h": 28,
+      "options": {
+        "data": "Memory_Load",
+        "color": "#fbbf24"
+      }
+    },
+    {
+      "type": "value",
+      "x": 40,
+      "y": 478,
+      "w": 300,
+      "h": 128,
+      "options": {
+        "data": "Memory_Load",
+        "size": 80,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "value",
+      "x": 720,
+      "y": 500,
+      "w": 280,
+      "h": 89,
+      "options": {
+        "data": "time",
+        "size": 56,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "text",
+      "x": 600,
+      "y": 44,
+      "w": 380,
+      "h": 41,
+      "options": {
+        "text": "Занято",
+        "size": 26,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 600,
+      "y": 56,
+      "w": 400,
+      "h": 100,
+      "options": {
+        "data": "Memory_Used",
+        "size": 62,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 600,
+      "y": 156,
+      "w": 380,
+      "h": 41,
+      "options": {
+        "text": "Свободно",
+        "size": 26,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 600,
+      "y": 168,
+      "w": 400,
+      "h": 100,
+      "options": {
+        "data": "Memory_Available",
+        "size": 62,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 600,
+      "y": 268,
+      "w": 380,
+      "h": 41,
+      "options": {
+        "text": "Частота, МГц",
+        "size": 26,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 600,
+      "y": 280,
+      "w": 400,
+      "h": 100,
+      "options": {
+        "data": "Ram_Clock",
+        "size": 62,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 600,
+      "y": 380,
+      "w": 380,
+      "h": 41,
+      "options": {
+        "text": "Диск C свободно",
+        "size": 26,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 600,
+      "y": 392,
+      "w": 400,
+      "h": 100,
+      "options": {
+        "data": "Disk_C",
+        "size": 62,
+        "color": "#ffffff"
+      }
+    }
+  ]
+}

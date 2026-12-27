@@ -12,6 +12,9 @@ public sealed record Folders(string Code, string Data, bool Installed)
     /// <summary>Такой файл кладёт рядом с программой установщик.</summary>
     public const string Marker = "installed.txt";
 
+    /// <summary>Темы, появившиеся в обновлениях: получают и те, у кого программа уже стоит.</summary>
+    private static readonly string[] Added = { "all.json", "cpu.json", "gpu.json", "ram.json" };
+
     public static Folders Find()
     {
         var code = Directory.GetCurrentDirectory();
@@ -27,15 +30,21 @@ public sealed record Folders(string Code, string Data, bool Installed)
         return new Folders(code, data, true);
     }
 
-    /// <summary>Первый запуск: кладёт стандартные темы. Имеющиеся файлы не трогает.</summary>
+    /// <summary>Кладёт стандартные темы, которых ещё нет (и новые из обновления). Имеющиеся и удалённые не трогает.</summary>
     public static void Seed(string code, string data)
     {
         var to = Path.Combine(data, "themes", "layouts");
-        if (Directory.Exists(to)) return;
+        var first = !Directory.Exists(to);
         Directory.CreateDirectory(to);
         var from = Path.Combine(code, "themes", "layouts");
         if (!Directory.Exists(from)) return;
         foreach (var file in Directory.GetFiles(from, "*.json"))
-            File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
+        {
+            var name = Path.GetFileName(file);
+            var target = Path.Combine(to, name);
+            // После первого запуска добавляем только новые темы: удалённые пользователем не возвращаются.
+            if (!File.Exists(target) && !File.Exists(target + ".deleted") && (first || Array.IndexOf(Added, name) >= 0))
+                File.Copy(file, target);
+        }
     }
 }

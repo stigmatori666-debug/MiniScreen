@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -19,6 +20,7 @@ public sealed record UpdateState(string Current, string? Latest, bool CanRollBac
 public sealed class Updater
 {
     private const string Latest = "https://api.github.com/repos/stigmatori666-debug/MiniScreen/releases/latest";
+    private const string Page = "https://github.com/stigmatori666-debug/MiniScreen/releases/latest";
     private const string Downloads = "https://github.com/stigmatori666-debug/MiniScreen/releases/download/";
     private const string Asset = "MiniScreenSetup.exe";
 
@@ -40,13 +42,35 @@ public sealed class Updater
     public UpdateState State => new(Current.ToString(), _found is { } r && r.Version > Current ? r.Version.ToString() : null,
         Previous() is not null, _folders.Installed);
 
+    /// <summary>
+    /// Номер последней версии берём из адреса страницы выпуска, а сумму — из файла рядом с установщиком:
+    /// так не расходуется лимит GitHub API (60 вопросов в час с одного адреса).
+    /// </summary>
     public async Task Check()
     {
+        using var page = await Http.GetAsync(Page, HttpCompletionOption.ResponseHeadersRead);
+        if (page.StatusCode == HttpStatusCode.NotFound) { _found = null; return; } // выпусков ещё нет
+        page.EnsureSuccessStatusCode();
+        if (Tag(page.RequestMessage?.RequestUri) is not { } version || version <= Current) { _found = null; return; }
+        var url = $"{Downloads}v{version}/{Asset}";
+        using var sum = await Http.GetAsync(url + ".sha256");
+        if (sum.IsSuccessStatusCode)
+        {
+            var text = (await sum.Content.ReadAsStringAsync()).Trim();
+            if (text.Length >= 64) { _found = new Release(version, url, text[..64]); return; }
+        }
+        // У старых выпусков такого файла нет: спрашиваем по-старому.
         using var response = await Http.GetAsync(Latest);
-        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) { _found = null; return; } // выпусков ещё нет
+        if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+            throw new ArgumentException($"Есть версия {version}, но GitHub временно ограничил запросы. Попробуйте через час");
         response.EnsureSuccessStatusCode();
         _found = Read(await response.Content.ReadAsStringAsync());
     }
+
+    /// <summary>Версия из адреса вида .../releases/tag/v1.2.3.</summary>
+    public static Version? Tag(Uri? address) =>
+        address is not null && address.AbsolutePath.Contains("/releases/tag/v")
+        && Version.TryParse(address.Segments[^1].TrimStart('v'), out var v) && v.Build >= 0 ? v : null;
 
     /// <summary>Разбирает ответ GitHub. Берёт только установщик из нашего репозитория и с контрольной суммой.</summary>
     public static Release? Read(string json)

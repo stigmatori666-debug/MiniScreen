@@ -243,6 +243,9 @@ public static class SelfTest
                    && App.Updater.Read(Json("https://example.com/MiniScreenSetup.exe", "sha256:ab")) is null
                    && App.Updater.Read(Json(ours, "")) is null;
         });
+        Check("номер версии читается из адреса выпуска", () =>
+            App.Updater.Tag(new Uri("https://github.com/a/b/releases/tag/v1.2.3")) == new Version(1, 2, 3)
+            && App.Updater.Tag(new Uri("https://github.com/a/b/releases")) is null);
         Check("первый запуск кладёт темы и не затирает свои", () =>
         {
             var temp = Path.Combine(Path.GetTempPath(), "miniscreen-test-" + Guid.NewGuid().ToString("N"));

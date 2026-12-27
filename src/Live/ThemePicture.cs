@@ -21,22 +21,53 @@ public sealed unsafe class ThemePicture : IPicture
     private string? _id;
     private long _beat;
 
-    public ThemePicture(Engine engine, Func<string> shown) => (_engine, _shown) = (engine, shown);
+    private const double SlideSeconds = 0.6;
+    private readonly Func<bool> _slide;
+    private readonly Stopwatch _moving = new();
+    private byte[] _old = new byte[FrameCodec.Width * FrameCodec.Height * 4], _new = new byte[FrameCodec.Width * FrameCodec.Height * 4];
+
+    /// <param name="slide">Перелистывать ли темы вбок при смене.</param>
+    public ThemePicture(Engine engine, Func<string> shown, Func<bool> slide) => (_engine, _shown, _slide) = (engine, shown, slide);
 
     public bool Grab(byte[] output)
     {
         var (id, beat) = (_shown(), _engine.Beat);
+        if (_moving.IsRunning) return Slide(output);
         // Раз в секунду перерисовываем и без новых данных: макет могли поправить в редакторе.
         if (_age.IsRunning && id == _id && beat == _beat && _age.ElapsedMilliseconds < 1000) return false;
+        var turn = _id is not null && id != _id && _slide();
         (_id, _beat) = (id, beat);
         _age.Restart();
+        if (turn) (_old, _new) = (_new, _old);
+        Render(id, _new);
+        if (turn) { _moving.Restart(); return Slide(output); }
+        _new.CopyTo(output, 0);
+        return true;
+    }
+
+    /// <summary>Старая тема уезжает влево, новая въезжает справа.</summary>
+    private bool Slide(byte[] output)
+    {
+        var t = Math.Min(1, _moving.Elapsed.TotalSeconds / SlideSeconds);
+        var shift = (int)Math.Round(t * t * (3 - 2 * t) * FrameCodec.Width) * 4; // мягкий разгон и торможение
+        const int row = FrameCodec.Width * 4;
+        for (var at = 0; at < output.Length; at += row)
+        {
+            Buffer.BlockCopy(_old, at + shift, output, at, row - shift);
+            Buffer.BlockCopy(_new, at, output, at + row - shift, shift);
+        }
+        if (t >= 1) _moving.Reset();
+        return true;
+    }
+
+    private void Render(string id, byte[] output)
+    {
         using var bitmap = _engine.Render(_engine.Layouts.Get(id));
         if (_scaler is null || _scaler.SourceWidth != bitmap.Width || _scaler.SourceHeight != bitmap.Height)
             _scaler = new Scaler(bitmap.Width, bitmap.Height);
         var data = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
         try { _scaler.Fit((byte*)data.Scan0, data.Stride, output); }
         finally { bitmap.UnlockBits(data); }
-        return true;
     }
 
     public void Dispose() { }

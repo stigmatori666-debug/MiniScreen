@@ -27,7 +27,7 @@ internal static class SensorHelper
                 using var writer = new StreamWriter(pipe, new UTF8Encoding(false)) { AutoFlush = true };
                 if (computer is null)
                 {
-                    computer = new Computer { IsCpuEnabled = true, IsMotherboardEnabled = true };
+                    computer = new Computer { IsCpuEnabled = true, IsMotherboardEnabled = true, IsMemoryEnabled = true, IsGpuEnabled = true };
                     computer.Open();
                 }
                 while (true)
@@ -60,6 +60,19 @@ internal static class SensorHelper
                 if (clocks.Count > 0) values["cpu.clock"] = clocks.Max(s => s.Value!.Value);
                 var power = sensors.FirstOrDefault(s => s.SensorType == SensorType.Power && s.Name == "CPU Package");
                 if (power?.Value is { } p) values["cpu.power"] = p;
+            }
+            else if (hardware.HardwareType == HardwareType.GpuNvidia || hardware.HardwareType == HardwareType.GpuAmd)
+            {
+                var hot = sensors.FirstOrDefault(s => s.SensorType == SensorType.Temperature && s.Name == "GPU Hot Spot");
+                if (hot?.Value is { } h) values["gpu.hotspot"] = h;
+                var junction = sensors.FirstOrDefault(s => s.SensorType == SensorType.Temperature && s.Name == "GPU Memory Junction");
+                if (junction?.Value is { } j) values["gpu.memtemp"] = j;
+            }
+            else if (hardware.HardwareType == HardwareType.Memory)
+            {
+                // Самая горячая из планок; пороги датчика (пределы) пропускаем.
+                foreach (var sensor in sensors.Where(s => s.SensorType == SensorType.Temperature && s.Name.Contains("DIMM") && s.Value > 0))
+                    values["ram.temp"] = values.TryGetValue("ram.temp", out var old) ? Math.Max(old, sensor.Value!.Value) : sensor.Value!.Value;
             }
             else
                 foreach (var sensor in sensors.Where(s => s.SensorType == SensorType.Fan))

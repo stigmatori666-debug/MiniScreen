@@ -256,7 +256,7 @@ async function programPoll() {
   $('autostart').checked = s.autostart; $('startInTray').checked = s.startInTray;
   skipped = s.carouselSkip; $('carouselSeconds').value = s.carouselSeconds; $('carouselIn').checked = !skipped.includes(current);
   $('carouselNext').disabled = !connected;
-  $('liveFps').value = s.liveFps; $('pcThemes').checked = s.pcThemes;
+  $('liveFps').value = s.liveFps; $('pcThemes').checked = s.pcThemes; $('slide').checked = s.slide;
   const h = await (await send('api/health')).json();
   $('health').textContent = h.memoryMb ? `Расход: процессор ${h.cpu.toFixed(1)}%, память ${Math.round(h.memoryMb)} МБ. ${h.warning}` : '';
 }
@@ -272,6 +272,7 @@ $('carouselIn').onchange = async e => {
 };
 $('carouselNext').onclick = () => screenDo('next');
 $('pcThemes').onchange = e => post('api/settings', {pcThemes: e.target.checked}).then(programPoll).catch(fail);
+$('slide').onchange = e => post('api/settings', {slide: e.target.checked}).catch(fail);
 $('liveFps').onchange = e => post('api/settings', {liveFps: Number(e.target.value)}).catch(fail);
 // ── обновления ──
 function showUpdate(s, checked) {

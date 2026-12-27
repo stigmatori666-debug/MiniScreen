@@ -26,6 +26,9 @@ public sealed class Settings
     /// <summary>Темы рисует компьютер: переключаются без чёрной паузы.</summary>
     public bool PcThemes { get; set; } = true;
 
+    /// <summary>Перелистывать темы вбок при смене (когда их рисует компьютер).</summary>
+    public bool Slide { get; set; } = true;
+
     /// <summary>Какую тему рисовать.</summary>
     public string ThemeShown { get; set; } = "main";
 

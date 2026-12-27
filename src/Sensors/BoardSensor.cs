@@ -66,7 +66,7 @@ public sealed class BoardSensor : ISensor
             var at = pair.IndexOf('=');
             if (at < 0) continue;
             var key = pair[..at];
-            if (key is not ("cpu.temp" or "cpu.clock" or "cpu.power") && !key.StartsWith("fan.")) continue;
+            if (key is not ("cpu.temp" or "cpu.clock" or "cpu.power" or "ram.temp" or "gpu.hotspot" or "gpu.memtemp") && !key.StartsWith("fan.")) continue;
             if (float.TryParse(pair[(at + 1)..], NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
                 && value >= 0 && value < 100000) values[key] = value;
         }

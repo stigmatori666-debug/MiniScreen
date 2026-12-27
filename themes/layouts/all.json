@@ -1,0 +1,619 @@
+{
+  "title": "Все показатели",
+  "auto": {
+    "from": "",
+    "to": "",
+    "app": ""
+  },
+  "width": 1024,
+  "height": 600,
+  "backgroundTop": "#03070d",
+  "backgroundBottom": "#0a1a22",
+  "widgets": [
+    {
+      "type": "panel",
+      "x": 8,
+      "y": 8,
+      "w": 328,
+      "h": 492,
+      "options": {
+        "label": "ПРОЦЕССОР",
+        "color": "#2dd4bf"
+      }
+    },
+    {
+      "type": "value",
+      "x": 28,
+      "y": 28,
+      "w": 300,
+      "h": 179,
+      "options": {
+        "data": "Cpu_Temp",
+        "size": 112,
+        "color": "#2dd4bf"
+      }
+    },
+    {
+      "type": "bar",
+      "x": 28,
+      "y": 218,
+      "w": 288,
+      "h": 14,
+      "options": {
+        "data": "Cpu_Freq",
+        "color": "#2dd4bf"
+      }
+    },
+    {
+      "type": "text",
+      "x": 26,
+      "y": 254,
+      "w": 170,
+      "h": 33,
+      "options": {
+        "text": "Загрузка",
+        "size": 21,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 198,
+      "y": 240,
+      "w": 136,
+      "h": 54,
+      "options": {
+        "data": "Cpu_Freq",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 26,
+      "y": 294,
+      "w": 170,
+      "h": 33,
+      "options": {
+        "text": "Частота, МГц",
+        "size": 21,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 198,
+      "y": 280,
+      "w": 136,
+      "h": 54,
+      "options": {
+        "data": "Cpu_Clock",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 26,
+      "y": 334,
+      "w": 170,
+      "h": 33,
+      "options": {
+        "text": "Мощность, Вт",
+        "size": 21,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 198,
+      "y": 320,
+      "w": 136,
+      "h": 54,
+      "options": {
+        "data": "Cpu_Power",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 26,
+      "y": 374,
+      "w": 170,
+      "h": 33,
+      "options": {
+        "text": "Вентилятор",
+        "size": 21,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 198,
+      "y": 360,
+      "w": 136,
+      "h": 54,
+      "options": {
+        "data": "Cpu_Fan",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 26,
+      "y": 414,
+      "w": 170,
+      "h": 33,
+      "options": {
+        "text": "Занято ядер",
+        "size": 21,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 198,
+      "y": 400,
+      "w": 136,
+      "h": 54,
+      "options": {
+        "data": "Cores_Busy",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "panel",
+      "x": 348,
+      "y": 8,
+      "w": 328,
+      "h": 492,
+      "options": {
+        "label": "ВИДЕОКАРТА",
+        "color": "#a5b4fc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 368,
+      "y": 28,
+      "w": 300,
+      "h": 179,
+      "options": {
+        "data": "GPU_Temp",
+        "size": 112,
+        "color": "#a5b4fc"
+      }
+    },
+    {
+      "type": "bar",
+      "x": 368,
+      "y": 218,
+      "w": 288,
+      "h": 14,
+      "options": {
+        "data": "Gpu_Load",
+        "color": "#a5b4fc"
+      }
+    },
+    {
+      "type": "text",
+      "x": 366,
+      "y": 254,
+      "w": 170,
+      "h": 33,
+      "options": {
+        "text": "Загрузка",
+        "size": 21,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 538,
+      "y": 240,
+      "w": 136,
+      "h": 54,
+      "options": {
+        "data": "Gpu_Load",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 366,
+      "y": 294,
+      "w": 170,
+      "h": 33,
+      "options": {
+        "text": "Частота, МГц",
+        "size": 21,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 538,
+      "y": 280,
+      "w": 136,
+      "h": 54,
+      "options": {
+        "data": "Gpu_Clock",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 366,
+      "y": 334,
+      "w": 170,
+      "h": 33,
+      "options": {
+        "text": "Мощность, Вт",
+        "size": 21,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 538,
+      "y": 320,
+      "w": 136,
+      "h": 54,
+      "options": {
+        "data": "Gpu_Power",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 366,
+      "y": 374,
+      "w": 170,
+      "h": 33,
+      "options": {
+        "text": "Видеопамять",
+        "size": 21,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 538,
+      "y": 360,
+      "w": 136,
+      "h": 54,
+      "options": {
+        "data": "Vram_Used",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 366,
+      "y": 414,
+      "w": 170,
+      "h": 33,
+      "options": {
+        "text": "Горячая точка",
+        "size": 21,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 538,
+      "y": 400,
+      "w": 136,
+      "h": 54,
+      "options": {
+        "data": "Gpu_Hotspot",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 366,
+      "y": 454,
+      "w": 170,
+      "h": 33,
+      "options": {
+        "text": "Память, °C",
+        "size": 21,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 538,
+      "y": 440,
+      "w": 136,
+      "h": 54,
+      "options": {
+        "data": "Gpu_Mem_Temp",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "panel",
+      "x": 688,
+      "y": 8,
+      "w": 328,
+      "h": 492,
+      "options": {
+        "label": "ПАМЯТЬ",
+        "color": "#fbbf24"
+      }
+    },
+    {
+      "type": "value",
+      "x": 708,
+      "y": 28,
+      "w": 300,
+      "h": 179,
+      "options": {
+        "data": "Ram_Temp",
+        "size": 112,
+        "color": "#fbbf24"
+      }
+    },
+    {
+      "type": "bar",
+      "x": 708,
+      "y": 218,
+      "w": 288,
+      "h": 14,
+      "options": {
+        "data": "Memory_Load",
+        "color": "#fbbf24"
+      }
+    },
+    {
+      "type": "text",
+      "x": 706,
+      "y": 254,
+      "w": 170,
+      "h": 33,
+      "options": {
+        "text": "Занято",
+        "size": 21,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 878,
+      "y": 240,
+      "w": 136,
+      "h": 54,
+      "options": {
+        "data": "Memory_Used",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 706,
+      "y": 294,
+      "w": 170,
+      "h": 33,
+      "options": {
+        "text": "Свободно",
+        "size": 21,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 878,
+      "y": 280,
+      "w": 136,
+      "h": 54,
+      "options": {
+        "data": "Memory_Available",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 706,
+      "y": 334,
+      "w": 170,
+      "h": 33,
+      "options": {
+        "text": "Частота, МГц",
+        "size": 21,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 878,
+      "y": 320,
+      "w": 136,
+      "h": 54,
+      "options": {
+        "data": "Ram_Clock",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 706,
+      "y": 374,
+      "w": 170,
+      "h": 33,
+      "options": {
+        "text": "Диск C своб.",
+        "size": 21,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 878,
+      "y": 360,
+      "w": 136,
+      "h": 54,
+      "options": {
+        "data": "Disk_C",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 706,
+      "y": 414,
+      "w": 170,
+      "h": 33,
+      "options": {
+        "text": "Диск D своб.",
+        "size": 21,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 878,
+      "y": 400,
+      "w": 136,
+      "h": 54,
+      "options": {
+        "data": "Disk_D",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "panel",
+      "x": 8,
+      "y": 508,
+      "w": 1008,
+      "h": 84,
+      "options": {
+        "label": "",
+        "color": "#2dd4bf"
+      }
+    },
+    {
+      "type": "value",
+      "x": 24,
+      "y": 505,
+      "w": 260,
+      "h": 89,
+      "options": {
+        "data": "time",
+        "size": 56,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 300,
+      "y": 516,
+      "w": 170,
+      "h": 30,
+      "options": {
+        "text": "Сеть ↓ МБ/с",
+        "size": 19,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 300,
+      "y": 532,
+      "w": 170,
+      "h": 60,
+      "options": {
+        "data": "Net_Down",
+        "size": 38,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 478,
+      "y": 516,
+      "w": 170,
+      "h": 30,
+      "options": {
+        "text": "Сеть ↑ МБ/с",
+        "size": 19,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 478,
+      "y": 532,
+      "w": 170,
+      "h": 60,
+      "options": {
+        "data": "Net_Up",
+        "size": 38,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 656,
+      "y": 516,
+      "w": 170,
+      "h": 30,
+      "options": {
+        "text": "Корпус 1",
+        "size": 19,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 656,
+      "y": 532,
+      "w": 170,
+      "h": 60,
+      "options": {
+        "data": "Fan_2",
+        "size": 38,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 830,
+      "y": 516,
+      "w": 170,
+      "h": 30,
+      "options": {
+        "text": "Корпус 2",
+        "size": 19,
+        "color": "#9fb3c0"
+      }
+    },
+    {
+      "type": "value",
+      "x": 830,
+      "y": 532,
+      "w": 170,
+      "h": 60,
+      "options": {
+        "data": "Fan_3",
+        "size": 38,
+        "color": "#ffffff"
+      }
+    }
+  ]
+}

@@ -22,6 +22,7 @@ public sealed class NvidiaSensor : ISensor
     [DllImport(Library)] private static extern int nvmlDeviceGetUtilizationRates(IntPtr device, out Utilization value);
     [DllImport(Library)] private static extern int nvmlDeviceGetTemperature(IntPtr device, int sensor, out uint celsius);
     [DllImport(Library)] private static extern int nvmlDeviceGetMemoryInfo(IntPtr device, out Memory value);
+    [DllImport(Library)] private static extern int nvmlDeviceGetClockInfo(IntPtr device, int kind, out uint megahertz);
     [DllImport(Library)] private static extern int nvmlDeviceGetPowerUsage(IntPtr device, out uint milliwatts);
     [DllImport(Library)] private static extern int nvmlDeviceGetFanSpeed(IntPtr device, out uint percent);
 
@@ -42,6 +43,8 @@ public sealed class NvidiaSensor : ISensor
             data["gpu.vram.used"] = memory.Used / gb;
             data["gpu.vram.total"] = memory.Total / gb;
         }
+        if (Ok(nvmlDeviceGetClockInfo(_device, 0, out var clock))) data["gpu.clock"] = (float)clock;
+        if (Ok(nvmlDeviceGetClockInfo(_device, 2, out var memoryClock))) data["gpu.memclock"] = (float)memoryClock;
         if (Ok(nvmlDeviceGetPowerUsage(_device, out var power))) data["gpu.power"] = power / 1000f;
         if (Ok(nvmlDeviceGetFanSpeed(_device, out var fan))) data["gpu.fan"] = (float)fan;
         // Драйвер обновили или перезапустили: в следующий раз открываем заново.

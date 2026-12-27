@@ -26,6 +26,35 @@ public sealed class CpuSensor : ISensor
 
 public sealed class MemorySensor : ISensor
 {
+    private readonly int _clock = ReadClock();
+
+    [DllImport("kernel32.dll")] private static extern uint GetSystemFirmwareTable(uint provider, uint table, byte[]? buffer, uint size);
+
+    /// <summary>Настоящая частота памяти (МТ/с) из таблицы SMBIOS, запись 17 «планка памяти».</summary>
+    private static int ReadClock()
+    {
+        const uint smbios = 0x52534D42; // 'RSMB'
+        var size = GetSystemFirmwareTable(smbios, 0, null, 0);
+        if (size < 8) return 0;
+        var data = new byte[size];
+        if (GetSystemFirmwareTable(smbios, 0, data, size) != size) return 0;
+        for (var at = 8; at + 4 < data.Length;)
+        {
+            int type = data[at], length = data[at + 1];
+            if (length < 4 || type == 127) break;
+            // Смещение 0x20: настроенная частота; пустой разъём даёт 0.
+            if (type == 17 && length >= 0x22 && at + 0x22 <= data.Length)
+            {
+                var speed = data[at + 0x20] | data[at + 0x21] << 8;
+                if (speed is > 0 and < 0xFFFF) return speed;
+            }
+            var next = at + length; // дальше строки записи, они кончаются двумя нулями
+            while (next + 1 < data.Length && (data[next] != 0 || data[next + 1] != 0)) next++;
+            at = next + 2;
+        }
+        return 0;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct MemoryStatus
     {
@@ -44,6 +73,7 @@ public sealed class MemorySensor : ISensor
         data["ram.load"] = (float)s.Load;
         data["ram.used"] = (s.TotalPhys - s.AvailPhys) / gb;
         data["ram.total"] = s.TotalPhys / gb;
+        if (_clock > 0) data["ram.clock"] = (float)_clock;
     }
 }
 

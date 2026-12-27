@@ -66,7 +66,13 @@ public static class DataCatalog
         new("Cpu_Power", "Мощность процессора, Вт", "90", d => Number(d, "cpu.power", "0", "")),
         new("Fps", "Кадров в секунду в игре", "144", d => Number(d, "game.fps", "0", "")),
         new("Frametime", "Время кадра, мс", "6.9", d => Number(d, "game.frametime", "0.0", "")),
-        // Вентиляторы платы даёт помощник датчиков (папка helper).
+        new("Gpu_Clock", "Частота видеокарты, МГц", "2610", d => Number(d, "gpu.clock", "0", "")),
+        new("Gpu_Mem_Clock", "Частота видеопамяти, МГц", "11700", d => Number(d, "gpu.memclock", "0", "")),
+        new("Ram_Clock", "Частота оперативной памяти, МГц", "6000", d => Number(d, "ram.clock", "0", "")),
+        // Эти три и вентиляторы платы даёт помощник датчиков (папка helper).
+        new("Ram_Temp", "Температура оперативной памяти", "40℃", d => Number(d, "ram.temp", "0", "℃")),
+        new("Gpu_Hotspot", "Горячая точка видеокарты", "60℃", d => Number(d, "gpu.hotspot", "0", "℃")),
+        new("Gpu_Mem_Temp", "Температура видеопамяти", "60℃", d => Number(d, "gpu.memtemp", "0", "℃")),
         new("Cpu_Fan", "Вентилятор процессора", "--", d => Number(d, "cpu.fan", "0", "RPM")),
     };
 }

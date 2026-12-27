@@ -28,8 +28,11 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
           & $iscc "/DVersion=$env:VERSION" installer\MiniScreen.iss
           if ($LASTEXITCODE) { exit 1 }
+      - name: Checksum
+        shell: pwsh
+        run: (Get-FileHash out\MiniScreenSetup.exe -Algorithm SHA256).Hash.ToLower() | Set-Content out\MiniScreenSetup.exe.sha256
       - name: Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v$env:VERSION" out\MiniScreenSetup.exe --target $env:GITHUB_SHA --title "v$env:VERSION" --generate-notes
+        run: gh release create "v$env:VERSION" out\MiniScreenSetup.exe out\MiniScreenSetup.exe.sha256 --target $env:GITHUB_SHA --title "v$env:VERSION" --generate-notes
