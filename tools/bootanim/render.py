@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-W, H, FPS, SECONDS = 1024, 600, 58, 5.2
+W, H, FPS, SECONDS = 1024, 600, 58, 6.0
 CENTER = np.array((512.0, 245.0))
 RADIUS = 128.0
 FONT = r"%USERPROFILE%\Downloads\PCMonitor_V2.25\PCMonitor_V2.25\fonts\Oswald-DemiBold.ttf"
@@ -67,6 +67,106 @@ def add_line(canvas, a, b, color, width, scratch):
     line(scratch, a, b, color, width)
 
 
+def polar(radius, angle):
+    return CENTER + radius * np.array((np.cos(angle), np.sin(angle)))
+
+
+def arc(layer, radius, start, length, color, width):
+    if length <= 0.01:
+        return
+    a = np.linspace(start, start + length, max(int(length * radius / 7), 2))
+    points = (CENTER + radius * np.stack([np.cos(a), np.sin(a)], 1)) * 8
+    cv2.polylines(layer, [points.astype(np.int32)], False, tuple(float(c) for c in color), width, cv2.LINE_AA, 3)
+
+
+def dot(layer, at, radius, color):
+    cv2.circle(layer, (int(at[0] * 8), int(at[1] * 8)), int(radius * 8), tuple(float(c) for c in color), -1, cv2.LINE_AA, 3)
+
+
+def path_part(layer, points, part, color, width):
+    """Ломаная, прочерченная на долю part; возвращает конец прочерченного."""
+    lengths = [np.hypot(*(b - a)) for a, b in zip(points, points[1:])]
+    left = sum(lengths) * part
+    end = points[0]
+    for a, b, length in zip(points, points[1:], lengths):
+        if left <= 0:
+            break
+        end = a + (b - a) * min(left / length, 1)
+        line(layer, a, end, color, width)
+        left -= length
+    return end
+
+
+# Дорожки платы от кольца к краям: каждая — отводок по диагонали и прямой участок.
+TRACES = []
+for side in (-1, 1):
+    for row, (dy, bend, reach) in enumerate(((-118, 70, 270), (-58, 40, 330), (0, 0, 296), (58, 40, 350), (112, 66, 250))):
+        angle = np.arcsin(np.clip(dy / (RADIUS + 46), -1, 1))
+        start = CENTER + (RADIUS + 46) * np.array((side * np.cos(angle), np.sin(angle)))
+        knee = start + np.array((side * 46, np.sign(dy) * bend * 0.45))
+        TRACES.append((row, [start, knee, knee + np.array((side * reach, 0))]))
+
+DUST = rng.random((170, 4))  # x, y, скорость, яркость
+SPARKS = rng.random((150, 3))  # угол, скорость, длина
+
+
+def details(layer, t):
+    """Мелкие детали: шкала, сегменты, спутники, дорожки, пыль и искры."""
+    up = -np.pi / 2
+    # пыль, медленно всплывающая по всему экрану
+    seen = smooth(0.3, 1.6, t)
+    for x, y, speed, power in DUST:
+        at = np.array((x * W, (y * H - t * (6 + speed * 22)) % H))
+        twinkle = 0.6 + 0.4 * np.sin(t * 3 + x * 40)
+        dot(layer, at, 0.6 + power * 0.9, VIOLET * seen * power * twinkle * 0.5)
+    # шкала из рисок, бегущая по кругу при появлении
+    ticks = smooth(1.9, 2.9, t)
+    for k in range(90):
+        if k / 90 > ticks:
+            break
+        a = up + k * 2 * np.pi / 90 + t * 0.12
+        big = k % 5 == 0
+        line(layer, polar(RADIUS + 29, a), polar(RADIUS + (40 if big else 35), a), VIOLET * (0.75 if big else 0.35), 1)
+    # разорванные дуги крутятся навстречу друг другу
+    grow = smooth(2.1, 3.0, t)
+    for k in range(3):
+        arc(layer, RADIUS + 48, t * 0.75 + k * 2.094, 0.9 * grow, PINK * 0.55, 2)
+        arc(layer, RADIUS - 14, -t * 1.1 + k * 2.094 + 0.7, 1.35 * grow, VIOLET * 0.55, 1)
+    for k in range(48):  # пунктир вокруг ступицы
+        arc(layer, 42, t * 0.9 + k * 2 * np.pi / 48, 0.055 * smooth(2.3, 3.0, t), ICE * 0.5, 2)
+    # спутники с хвостами
+    orbit = smooth(2.4, 3.1, t)
+    for radius, speed, phase in ((RADIUS + 60, 1.5, 0.0), (RADIUS + 48, -1.1, 2.4), (RADIUS + 20, 2.2, 4.1)):
+        head = t * speed + phase
+        for i in range(14):
+            dot(layer, polar(radius, head - np.sign(speed) * i * 0.035), 3.2 - i * 0.2, PINK * orbit * (1 - i / 14) ** 2)
+    # дорожки платы с бегущими по ним огоньками
+    for row, points in TRACES:
+        part = smooth(2.45 + row * 0.07, 3.25 + row * 0.07, t)
+        if part <= 0:
+            continue
+        end = path_part(layer, points, part, VIOLET * 0.30, 1)
+        dot(layer, end, 2.6, ICE * 0.8)
+        if t > 3.3 + row * 0.07:
+            run = ((t * 0.9 + row * 0.37 + (points[0][0] > 512) * 0.5) % 1.4)
+            if run <= 1:
+                for i in range(7):
+                    q = run - i * 0.025
+                    if q > 0:
+                        a, b, c = points
+                        first, second = np.hypot(*(b - a)), np.hypot(*(c - b))
+                        d = q * (first + second)
+                        at = a + (b - a) * (d / first) if d < first else b + (c - b) * ((d - first) / second)
+                        dot(layer, at, 2.4 - i * 0.25, PINK * (1 - i / 7))
+    # искры в момент вспышки
+    if 2.2 < t < 3.4:
+        p = (t - 2.2) / 1.2
+        for angle, speed, length in SPARKS:
+            far = RADIUS + (1 - (1 - p) ** 3) * (90 + speed * 340)
+            a = angle * 2 * np.pi
+            line(layer, polar(far, a), polar(far + (6 + length * 26) * (1 - p), a), PINK * (1 - p) ** 1.5, 1)
+
+
 def caption():
     """Названия процессора и видеокарты отдельной картинкой с прозрачностью."""
     image = Image.new("L", (W, 80), 0)
@@ -89,8 +189,29 @@ def caption():
     return np.asarray(image, np.float32) / 255
 
 
+def vendor_tags():
+    """Маленькие таблички intel и NVIDIA над названиями."""
+    image = Image.new("RGB", (W, H), 0)
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.truetype(FONT, 17)
+    name_font = ImageFont.truetype(FONT, 34)
+
+    def width(text):
+        return sum(draw.textlength(c, font=name_font) + 5 for c in text) - 5
+
+    x = (W - width(CPU) - 56 - width(GPU)) / 2
+    for name, tag, color in ((CPU, "intel", (60, 140, 235)), (GPU, "NVIDIA", (130, 200, 60))):
+        middle = x + width(name) / 2
+        w = draw.textlength(tag, font=font) + 20
+        draw.rounded_rectangle((middle - w / 2, 424, middle + w / 2, 449), 6, outline=color, width=2)
+        draw.text((middle, 436), tag, color, font, anchor="mm")
+        x += width(name) + 56
+    return np.asarray(image, np.float32) / 255
+
+
 def frames():
     text = caption()
+    labels = [vendor_tags()]
     trails = np.zeros((H, W, 3), np.float32)
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     dist = np.hypot(xx - CENTER[0], yy - CENTER[1])
@@ -133,7 +254,9 @@ def frames():
             hub = ring_color(np.array([0.0]), t * 1.7)[0]
             cv2.circle(ring, (int(CENTER[0]), int(CENTER[1])), 26, tuple(float(c * blades * 0.8) for c in hub), 3, cv2.LINE_AA)
 
-        light = trails + ring
+        fine = np.zeros((H, W, 3), np.float32)
+        details(fine, t)
+        light = trails + ring + fine
         small = cv2.resize(light, (W // 4, H // 4), interpolation=cv2.INTER_AREA)
         near = cv2.GaussianBlur(small, (0, 0), 3)
         far = cv2.GaussianBlur(small, (0, 0), 14)
@@ -152,7 +275,7 @@ def frames():
 
         shown = smooth(2.55, 3.25, t)
         if shown > 0:
-            top = 452
+            top = 456
             mask = text * shown
             sheen = np.exp(-(((np.arange(W) - (-150 + (t - 2.9) * 1100)) / 90.0) ** 2))
             ink = np.array((0.92, 0.90, 0.96), np.float32) + sheen[None, :, None] * (ICE - 0.5) * 0.6
@@ -162,7 +285,15 @@ def frames():
             if half > 1:
                 x = np.linspace(-1, 1, half * 2)
                 strip = ring_color((x + 1) * 1.6, t) * (1 - x ** 2)[:, None]
-                image[540:542, 512 - half:512 + half] += strip[None]
+                image[544:546, 512 - half:512 + half] += strip[None]
+        # таблички производителей и полоса запуска
+        tags = smooth(2.95, 3.6, t)
+        if tags > 0:
+            image += labels[0] * tags
+            done = smooth(3.0, 5.2, t)
+            for k in range(40):
+                on = k / 40 < done
+                image[566:572, 312 + k * 10:312 + k * 10 + 6] += (PINK * 0.75 if on else VIOLET * 0.14) * tags
 
         image *= smooth(0.0, 0.35, t) * (1 - smooth(SECONDS - 0.65, SECONDS - 0.05, t))
         image = 1 - np.exp(-image * 1.55)  # яркое не выгорает в плоское белое
@@ -178,7 +309,7 @@ def write(raw, out, packet):
 
 
 def main():
-    keep = {int(s * FPS): None for s in (0.9, 1.7, 2.35, 3.0, 4.2)}
+    keep = {int(s * FPS): None for s in (0.9, 1.9, 2.4, 3.0, 3.7, 4.8)}
     # .bin — для экрана: перед каждым кадром его длина (cast play).
     raw = open(sys.argv[1] + ".bin", "wb")
     out = av.open(sys.argv[1], "w", format="h264")
