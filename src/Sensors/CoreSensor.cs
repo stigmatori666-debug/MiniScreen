@@ -55,5 +55,10 @@ public sealed class SystemInfoSensor : ISensor
         data["disk.free"] = disk.AvailableFreeSpace / gb;
         data["disk.load"] = 100f * (1 - (float)disk.AvailableFreeSpace / disk.TotalSize);
         data["uptime"] = (float)(Environment.TickCount64 / 1000.0);
+        foreach (var drive in DriveInfo.GetDrives())
+        {
+            if (drive.DriveType != DriveType.Fixed || !drive.IsReady) continue;
+            data[$"disk.{drive.Name[0]}.free"] = drive.AvailableFreeSpace / gb;
+        }
     }
 }

@@ -31,4 +31,5 @@ button.primary { background:#0f766e; border-color:#2dd4bf; }
 #liveSource { max-width:260px; }
 #liveLink { flex:1 1 220px; }
 .check { display:flex; gap:8px; align-items:center; margin:6px 0; }
+.chip { border-left:4px solid; cursor:grab; padding:4px 8px; }
 [hidden] { display:none !important; }

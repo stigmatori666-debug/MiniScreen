@@ -20,6 +20,9 @@ public static class DataCatalog
     public static readonly IReadOnlyList<Item> Items = Build();
 
     private static IReadOnlyList<Item> Build() => Basic.Concat(
+        // Свободное место на каждом диске: Disk_C, Disk_D, …
+        System.IO.DriveInfo.GetDrives().Where(d => d.DriveType == System.IO.DriveType.Fixed).Select(d => d.Name[0]).Select(letter =>
+            new Item($"Disk_{letter}", $"Свободно на диске {letter}", "240GB", d => Number(d, $"disk.{letter}.free", "0", "GB")))).Concat(
         // Разъёмы вентиляторов на плате: Fan_1, Fan_2, …
         Enumerable.Range(1, 8).Select(i =>
             new Item($"Fan_{i}", $"Вентилятор, разъём {i}", "900RPM", d => Number(d, $"fan.{i}", "0", "RPM")))).Concat(

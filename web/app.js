@@ -66,12 +66,22 @@ function drag(e, box, w, i) {
   select(i);
   const scale = layout.width / $('stage').clientWidth, start = {...w}, sx = e.clientX, sy = e.clientY;
   box.setPointerCapture(e.pointerId);
+  // Части одного блока едут вместе.
+  const mates = resizing || e.altKey || !w.options?.group ? [] : layout.widgets
+    .map((other, n) => ({other, n, x:other.x, y:other.y}))
+    .filter(m => m.n !== i && m.other.options?.group === w.options.group);
   box.onpointermove = m => {
     const dx = Math.round((m.clientX - sx)*scale), dy = Math.round((m.clientY - sy)*scale);
     if (resizing) {
       w.w = Math.max(10, start.w + dx); w.h = Math.max(10, start.h + dy);
       if (w.type === 'value') w.options.size = Math.max(8, Math.round(w.h / 1.45));
-    } else { w.x = start.x + dx; w.y = start.y + dy; }
+    } else {
+      w.x = start.x + dx; w.y = start.y + dy;
+      for (const m of mates) {
+        m.other.x = m.x + dx; m.other.y = m.y + dy;
+        place(document.querySelector(`.box[data-i="${m.n}"]`), m.other);
+      }
+    }
     place(box, w);
   };
   box.onpointerup = () => { box.onpointermove = null; select(i); save(); };
@@ -122,6 +132,16 @@ function select(i) {
     b.textContent = title; b.onclick = action; buttons.append(b);
   }
   props.append(buttons);
+  if (w.options.group) {
+    const apart = document.createElement('button');
+    apart.textContent = 'Разделить блок';
+    apart.onclick = () => {
+      const group = w.options.group;
+      for (const other of layout.widgets) if (other.options?.group === group) delete other.options.group;
+      select(selected); save();
+    };
+    buttons.append(apart);
+  }
   function addRow(title, input) {
     const label = document.createElement('label');
     const text = document.createElement('span'); text.textContent = title;
@@ -144,11 +164,15 @@ function add(type) {
 }
 function remove() {
   if (selected < 0) return;
-  layout.widgets.splice(selected, 1); selected = -1; draw(); select(-1); save();
+  const group = layout.widgets[selected].options?.group;
+  if (group) layout.widgets = layout.widgets.filter(w => w.options?.group !== group);
+  else layout.widgets.splice(selected, 1);
+  selected = -1; draw(); select(-1); save();
 }
 function copy() {
   if (selected < 0) return;
   const c = structuredClone(layout.widgets[selected]); c.x += 20; c.y += 20;
+  delete c.options?.group;
   layout.widgets.push(c); selected = layout.widgets.length - 1; draw(); select(selected); save();
 }
 function move(step) {
