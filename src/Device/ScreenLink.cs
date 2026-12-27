@@ -27,6 +27,9 @@ public sealed class ScreenLink : IOutput
     public string Name => "screen";
     public LiveCast? Live => _live;
 
+    /// <summary>Откуда брать картинку по её названию.</summary>
+    public Func<string, IPicture> Pictures { get; set; } = source => new DesktopCapture(source);
+
     /// <summary>Предел кадров живой картинки; 0 — без предела.</summary>
     public Func<int> FrameLimit { get; set; } = () => 0;
     public ScreenColor Color { get; } = new(Path.Combine(Directory.GetCurrentDirectory(), "themes", "screen-gamma.txt"));
@@ -159,7 +162,7 @@ public sealed class ScreenLink : IOutput
                 WaitFor("MINICAST-READY", 10000);
                 _incoming.Clear();
                 Status = "Живая картинка";
-                _live = new LiveCast(_port, source, Color, FrameLimit, LiveEnded);
+                _live = new LiveCast(_port, source, Color, Pictures, FrameLimit, LiveEnded);
             }
             catch (IOException e) { Drop($"Живая картинка не запустилась: {e.Message}"); throw; }
         }

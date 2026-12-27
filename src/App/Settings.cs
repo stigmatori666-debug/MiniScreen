@@ -23,6 +23,12 @@ public sealed class Settings
     /// <summary>Предел кадров живой картинки; 0 — авто.</summary>
     public int LiveFps { get; set; }
 
+    /// <summary>Темы рисует компьютер: переключаются без чёрной паузы.</summary>
+    public bool PcThemes { get; set; } = true;
+
+    /// <summary>Какую тему рисовать.</summary>
+    public string ThemeShown { get; set; } = "main";
+
     /// <summary>Когда сторож перезапускал программу в последний раз.</summary>
     public DateTime LastRestart { get; set; }
 

@@ -1,17 +1,39 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32;
 
 namespace MiniScreen.Live;
 
-/// <summary>Отдельное окно с роликом YouTube. Свой профиль: вкладки и вход пользователя не затрагиваются.</summary>
+/// <summary>
+/// Окно с роликом YouTube. Живёт за краем экрана, без кнопки на панели задач: пользователь его не видит.
+/// Свой профиль: вкладки и вход пользователя не затрагиваются.
+/// </summary>
 public sealed class Player : IDisposable
 {
     public const string Title = "Мини-плеер";
     private Process? _browser;
+    private IntPtr _job;
+
+    private delegate bool EnumProc(IntPtr window, IntPtr value);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc callback, IntPtr value);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out int process);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] private static extern int GetWindowTextLength(IntPtr window);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
+    [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr window, int index);
+    [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr window, int index, int value);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint flags);
+    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
+    [DllImport("kernel32.dll")] private static extern IntPtr CreateJobObject(IntPtr attributes, string? name);
+    [DllImport("kernel32.dll")] private static extern bool SetInformationJobObject(IntPtr job, int kind, byte[] info, int size);
+    [DllImport("kernel32.dll")] private static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+    [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
 
     /// <summary>Код ролика из любой обычной ссылки YouTube или сам код.</summary>
     public static string VideoId(string link)
@@ -23,12 +45,16 @@ public sealed class Player : IDisposable
         return match.Success ? match.Groups[1].Value : throw new ArgumentException("Не похоже на ссылку на ролик YouTube");
     }
 
-    public void Open(string link, bool sound)
+    /// <returns>Окно плеера, которое и надо снимать.</returns>
+    public IntPtr Open(string link, bool sound)
     {
         var id = VideoId(link);
         var exe = Browser() ?? throw new ArgumentException("Нужен Chrome или Edge");
         Close();
         var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MiniPCMonitor", "player");
+        // Левее всех мониторов.
+        int x = GetSystemMetrics(76) - 3000, y = GetSystemMetrics(77);
+        var before = GetForegroundWindow();
         var start = new ProcessStartInfo(exe) { UseShellExecute = false };
         foreach (var argument in new[]
         {
@@ -38,15 +64,53 @@ public sealed class Player : IDisposable
             "--force-color-profile=srgb", "--disable-direct-composition",
             // Плеер должен рисовать, даже когда его закрыли другие окна.
             "--disable-features=CalculateNativeWindowOcclusion", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding",
-            "--window-size=1000,620", $"--app=http://127.0.0.1:5599/player.html?v={id}{(sound ? "&sound=1" : "")}",
+            "--window-size=1000,620", $"--window-position={x},{y}", $"--app=http://127.0.0.1:5599/player.html?v={id}{(sound ? "&sound=1" : "")}",
         }) start.ArgumentList.Add(argument);
-        _browser = Process.Start(start);
-        for (var i = 0; i < 40; i++)
+        _browser = Process.Start(start)!;
+        Tie(_browser);
+        for (var i = 0; i < 400; i++)
         {
-            Thread.Sleep(250);
-            if (DesktopCapture.Exists(Title)) return;
+            Thread.Sleep(25);
+            var window = WindowOf(_browser.Id);
+            if (window == IntPtr.Zero) continue;
+            Hide(window, x, y);
+            if (before != IntPtr.Zero) SetForegroundWindow(before);
+            return window;
         }
+        Close();
         throw new ArgumentException("Окно плеера не открылось");
+    }
+
+    /// <summary>Если программу закроют или убьют, браузер с роликом не останется играть невидимым.</summary>
+    private void Tie(Process process)
+    {
+        _job = CreateJobObject(IntPtr.Zero, null);
+        var limits = new byte[144]; // JOBOBJECT_EXTENDED_LIMIT_INFORMATION, x64
+        BitConverter.GetBytes(0x2000).CopyTo(limits, 16); // закрыть всё вместе с заданием
+        SetInformationJobObject(_job, 9, limits, limits.Length);
+        AssignProcessToJobObject(_job, process.Handle);
+    }
+
+    private static IntPtr WindowOf(int process)
+    {
+        var found = IntPtr.Zero;
+        EnumWindows((window, _) =>
+        {
+            GetWindowThreadProcessId(window, out var owner);
+            if (owner != process || !IsWindowVisible(window) || GetWindowTextLength(window) == 0) return true;
+            found = window;
+            return false;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    private static void Hide(IntPtr window, int x, int y)
+    {
+        ShowWindow(window, 0);
+        // Служебное окно: нет кнопки на панели задач и в Alt+Tab, фокус не забирает.
+        SetWindowLong(window, -20, (GetWindowLong(window, -20) | 0x80 | 0x08000000) & ~0x40000);
+        SetWindowPos(window, new IntPtr(1), x, y, 0, 0, 0x0001 | 0x0010);
+        ShowWindow(window, 8);
     }
 
     /// <summary>Закрывает только то окно, которое открыла эта программа.</summary>
@@ -63,6 +127,8 @@ public sealed class Player : IDisposable
         catch (InvalidOperationException) { } // уже закрыт
         _browser?.Dispose();
         _browser = null;
+        if (_job != IntPtr.Zero) CloseHandle(_job);
+        _job = IntPtr.Zero;
     }
 
     private static string? Browser()

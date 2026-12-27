@@ -17,6 +17,7 @@ public sealed class LiveCast
     private readonly ScreenColor _color;
     private readonly Action<string?> _ended;
     private readonly Func<int> _limit;
+    private readonly Func<string, IPicture> _open;
     private readonly Thread _capture, _send;
     private readonly object _lock = new();
     private byte[] _ready = Message(), _spare = Message();
@@ -31,9 +32,10 @@ public sealed class LiveCast
     public double WorstGapMs { get; private set; }
 
     /// <param name="ended">Вызывается один раз в конце; текст ошибки или null.</param>
-    public LiveCast(ComPort port, string source, ScreenColor color, Func<int> limit, Action<string?> ended)
+    public LiveCast(ComPort port, string source, ScreenColor color, Func<string, IPicture> open, Func<int> limit, Action<string?> ended)
     {
         (_port, _source, _color, _limit, _ended) = (port, source, color, limit, ended);
+        _open = open;
         _capture = new Thread(CaptureLoop) { IsBackground = true, Name = "live-capture" };
         _send = new Thread(SendLoop) { IsBackground = true, Name = "live-send" };
         _capture.Start();
@@ -69,7 +71,7 @@ public sealed class LiveCast
         try
         {
             var table = _source == "calibrate"; // её поправлять нельзя, по ней измеряют
-            using IPicture desktop = table ? new CalibrationPicture() : new DesktopCapture(_source);
+            using IPicture desktop = table ? new CalibrationPicture() : _open(_source);
             var codec = new FrameCodec();
             var picture = new byte[FrameCodec.Width * FrameCodec.Height * 4];
             var packed = new byte[FrameCodec.Size];

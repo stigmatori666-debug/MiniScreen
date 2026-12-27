@@ -66,6 +66,7 @@
       <label class="check">Менять темы
         <select id="carouselSeconds">
           <option value="0">не менять</option>
+          <option value="5">каждые 5 секунд</option>
           <option value="15">каждые 15 секунд</option>
           <option value="30">каждые 30 секунд</option>
           <option value="60">каждую минуту</option>
@@ -74,7 +75,8 @@
       </label>
       <label class="check"><input id="carouselIn" type="checkbox"> Выбранная тема участвует</label>
       <div class="row"><button id="carouselNext" type="button">Следующая тема</button></div>
-      <p class="hint">Крутятся только темы, уже отправленные на экран.</p>
+      <label class="check"><input id="pcThemes" type="checkbox"> Темы рисует компьютер (переключаются без паузы)</label>
+      <p class="hint">Без галочки тему показывает сам экран: компьютер отдыхает, но смена занимает 10–15 секунд, и крутятся только отправленные темы.</p>
     </details>
     <h2>Тема</h2>
     <div class="row">

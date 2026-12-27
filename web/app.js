@@ -256,7 +256,7 @@ async function programPoll() {
   $('autostart').checked = s.autostart; $('startInTray').checked = s.startInTray;
   skipped = s.carouselSkip; $('carouselSeconds').value = s.carouselSeconds; $('carouselIn').checked = !skipped.includes(current);
   $('carouselNext').disabled = !connected;
-  $('liveFps').value = s.liveFps;
+  $('liveFps').value = s.liveFps; $('pcThemes').checked = s.pcThemes;
   const h = await (await send('api/health')).json();
   $('health').textContent = h.memoryMb ? `Расход: процессор ${h.cpu.toFixed(1)}%, память ${Math.round(h.memoryMb)} МБ. ${h.warning}` : '';
 }
@@ -271,6 +271,7 @@ $('carouselIn').onchange = async e => {
   try { await post('api/settings', {carouselSkip: skipped}); } catch (err) { fail(err); }
 };
 $('carouselNext').onclick = () => screenDo('next');
+$('pcThemes').onchange = e => post('api/settings', {pcThemes: e.target.checked}).then(programPoll).catch(fail);
 $('liveFps').onchange = e => post('api/settings', {liveFps: Number(e.target.value)}).catch(fail);
 // ── обновления ──
 function showUpdate(s, checked) {
@@ -291,6 +292,7 @@ send('api/update').then(r => r.json()).then(s => showUpdate(s)).catch(fail);
 // ── живая картинка ──
 let liveOn = false, liveBusy = false;
 function showLive(s) {
+  if (s.source === 'themes') s = {...s, on:false}; // это обычный показ темы, а не ролик
   liveOn = s.on;
   if (!liveBusy) $('liveStatus').textContent = !s.on ? '' : s.source === 'calibrate' ? 'идёт настройка цвета' : s.fps ? Math.round(s.fps) + ' кадров в секунду' : 'запускается';
   $('liveStop').disabled = liveBusy || !s.on;

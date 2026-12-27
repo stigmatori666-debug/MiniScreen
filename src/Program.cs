@@ -114,6 +114,28 @@ using var watchdog = new Watchdog(() => engine.Beat, reason =>
 
 using var switcher = new ThemeSwitcher(engine.Layouts, screen, settings);
 
+screen.Pictures = source => source == ThemePicture.Source
+    ? new ThemePicture(engine, () => switcher.Shown)
+    : new DesktopCapture(source);
+
+// Когда на экране не ролик и не монитор, рисуем туда тему. После неудачи ждём, чтобы не долбить экран.
+var themesLock = new object();
+var themesRetry = DateTime.MinValue;
+void Themes()
+{
+    lock (themesLock)
+    {
+        if (!settings.PcThemes || !screen.Connected || screen.Live is not null || DateTime.UtcNow < themesRetry) return;
+        themesRetry = DateTime.UtcNow.AddSeconds(30);
+        try
+        {
+            screen.StartLive(ThemePicture.Source, File.ReadAllBytes(Path.Combine(root, "device", "cast")));
+        }
+        catch (Exception e) { Console.Error.WriteLine($"Темы с компьютера: {e.Message}"); }
+    }
+}
+using var painter = new System.Threading.Timer(_ => Themes(), null, 2000, 2000);
+
 // Предел кадров спрашивают перед каждым кадром, а загрузку процессора берём раз в секунду.
 var rate = new FrameRate();
 var rateClock = Stopwatch.StartNew();
@@ -183,7 +205,7 @@ app.MapPost("/api/message", async (HttpRequest request) =>
     return Results.Json(new { shown }, Engine.Json);
 });
 
-object ScreenState() => new { screen.Connected, screen.Status, screen.Themes };
+object ScreenState() => new { screen.Connected, screen.Status, screen.Themes, settings.PcThemes };
 app.MapGet("/api/screen", () => Results.Json(ScreenState(), Engine.Json));
 app.MapPost("/api/screen", async (HttpRequest request) =>
 {
@@ -192,11 +214,22 @@ app.MapPost("/api/screen", async (HttpRequest request) =>
     {
         case "connect": Connect(true); break;
         case "disconnect": Connect(false); break;
-        case "theme": screen.SelectTheme(body.Value ?? ""); switcher.Chosen(body.Value ?? ""); break;
+        case "theme":
+            // Своя тема экрана: компьютер перестаёт рисовать.
+            if (settings.PcThemes) { settings.PcThemes = false; settings.Save(); screen.StopLive(); }
+            screen.SelectTheme(body.Value ?? ""); switcher.Chosen(body.Value ?? ""); break;
         case "next": switcher.Skip(); break;
         case "brightness": screen.SetBrightness(int.Parse(body.Value ?? "")); break;
         case "upload":
             var id = body.Value ?? LayoutStore.Main;
+            if (settings.PcThemes)
+            {
+                engine.Layouts.Get(id); // неизвестная тема даст ошибку
+                switcher.Show(id);
+                if (screen.Live is { Source: not ThemePicture.Source }) { screen.StopLive(); player.Close(); themesRetry = DateTime.MinValue; }
+                Themes();
+                break;
+            }
             var layout = engine.Layouts.Get(id);
             var name = LayoutStore.ScreenName(id);
             var font = File.ReadAllBytes(Paint.FontPath);
@@ -236,11 +269,11 @@ app.MapPost("/api/live", async (HttpRequest request) =>
         case "youtube":
             Player.VideoId(body.Value ?? ""); // ошибка в ссылке не должна прерывать то, что уже идёт
             if (!screen.Connected) throw new ArgumentException("Сначала подключите экран");
+            themesRetry = DateTime.UtcNow.AddSeconds(30); // пока открывается плеер, тему не рисуем
             screen.StopLive();
-            player.Open(body.Value!, body.Sound);
-            Start("window:" + Player.Title);
+            Start($"hwnd:{player.Open(body.Value!, body.Sound)}");
             break;
-        case "stop": screen.StopLive(); player.Close(); break;
+        case "stop": screen.StopLive(); player.Close(); themesRetry = DateTime.MinValue; Themes(); break;
         case "gamma": screen.Color.Set(double.Parse(body.Value ?? "", System.Globalization.CultureInfo.InvariantCulture)); break;
         // Номер столбца, где серый квадрат слился с полосками.
         case "calibrated":
@@ -256,6 +289,7 @@ app.MapPost("/api/live", async (HttpRequest request) =>
 object SettingsState() => new
 {
     Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect, settings.CarouselSeconds, settings.CarouselSkip, settings.LiveFps,
+    settings.PcThemes,
 };
 app.MapGet("/api/settings", () => Results.Json(SettingsState(), Engine.Json));
 app.MapPost("/api/settings", async (HttpRequest request) =>
@@ -265,9 +299,16 @@ app.MapPost("/api/settings", async (HttpRequest request) =>
     if (body.StartInTray is { } hidden) { settings.StartInTray = hidden; settings.Save(); }
     if (body.CarouselSeconds is { } seconds)
     {
-        if (seconds != 0 && seconds is < ThemeSwitcher.MinSeconds or > 3600) throw new ArgumentException("Недопустимый интервал");
+        if (seconds != 0 && (seconds < switcher.Fastest || seconds > 3600)) throw new ArgumentException("Недопустимый интервал");
         settings.CarouselSeconds = seconds;
         settings.Save();
+    }
+    if (body.PcThemes is { } pc && pc != settings.PcThemes)
+    {
+        settings.PcThemes = pc;
+        settings.Save();
+        if (pc) { themesRetry = DateTime.MinValue; Themes(); }
+        else if (screen.Live is { Source: ThemePicture.Source }) screen.StopLive();
     }
     if (body.LiveFps is { } fps)
     {
@@ -319,4 +360,4 @@ return 0;
 
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
-internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps);
+internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes);
