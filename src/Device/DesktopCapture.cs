@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -6,7 +7,7 @@ using System.Text;
 namespace MiniScreen.Device;
 
 /// <summary>
-/// Снимает монитор или окно (даже если его закрыли другие окна, но не свёрнутое). Источник: "monitor" или "window:часть заголовка".
+/// Снимает монитор или окно (даже если его закрыли другие окна, но не свёрнутое). Источник: "monitor", "window:часть заголовка" или "hwnd:номер окна".
 /// Создавать и использовать в одном потоке: настоящие пиксели включаются только для него.
 /// </summary>
 public sealed unsafe class DesktopCapture : IPicture
@@ -26,6 +27,8 @@ public sealed unsafe class DesktopCapture : IPicture
     [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out Rect rect);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr window, int index);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
     [DllImport("user32.dll")] private static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc callback, IntPtr value);
@@ -39,7 +42,7 @@ public sealed unsafe class DesktopCapture : IPicture
     [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr item);
     [DllImport("gdi32.dll")] private static extern bool BitBlt(IntPtr to, int x, int y, int w, int h, IntPtr from, int fx, int fy, uint mode);
 
-    private readonly IntPtr _window, _page, _desktop, _memory;
+    private readonly IntPtr _window, _desktop, _memory;
     private IntPtr _bitmap, _old, _bits;
     private int _width, _height;
     private Scaler? _scaler;
@@ -47,25 +50,41 @@ public sealed unsafe class DesktopCapture : IPicture
     public DesktopCapture(string source)
     {
         SetThreadDpiAwarenessContext(new IntPtr(-4));
-        if (source.StartsWith("window:")) (_window, _page) = Find(source[7..]);
+        if (source.StartsWith("window:")) _window = Find(source[7..]);
+        else if (source.StartsWith("hwnd:") && long.TryParse(source[5..], out var number)) _window = new IntPtr(number);
         else if (source != "monitor") throw new ArgumentException("Неизвестный источник картинки");
         _desktop = GetDC(IntPtr.Zero);
         _memory = CreateCompatibleDC(_desktop);
     }
 
-    private static (IntPtr Window, IntPtr Page) Find(string title)
+    private static IntPtr Find(string title)
     {
         if (title.Trim().Length == 0) throw new ArgumentException("Нужен заголовок окна");
-        var found = IntPtr.Zero;
+        foreach (var (window, text) in Windows())
+            if (text.Contains(title, StringComparison.OrdinalIgnoreCase)) return window;
+        throw new ArgumentException($"Окно «{title}» не найдено");
+    }
+
+    public static bool Exists(string title) => Windows().Exists(w => w.Title == title);
+
+    /// <summary>Видимые окна, как в панели задач.</summary>
+    public static List<(IntPtr Window, string Title)> Windows()
+    {
+        var list = new List<(IntPtr, string)>();
         EnumWindows((window, _) =>
         {
             var text = new StringBuilder(512);
             if (!IsWindowVisible(window) || GetWindowText(window, text, 512) == 0) return true;
-            if (!text.ToString().Contains(title, StringComparison.OrdinalIgnoreCase)) return true;
-            found = window;
-            return false;
+            if ((GetWindowLong(window, -20) & 0x80) != 0) return true; // служебные панели
+            if (DwmGetWindowAttribute(window, 14, out var hidden, 4) == 0 && hidden != 0) return true;
+            list.Add((window, text.ToString()));
+            return true;
         }, IntPtr.Zero);
-        if (found == IntPtr.Zero) throw new ArgumentException($"Окно «{title}» не найдено");
+        return list;
+    }
+
+    private static IntPtr Page(IntPtr found)
+    {
         // У браузера берём только страницу, без заголовка и вкладок.
         var page = found;
         long largest = 0;
@@ -78,7 +97,7 @@ public sealed unsafe class DesktopCapture : IPicture
             if (area > largest) { largest = area; page = child; }
             return true;
         }, IntPtr.Zero);
-        return (found, page);
+        return page;
     }
 
     /// <returns>false, если окно сейчас свёрнуто: остаётся прошлый кадр.</returns>
@@ -92,7 +111,7 @@ public sealed unsafe class DesktopCapture : IPicture
             _scaler!.Fit((byte*)_bits, w * 4, output);
             return true;
         }
-        if (!GetWindowRect(_window, out var all) || !GetWindowRect(_page, out var page)) throw new IOException("Окно закрыто");
+        if (!GetWindowRect(_window, out var all) || !GetWindowRect(Page(_window), out var page)) throw new IOException("Окно закрыто");
         if (IsIconic(_window) || !IsWindowVisible(_window)) return false;
         int width = all.Right - all.Left, height = all.Bottom - all.Top;
         int left = Math.Max(0, page.Left - all.Left), top = Math.Max(0, page.Top - all.Top);

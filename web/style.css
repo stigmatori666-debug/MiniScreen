@@ -25,3 +25,9 @@ button.primary { background:#0f766e; border-color:#2dd4bf; }
 #props label > :last-child { width:190px; box-sizing:border-box; }
 #props input[type=color] { padding:2px; height:32px; }
 #error { color:#ffb86b; min-height:1.2em; }
+
+.panel { border:1px solid #262b36; border-radius:8px; padding:4px 12px 12px; margin:12px 0; }
+.panel h2 { margin:8px 0; }
+#liveSource { max-width:260px; }
+#liveLink { flex:1 1 220px; }
+[hidden] { display:none !important; }

@@ -135,6 +135,17 @@ public static class SelfTest
                    && Math.Abs(CalibrationPicture.GammaOf(4) - 1) < 0.02;
         });
 
+        Check("ссылки YouTube распознаются, чужие отклоняются", () =>
+        {
+            string[] good = { "aqz-KE-bpKQ", "https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=5s", "https://youtu.be/aqz-KE-bpKQ?si=1",
+                "https://www.youtube.com/watch?list=PL1&v=aqz-KE-bpKQ", "youtube.com/shorts/aqz-KE-bpKQ" };
+            string[] bad = { "", "https://example.com/watch?v=aqz-KE-bpKQ", "https://youtube.com.evil.ru/watch?v=aqz-KE-bpKQ", "привет" };
+            return good.All(l => Player.VideoId(l) == "aqz-KE-bpKQ") && bad.All(l =>
+            {
+                try { Player.VideoId(l); return false; } catch (ArgumentException) { return true; }
+            });
+        });
+
         Console.WriteLine(failed == 0 ? "Все проверки прошли" : $"Не прошло: {failed}");
         return failed == 0 ? 0 : 1;
     }

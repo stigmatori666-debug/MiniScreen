@@ -19,6 +19,21 @@
   <section id="left">
     <div id="stage"><img id="frame" alt="Предпросмотр экрана" draggable="false"></div>
     <p class="hint">Тяните элемент, чтобы передвинуть; уголок меняет размер. Стрелки двигают на 1 точку (с Shift на 10), Delete удаляет, Ctrl+Z отменяет.</p>
+    <section id="live" class="panel" hidden>
+      <h2>Живая картинка <span id="liveStatus" class="hint" role="status"></span></h2>
+      <form id="liveForm" class="row">
+        <select id="liveSource" aria-label="Что показывать"></select>
+        <input id="liveLink" placeholder="Ссылка на ролик YouTube" aria-label="Ссылка на ролик YouTube">
+        <label id="liveSoundRow"><input id="liveSound" type="checkbox"> со звуком</label>
+        <button id="liveStart" class="primary">Показать</button>
+        <button id="liveStop" type="button">Стоп</button>
+        <button id="liveColor" type="button">Настроить цвет</button>
+      </form>
+      <div id="liveColumns" hidden>
+        <p class="hint">Посмотрите на мини-экран с метра, прищурившись. Какой прямоугольник сливается с полосками?</p>
+        <div class="row"></div>
+      </div>
+    </section>
     <form id="messageForm" class="row">
       <input id="message" maxlength="120" placeholder="Сообщение на экран" aria-label="Сообщение на экран">
       <button>Показать</button>

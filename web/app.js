@@ -211,7 +211,7 @@ function showScreen(s) {
   connected = s.connected;
   $('screenStatus').textContent = s.status;
   $('connect').textContent = connected ? 'Отключить экран' : 'Подключить экран';
-  $('screenTheme').hidden = $('lightRow').hidden = $('upload').hidden = !connected;
+  $('live').hidden = $('screenTheme').hidden = $('lightRow').hidden = $('upload').hidden = !connected;
   if ($('screenTheme').options.length !== s.themes.length + 1)
     $('screenTheme').replaceChildren(new Option('Тема на экране…', ''),
       ...s.themes.map(t => new Option(t.split('/').pop().replace('.Theme',''), t)));
@@ -222,7 +222,50 @@ async function screenDo(action, value) {
 }
 $('connect').onclick = () => screenDo(connected ? 'disconnect' : 'connect');
 $('screenTheme').onchange = e => e.target.value && screenDo('theme', e.target.value);
-$('light').onchange = e => screenDo('brightness', e.target.value);
+$('light').value = localStorage.getItem('light') || 30;
+$('light').onchange = e => { localStorage.setItem('light', e.target.value); screenDo('brightness', e.target.value); };
+// ── живая картинка ──
+let liveOn = false, liveBusy = false;
+function showLive(s) {
+  liveOn = s.on;
+  if (!liveBusy) $('liveStatus').textContent = !s.on ? '' : s.source === 'calibrate' ? 'идёт настройка цвета' : s.fps ? Math.round(s.fps) + ' кадров в секунду' : 'запускается';
+  $('liveStop').disabled = liveBusy || !s.on;
+  $('liveStart').disabled = $('liveColor').disabled = liveBusy;
+  $('liveColumns').hidden = !(s.on && s.source === 'calibrate');
+}
+async function liveDo(body, text) {
+  liveBusy = true; $('liveStatus').textContent = text; showLive({on:liveOn});
+  let state;
+  try { state = await (await post('api/live', body)).json(); $('error').textContent = ''; }
+  catch (e) { fail(e); }
+  liveBusy = false;
+  try { showLive(state || await (await send('api/live')).json()); } catch (e) { fail(e); }
+}
+async function listSources() {
+  const chosen = $('liveSource').value || 'youtube';
+  const windows = await (await send('api/live/windows')).json();
+  $('liveSource').replaceChildren(new Option('Ролик YouTube', 'youtube'), new Option('Весь монитор', 'monitor'),
+    ...windows.map(w => new Option('Окно: ' + w.title, w.id)));
+  $('liveSource').value = chosen;
+  if ($('liveSource').selectedIndex < 0) $('liveSource').value = 'youtube';
+  showSource();
+}
+function showSource() { $('liveLink').hidden = $('liveSoundRow').hidden = $('liveSource').value !== 'youtube'; }
+$('liveSource').onchange = showSource;
+$('liveSource').onpointerenter = () => listSources().catch(fail);
+$('liveForm').onsubmit = e => {
+  e.preventDefault();
+  const value = $('liveSource').value;
+  liveDo(value === 'youtube' ? {action:'youtube', value:$('liveLink').value, sound:$('liveSound').checked} : {action:'start', value}, 'запускается, секунд десять');
+};
+$('liveStop').onclick = () => liveDo({action:'stop'}, 'останавливаю');
+$('liveColor').onclick = () => liveDo({action:'start', value:'calibrate'}, 'показываю таблицу');
+for (let i = 1; i <= 8; i++) {
+  const b = document.createElement('button');
+  b.textContent = i; b.onclick = async () => { await liveDo({action:'calibrated', value:String(i)}, 'сохраняю'); await liveDo({action:'stop'}, 'цвет настроен'); };
+  document.querySelector('#liveColumns .row').append(b);
+}
+
 $('upload').onclick = sendNow;
 $('undo').onclick = undo;
 $('messageForm').onsubmit = async e => {
@@ -244,7 +287,11 @@ $('messageForm').onsubmit = async e => {
     }
     images = await (await send('api/images')).json();
     await openTheme(current); setInterval(refresh, 1000);
-    const poll = async () => showScreen(await (await send('api/screen')).json());
+    const poll = async () => {
+      showScreen(await (await send('api/screen')).json());
+      if (!liveBusy) showLive(await (await send('api/live')).json());
+    };
+    await listSources();
     await poll(); setInterval(() => poll().catch(fail), 3000);
   } catch (e) { fail(e); }
 })();

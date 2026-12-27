@@ -21,6 +21,7 @@ builder.Logging.SetMinimumLevel(LogLevel.Warning);
 var app = builder.Build();
 using var engine = new Engine(root);
 var screen = engine.Output<ScreenLink>();
+using var player = new Player();
 
 // Только этот компьютер: чужие сайты в браузере не должны достучаться до программы.
 app.Use(async (context, next) =>
@@ -62,7 +63,7 @@ using var switcher = new System.Threading.Timer(_ =>
 {
     try
     {
-        if (!screen.Connected) { automatic = null; return; }
+        if (!screen.Connected || screen.Live is not null) { automatic = null; return; }
         var pick = AutoSwitch.Pick(engine.Layouts.All, DateTime.Now.TimeOfDay,
             app => System.Diagnostics.Process.GetProcessesByName(Path.GetFileNameWithoutExtension(app)).Length > 0);
         if (pick is null || pick == automatic) return;
@@ -153,11 +154,14 @@ app.MapPost("/api/screen", async (HttpRequest request) =>
     return Results.Json(ScreenState(), Engine.Json);
 });
 
+void Start(string source) => screen.StartLive(source, File.ReadAllBytes(Path.Combine(root, "device", "cast")));
 object LiveState() => new
 {
     On = screen.Live is not null, screen.Live?.Source, screen.Live?.Fps, screen.Live?.CaptureMs, screen.Live?.WorstGapMs, screen.Status, screen.Color.Gamma,
 };
 app.MapGet("/api/live", () => Results.Json(LiveState(), Engine.Json));
+app.MapGet("/api/live/windows", () => Results.Json(DesktopCapture.Windows()
+    .Select(w => new { Id = "hwnd:" + w.Window, w.Title }), Engine.Json));
 app.MapGet("/api/live.png", (HttpContext context) =>
 {
     if (screen.Live is not { } live) return Results.NotFound();
@@ -175,8 +179,15 @@ app.MapPost("/api/live", async (HttpRequest request) =>
     var body = await Body<ScreenAction>(request);
     switch (body.Action)
     {
-        case "start": screen.StartLive(body.Value ?? "monitor", File.ReadAllBytes(Path.Combine(root, "device", "cast"))); break;
-        case "stop": screen.StopLive(); break;
+        case "start": Start(body.Value ?? "monitor"); break;
+        case "youtube":
+            Player.VideoId(body.Value ?? ""); // ошибка в ссылке не должна прерывать то, что уже идёт
+            if (!screen.Connected) throw new ArgumentException("Сначала подключите экран");
+            screen.StopLive();
+            player.Open(body.Value!, body.Sound);
+            Start("window:" + Player.Title);
+            break;
+        case "stop": screen.StopLive(); player.Close(); break;
         case "gamma": screen.Color.Set(double.Parse(body.Value ?? "", System.Globalization.CultureInfo.InvariantCulture)); break;
         // Номер столбца, где серый квадрат слился с полосками.
         case "calibrated":
@@ -193,5 +204,5 @@ Console.WriteLine("Мини-PC Монитор: http://127.0.0.1:5599");
 app.Run();
 return 0;
 
-internal sealed record ScreenAction(string Action, string? Value);
+internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);

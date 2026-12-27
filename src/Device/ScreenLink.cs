@@ -71,6 +71,7 @@ public sealed class ScreenLink : IOutput
     public void SetBrightness(int percent)
     {
         var raw = (int)Math.Round(Math.Clamp(percent, 5, 100) * 255 / 100.0);
+        if (_live is { } live) { live.SetLight(raw); return; }
         Do(Command.Brightness, Encoding.ASCII.GetBytes(raw.ToString(CultureInfo.InvariantCulture)));
     }
 

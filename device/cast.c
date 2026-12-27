@@ -4,6 +4,7 @@
 //
 // Кадр: "MPCF" + u32 длина (LE) + данные. Длина 0 означает «закончить».
 // Данные: плоскости Y, U, V (4:2:0) блоками 4x4 по 8 байт: min, max, 16 индексов по 3 бита.
+// "MPCB" + u32 0..255 меняет яркость подсветки.
 // На каждый показанный кадр отвечает байтом 'K'.
 #include <arm_neon.h>
 #include <errno.h>
@@ -176,6 +177,24 @@ static int read_all(uint8_t *p, size_t n) {
     return 1;
 }
 
+static void put(const char *file, const char *text) {
+    char path[64];
+    snprintf(path, sizeof path, "/sys/kernel/debug/dispdbg/%s", file);
+    int f = open(path, O_WRONLY);
+    if (f < 0 || write(f, text, strlen(text)) < 0) printf("%s: %s\n", path, strerror(errno));
+    if (f >= 0) close(f);
+}
+
+// Так же яркость меняет штатная программа.
+static void backlight(uint32_t value) {
+    char text[16];
+    snprintf(text, sizeof text, "%u", value > 255 ? 255 : value);
+    put("name", "lcd0");
+    put("command", "setbl");
+    put("param", text);
+    put("start", "1");
+}
+
 int main(void) {
     for (int i = 0; i < 4096; i++)
         expand[i] = (i & 7) | (i >> 3 & 7) << 8 | (i >> 6 & 7) << 16 | (uint32_t)(i >> 9 & 7) << 24;
@@ -220,8 +239,9 @@ int main(void) {
         uint8_t head[8];
         uint32_t length;
         if (!read_all(head, 8)) break;
-        if (memcmp(head, "MPCF", 4)) { why = "bad header"; break; }
         memcpy(&length, head + 4, 4);
+        if (!memcmp(head, "MPCB", 4)) { backlight(length); continue; }
+        if (memcmp(head, "MPCF", 4)) { why = "bad header"; break; }
         if (!length) { why = "done"; break; }
         if (length != FRAME) { why = "bad length"; break; }
         alarm(15);

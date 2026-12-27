@@ -20,6 +20,7 @@ public sealed class LiveCast
     private byte[] _ready = Message(), _spare = Message();
     private bool _fresh;
     private volatile bool _stop;
+    private int _light = -1; // новая яркость 0..255, ждёт отправки
     private string? _error;
 
     public string Source => _source;
@@ -49,6 +50,9 @@ public sealed class LiveCast
         _stop = true;
         if (Thread.CurrentThread != _send) _send.Join(8000);
     }
+
+    /// <summary>Меняет яркость, не прерывая картинку.</summary>
+    public void SetLight(int raw) => Interlocked.Exchange(ref _light, raw);
 
     private static byte[] Message()
     {
@@ -100,6 +104,8 @@ public sealed class LiveCast
         {
             while (!_stop)
             {
+                var light = Interlocked.Exchange(ref _light, -1);
+                if (light >= 0) _port.Write(new byte[] { (byte)'M', (byte)'P', (byte)'C', (byte)'B', (byte)light, 0, 0, 0 });
                 if (waiting < 2)
                 {
                     lock (_lock)
