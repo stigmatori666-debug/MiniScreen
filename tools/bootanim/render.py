@@ -9,7 +9,8 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-W, H, FPS, SECONDS = 1024, 600, 58, 6.0
+W, H, FPS, SECONDS = 1024, 600, 58, 9.4
+FLOOD = 4.9  # с этого момента искры заливают экран белым
 CENTER = np.array((512.0, 245.0))
 RADIUS = 128.0
 FONT = r"%USERPROFILE%\Downloads\PCMonitor_V2.25\PCMonitor_V2.25\fonts\Oswald-DemiBold.ttf"
@@ -209,6 +210,42 @@ def vendor_tags():
     return np.asarray(image, np.float32) / 255
 
 
+STORM = rng.random((900, 4))  # x, y, задержка, размер
+NOISE = rng.random((3, 7, 11)).astype(np.float32)
+
+
+def flow(t):
+    """Мягкие медленные волны белого: три слоя крупного шума, плывущие в разные стороны."""
+    total = np.zeros((150, 256), np.float32)
+    yy, xx = np.mgrid[0:150, 0:256].astype(np.float32)
+    for i, (dx, dy, scale) in enumerate(((0.55, 0.18, 34.0), (-0.40, 0.30, 25.0), (0.20, -0.45, 17.0))):
+        # крупный шум повторяется без швов: берём его середину из сетки 3x3 копий
+        mx = (xx / scale + t * dx * 1.6 + np.sin(yy / 41 + t * 1.3 + i) * 0.5) % 11 + 11
+        my = (yy / scale + t * dy * 1.6 + np.sin(xx / 53 - t * 1.1 + i) * 0.5) % 7 + 7
+        total += cv2.remap(np.tile(NOISE[i], (3, 3)), mx.astype(np.float32), my.astype(np.float32), cv2.INTER_CUBIC)
+    total = cv2.GaussianBlur(total, (0, 0), 5)
+    return cv2.resize(total / 3, (W, H), interpolation=cv2.INTER_CUBIC)
+
+
+def storm(layer, t):
+    """Белые искры разлетаются из кольца по всему экрану и разгораются."""
+    for x, y, delay_, size in STORM:
+        p = np.clip((t - FLOOD - delay_ * 0.7) / 0.8, 0, 1)
+        if p <= 0:
+            continue
+        goal = np.array((x * W, y * H))
+        ease = 1 - (1 - p) ** 3
+        at = CENTER + (goal - CENTER) * ease
+        dot(layer, at, 1.0 + size * 3.5 * p, PINK * min(p * 2.5, 1))
+        line(layer, at, at - (goal - CENTER) * (1 - p) ** 2 * 0.16, VIOLET * p, 1)
+
+
+def welcome_picture():
+    image = Image.new("L", (1600, 420), 0)
+    ImageDraw.Draw(image).text((800, 210), "WELCOME", 255, ImageFont.truetype(FONT, 250), anchor="mm")
+    return np.asarray(image, np.float32) / 255
+
+
 def frames():
     text = caption()
     labels = [vendor_tags()]
@@ -216,6 +253,7 @@ def frames():
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     dist = np.hypot(xx - CENTER[0], yy - CENTER[1])
     previous, _ = flight(0)
+    welcome = welcome_picture()
     around = np.linspace(0, 2 * np.pi, 241)
     for n in range(int(FPS * SECONDS)):
         t = n / FPS
@@ -295,8 +333,35 @@ def frames():
                 on = k / 40 < done
                 image[566:572, 312 + k * 10:312 + k * 10 + 6] += (PINK * 0.75 if on else VIOLET * 0.14) * tags
 
-        image *= smooth(0.0, 0.35, t) * (1 - smooth(SECONDS - 0.65, SECONDS - 0.05, t))
+        image *= smooth(0.0, 0.35, t)
         image = 1 - np.exp(-image * 1.55)  # яркое не выгорает в плоское белое
+        # пока экран белый, прежняя картинка под ним исчезает: дальше только темнота и приветствие
+        image *= 1 - smooth(FLOOD + 1.25, FLOOD + 1.7, t)
+        image += np.array((3, 2, 6), np.float32) / 255 * smooth(FLOOD + 1.25, FLOOD + 1.7, t)
+        # искры заливают экран, белое плывёт и гаснет в темноту
+        if FLOOD - 0.05 < t < 7.4:
+            burst = np.zeros((H, W, 3), np.float32)
+            storm(burst, t)
+            halo_ = cv2.resize(cv2.GaussianBlur(cv2.resize(burst, (W // 4, H // 4), interpolation=cv2.INTER_AREA), (0, 0), 6), (W, H))
+            out_ = 1 - smooth(6.7, 7.35, t)
+            image = image + (burst + halo_ * 2.2) * out_
+            full = smooth(FLOOD + 0.55, FLOOD + 1.35, t)
+            if full > 0:
+                wave = flow(t)
+                tone_ = smooth(0.3, 0.7, wave)[..., None]
+                white = np.clip((VIOLET * 0.45 + PINK * 0.55) * (1 - tone_) + PINK * tone_, 0, 1)  # почти белый, тени сиреневые
+                # заливает неровно: сначала гребни волн, потом всё остальное
+                cover = np.clip(full * 2.0 - (1 - wave) * 1.0, 0, 1)[..., None] * out_
+                image = image * (1 - cover) + white * cover
+        # приветствие приближается из темноты
+        if t > 7.25:
+            p = (t - 7.25) / (SECONDS - 7.25)
+            scale = 0.22 + 0.42 * (1 - (1 - min(p * 1.15, 1)) ** 3) + 0.08 * p
+            matrix = np.float32([[scale, 0, W / 2 - 800 * scale], [0, scale, H / 2 - 210 * scale]])
+            ink = cv2.warpAffine(welcome, matrix, (W, H), flags=cv2.INTER_AREA if scale < 0.5 else cv2.INTER_LINEAR)
+            shine = cv2.resize(cv2.GaussianBlur(cv2.resize(ink, (W // 4, H // 4), interpolation=cv2.INTER_AREA), (0, 0), 7), (W, H))
+            seen = smooth(7.25, 7.75, t) * (1 - smooth(SECONDS - 0.45, SECONDS - 0.03, t))
+            image = image + ((shine * 0.9)[..., None] * VIOLET + ink[..., None] * PINK) * seen
         image += np.array((3, 2, 6), np.float32) / 255
         noise = rng.random((H, W, 1), dtype=np.float32) / 255  # без «ступенек» на тёмных переходах
         yield np.clip((image + noise) * 255, 0, 255).astype(np.uint8)
@@ -309,7 +374,7 @@ def write(raw, out, packet):
 
 
 def main():
-    keep = {int(s * FPS): None for s in (0.9, 1.9, 2.4, 3.0, 3.7, 4.8)}
+    keep = {int(s * FPS): None for s in (4.8, 5.45, 5.95, 6.5, 7.8, 8.8)}
     # .bin — для экрана: перед каждым кадром его длина (cast play).
     raw = open(sys.argv[1] + ".bin", "wb")
     out = av.open(sys.argv[1], "w", format="h264")
