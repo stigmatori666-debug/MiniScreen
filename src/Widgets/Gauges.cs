@@ -27,7 +27,7 @@ internal static class Percent
 }
 
 /// <summary>Живая полоска 0..100%.</summary>
-public sealed class Bar : ILiveWidget
+public sealed class Bar : ILiveWidget, IScreenMoving
 {
     public string Type => "bar";
     public string Title => "Полоска";
@@ -39,8 +39,11 @@ public sealed class Bar : ILiveWidget
         using var back = new SolidBrush(Color.FromArgb(60, 70, 80));
         using var front = new SolidBrush(Paint.Parse(c.Str("color", "#2dd4bf")));
         g.FillRectangle(back, c.X, c.Y, c.W, c.H);
-        g.FillRectangle(front, c.X, c.Y, c.W * Percent.Of(c, frame), c.H);
+        if (!frame.ScreenMoves) g.FillRectangle(front, c.X, c.Y, c.W * Percent.Of(c, frame), c.H);
     }
+
+    public IEnumerable<ScreenItem> Moving(WidgetConfig c, Frame frame) =>
+        new[] { ScreenItem.Bar(new Rectangle(c.X, c.Y, c.W, c.H), Paint.Parse(c.Str("color", "#2dd4bf")), Percent.Of(c, frame)) };
 
     public IEnumerable<ThemeElement> ToScreen(WidgetConfig c) => new[]
     {
@@ -59,7 +62,7 @@ public sealed class Bar : ILiveWidget
 }
 
 /// <summary>Все ядра процессора: по живой полоске на каждое.</summary>
-public sealed class Cores : ILiveWidget
+public sealed class Cores : ILiveWidget, IScreenMoving
 {
     public string Type => "cores";
     public string Title => "Ядра процессора";
@@ -90,8 +93,15 @@ public sealed class Cores : ILiveWidget
         {
             var load = frame.Data.TryGetValue($"core.{core}", out var v) ? (float)v / 100 : 0;
             g.FillRectangle(back, area);
-            g.FillRectangle(front, area.X, area.Y, area.Width * load, area.Height);
+            if (!frame.ScreenMoves) g.FillRectangle(front, area.X, area.Y, area.Width * load, area.Height);
         }
+    }
+
+    public IEnumerable<ScreenItem> Moving(WidgetConfig c, Frame frame)
+    {
+        var color = Paint.Parse(c.Str("color", "#2dd4bf"));
+        return Grid(c).Select(cell => ScreenItem.Bar(cell.Area, color,
+            frame.Data.TryGetValue($"core.{cell.Core}", out var v) ? (float)v / 100 : 0));
     }
 
     public IEnumerable<ThemeElement> ToScreen(WidgetConfig c)

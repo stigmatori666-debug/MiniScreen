@@ -29,6 +29,7 @@
 
 #include "video.h"
 #include "layers.h"
+#include "items.h"
 
 #define W 1024
 #define H 600
@@ -77,6 +78,9 @@ static void copy_lines(const char *from, FILE *to) {
 }
 
 static void log_state(void) {
+    // Последняя собранная картинка переднего слоя: по ней видно, что нарисовал сам экран.
+    FILE *picture = items.composed ? fopen("/tmp/composed.raw", "w") : 0;
+    if (picture) { fwrite(items.composed, 1, 1024 * 600 * 4, picture); fclose(picture); }
     FILE *log = fopen("/tmp/cast.log", "w");
     if (!log) return;
     long long busy, total;
@@ -234,7 +238,52 @@ static void pan(int to) {
     page = !to;
 }
 
-// Старый передний слой уезжает влево, новый въезжает справа; фон под ними уже новый.
+// Показывает на видимой странице кусок собранной картинки.
+static void present(unsigned x, unsigned y, unsigned w, unsigned h) {
+    uint8_t *out = fb + !page * H * stride;
+    for (unsigned r = y; r < y + h; r++) memcpy(out + r * stride + x * 4, items.composed + (r * W + x) * 4, w * 4);
+}
+
+static void redraw_items(unsigned x, unsigned y, unsigned w, unsigned h, double time) {
+    for (int i = 0; i < items.count; i++) {
+        struct item *it = &items.list[i];
+        if (it->x < x + w && x < it->x + it->w && it->y < y + h && y < it->y + it->h) {
+            item_draw(it, layers.front, time);
+            present(it->x, it->y, it->w, it->h);
+        }
+    }
+}
+
+// Изменившийся кусок переднего слоя: вместе с полосками и графиками, что лежат в нём.
+static void changed_part(unsigned x, unsigned y, unsigned w, unsigned h) {
+    for (unsigned r = y; r < y + h; r++) memcpy(items.composed + (r * W + x) * 4, layers.front + (r * W + x) * 4, w * 4);
+    redraw_items(x, y, w, h, now());
+    present(x, y, w, h);
+}
+
+// Полоски и графики движутся своим потоком: полоски на каждом обновлении матрицы, графики через раз.
+static void *items_thread(void *arg) {
+    double due = now();
+    for (unsigned tick = 0;; tick++) {
+        pthread_mutex_lock(&items_lock);
+        double time = now();
+        for (int i = 0; layers.shown && i < items.count; i++) {
+            struct item *it = &items.list[i];
+            int moves = item_moves(it, time);
+            if ((!moves && it->settled) || (it->kind == 1 && (tick & 1) && moves)) continue;
+            item_draw(it, layers.front, time);
+            present(it->x, it->y, it->w, it->h);
+            it->settled = !moves;
+        }
+        pthread_mutex_unlock(&items_lock);
+        due += 1.0 / 58;
+        double wait = due - now();
+        if (wait > 0) usleep((useconds_t)(wait * 1e6)); else due = now();
+    }
+    return arg;
+}
+
+// Старая картинка уезжает влево, новая въезжает справа; фон под ними уже новый.
 static void slide(void) {
     double from = now();
     for (;;) {
@@ -244,11 +293,22 @@ static void slide(void) {
         uint8_t *out = fb + page * H * stride;
         for (int y = 0; y < H; y++) {
             memcpy(out + y * stride, layers.before + (y * W + shift) * 4, (W - shift) * 4);
-            memcpy(out + y * stride + (W - shift) * 4, layers.front + y * W * 4, shift * 4);
+            memcpy(out + y * stride + (W - shift) * 4, items.composed + y * W * 4, shift * 4);
         }
         pan(page);
         usleep(12000);
     }
+}
+
+// Весь кадр заново: при появлении слоя и смене темы.
+static void whole(int turn) {
+    double time = now();
+    memcpy(items.composed, layers.front, W * H * 4);
+    for (int i = 0; i < items.count; i++) item_draw(&items.list[i], layers.front, time);
+    if (turn) slide();
+    uint8_t *out = fb + page * H * stride;
+    for (int y = 0; y < H; y++) memcpy(out + y * stride, items.composed + y * W * 4, W * 4);
+    pan(page);
 }
 
 // Передний слой из присланных кусков. Фон под ним крутится своим потоком.
@@ -256,18 +316,26 @@ static int overlay(const uint8_t *data, uint32_t length) {
     uint16_t turn;
     if (length < 4 || !layers.on) return 0;
     memcpy(&turn, data, 2);
-    if (turn && layers.shown) memcpy(layers.before, layers.front, W * H * 4);
-    if (!overlay_unpack(data, data + length)) return 0;
-    if (turn && layers.shown) slide();
-    uint16_t count;
-    memcpy(&count, data + 2, 2);
-    if (count || !layers.shown) {
-        uint8_t *out = fb + page * H * stride;
-        for (int y = 0; y < H; y++) memcpy(out + y * stride, layers.front + y * W * 4, W * 4);
-        pan(page);
-        scene_show();
+    int fresh = !layers.shown;
+    if (fresh) turn = 0;
+    pthread_mutex_lock(&items_lock);
+    if (turn) memcpy(layers.before, items.composed, W * H * 4);
+    items_take(now(), fresh || turn);
+    int ok = overlay_unpack(data, data + length, fresh || turn ? 0 : changed_part);
+    if (ok) {
+        if (fresh || turn) whole(turn);
+        else redraw_items(0, 0, W, H, now()); // значения могли измениться и без изменений слоя
     }
-    return 1;
+    pthread_mutex_unlock(&items_lock);
+    if (ok && fresh) scene_show();
+    return ok;
+}
+
+static void layers_stop(void) {
+    pthread_mutex_lock(&items_lock);
+    scene_off();
+    items.count = items.pending = 0;
+    pthread_mutex_unlock(&items_lock);
 }
 
 static void *show_thread(void *arg) {
@@ -347,6 +415,9 @@ int main(void) {
     tcsetattr(tty, TCSANOW, &raw);
 
     page = var.yoffset ? 0 : 1;
+    items.composed = calloc(1, W * H * 4);
+    pthread_t moving;
+    if (items.composed) pthread_create(&moving, 0, items_thread, 0);
     pthread_t showing, second;
     pthread_create(&second, 0, half_thread, 0);
     pthread_create(&showing, 0, show_thread, 0);
@@ -368,11 +439,19 @@ int main(void) {
         if (!memcmp(head, "MPSC", 4)) {
             struct scene scene;
             if (length != sizeof scene || !read_all((uint8_t *)&scene, length)) { why = "bad scene"; break; }
-            if (!layers_open()) { if (write(tty, "N", 1) < 0) break; continue; }
+            if (!layers_open() || !items.composed) { if (write(tty, "N", 1) < 0) break; continue; }
             pthread_mutex_lock(&layers.lock);
             layers.scene = scene;
             layers.on = 1;
             pthread_mutex_unlock(&layers.lock);
+            continue;
+        }
+        if (!memcmp(head, "MPIT", 4)) {
+            if (length > sizeof cards || !read_all(cards, length)) { why = "bad items"; break; }
+            pthread_mutex_lock(&items_lock);
+            int parsed = items_parse(cards, cards + length);
+            pthread_mutex_unlock(&items_lock);
+            if (!parsed) { why = "bad items"; break; }
             continue;
         }
         if (!memcmp(head, "MPOV", 4)) {
@@ -387,7 +466,7 @@ int main(void) {
             continue;
         }
         if (!memcmp(head, "MPCV", 4)) {
-            scene_off();
+            layers_stop();
             if (!length || length > sizeof unit) { why = "bad length"; break; }
             alarm(15);
             if (!start) start = now();
@@ -398,7 +477,7 @@ int main(void) {
         if (memcmp(head, "MPCF", 4)) { why = "bad header"; break; }
         if (!length) { why = "done"; break; }
         if (length != FRAME) { why = "bad length"; break; }
-        scene_off();
+        layers_stop();
         alarm(15);
         if (!start) start = now();
         pthread_mutex_lock(&lock);
@@ -418,7 +497,7 @@ int main(void) {
     pthread_join(showing, 0);
     video_close();
     log_state();
-    scene_off();
+    layers_stop();
     double total = start ? now() - start : 0;
 
     memcpy(fb, before, size);

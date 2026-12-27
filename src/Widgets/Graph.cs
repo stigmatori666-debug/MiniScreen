@@ -8,7 +8,7 @@ using MiniScreen.Core;
 namespace MiniScreen.Widgets;
 
 /// <summary>График за последние две минуты. Рисует компьютер; в своей теме экрана остаётся неподвижным.</summary>
-public sealed class Graph : IWidget
+public sealed class Graph : IScreenMoving
 {
     public string Type => "graph";
     public string Title => "График";
@@ -20,6 +20,20 @@ public sealed class Graph : IWidget
         new("max", "Верх шкалы (0 — подбирать)", "number", 100),
     };
 
+    public IEnumerable<ScreenItem> Moving(WidgetConfig c, Frame frame)
+    {
+        var values = frame.History?.GetValueOrDefault(c.Str("data", "cpu.temp")) ?? Array.Empty<float>();
+        var top = Top(c, values);
+        yield return ScreenItem.Graph(new Rectangle(c.X, c.Y, c.W, c.H), Paint.Parse(c.Str("color", "#2dd4bf")),
+            values.Select(v => v / top).ToArray());
+    }
+
+    private static float Top(WidgetConfig c, float[] values)
+    {
+        var top = c.Num("max", 100);
+        return top > 0 ? top : Math.Max(1, values.DefaultIfEmpty(1).Max() * 1.15f);
+    }
+
     public void Draw(Graphics g, WidgetConfig c, Frame frame)
     {
         var values = frame.History?.GetValueOrDefault(c.Str("data", "cpu.temp")) ?? Array.Empty<float>();
@@ -28,10 +42,9 @@ public sealed class Graph : IWidget
         using var grid = new Pen(Color.FromArgb(60, 255, 255, 255), 1);
         for (var i = 1; i < 4; i++) g.DrawLine(grid, c.X, c.Y + c.H * i / 4, c.X + c.W, c.Y + c.H * i / 4);
 
-        var top = c.Num("max", 100);
-        if (top <= 0) top = Math.Max(1, values.DefaultIfEmpty(1).Max() * 1.15f);
+        var top = Top(c, values);
         var color = Paint.Parse(c.Str("color", "#2dd4bf"));
-        if (values.Length > 1)
+        if (values.Length > 1 && !frame.ScreenMoves)
         {
             // Свежее значение всегда у правого края, старое уезжает влево.
             var step = (float)c.W / (History.Length - 1);

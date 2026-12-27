@@ -1,5 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
+using MiniScreen.Core;
 
 namespace MiniScreen.Live;
 
@@ -11,6 +15,9 @@ public interface ILayered : IPicture
 {
     /// <summary>Описание фона для экрана (device/layers.h, struct scene); null — кадр целиком, как обычно.</summary>
     byte[]? Backdrop { get; }
+
+    /// <summary>Полоски и графики, которые двигает сам экран (device/items.h).</summary>
+    byte[] Items { get; }
 
     /// <summary>Нужно ли перелистнуть к только что отданному слою. Спрашивать один раз.</summary>
     bool TakeTurn();
@@ -87,6 +94,29 @@ public static class Overlay
             }
             i += n;
         }
+    }
+
+    /// <summary>Список для "MPIT". newPoint — в графиках с прошлого раза добавилась точка.</summary>
+    public static byte[] Items(IReadOnlyList<ScreenItem> items, bool newPoint)
+    {
+        var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write((ushort)items.Count);
+        static ushort Part(float v) => (ushort)Math.Round(float.IsFinite(v) ? Math.Clamp(v, 0, 1) * 10000 : 0);
+        foreach (var item in items)
+        {
+            writer.Write(item.Kind);
+            writer.Write(item.Color.B); writer.Write(item.Color.G); writer.Write(item.Color.R);
+            writer.Write((ushort)item.Area.X); writer.Write((ushort)item.Area.Y);
+            writer.Write((ushort)item.Area.Width); writer.Write((ushort)item.Area.Height);
+            if (item.Kind == 0) { writer.Write(Part(item.Values[0])); continue; }
+            var points = item.Values.TakeLast(120).ToArray();
+            writer.Write((byte)points.Length);
+            writer.Write((byte)(newPoint ? 1 : 0));
+            foreach (var point in points) writer.Write(Part(point));
+        }
+        writer.Flush();
+        return stream.ToArray();
     }
 
     /// <summary>Подкладывает под слой переход цвета фона — для предпросмотра в окне программы.</summary>

@@ -23,8 +23,8 @@ public sealed unsafe class ThemePicture : ILayered
     private string? _id;
     private long _beat;
 
-    private const double SlideSeconds = 0.6, GlideSeconds = 0.6;
-    private const int FrameMs = 50; // с анимацией — двадцать кадров в секунду
+    private const double SlideSeconds = 0.6, GlideSeconds = 0.9;
+    private const int FrameMs = 33; // с анимацией — тридцать кадров в секунду
 
     private readonly Func<bool> _animate;
     private readonly Stopwatch _clock = Stopwatch.StartNew(), _gliding = new();
@@ -41,6 +41,9 @@ public sealed unsafe class ThemePicture : ILayered
     private bool _turn;
 
     public byte[]? Backdrop { get; private set; }
+
+    public byte[] Items { get; private set; } = Array.Empty<byte>();
+    private (string? Id, long Beat) _sent;
 
     public bool TakeTurn() => (_turn, _turn = false).Item1;
 
@@ -80,7 +83,15 @@ public sealed unsafe class ThemePicture : ILayered
         (_id, _beat) = (id, beat);
         _age.Restart();
         var layout = _engine.Layouts.Get(id);
-        using var bitmap = _engine.Render(layout, true, _engine.Data.ContainsKey("game.fps") ? null : Glide(), 0, overlay: true);
+        // Полоски и графики отдаём экрану, когда макет ровно по его размеру: координаты совпадают.
+        var moving = (layout.Width, layout.Height) == (FrameCodec.Width, FrameCodec.Height) ? _engine.Moving(layout) : null;
+        if (_sent != (id, beat))
+        {
+            Items = Overlay.Items(moving ?? Array.Empty<ScreenItem>(), _sent.Id == id);
+            _sent = (id, beat);
+        }
+        using var bitmap = _engine.Render(layout, true, _engine.Data.ContainsKey("game.fps") ? null : Glide(), 0, overlay: true,
+            screenMoves: moving is not null);
         Fit(bitmap, output);
         Backdrop = Describe(layout);
         return true;

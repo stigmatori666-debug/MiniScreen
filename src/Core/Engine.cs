@@ -123,7 +123,7 @@ public sealed class Engine : IDisposable
 
     /// <param name="live">false — только неподвижный фон (для файла темы).</param>
     /// <param name="overlay">Только передний слой с прозрачностью: фон и сияние рисует сам экран.</param>
-    public Bitmap Render(Layout layout, bool live = true, IReadOnlyDictionary<string, object>? data = null, double time = 0, bool overlay = false)
+    public Bitmap Render(Layout layout, bool live = true, IReadOnlyDictionary<string, object>? data = null, double time = 0, bool overlay = false, bool screenMoves = false)
     {
         var bitmap = new Bitmap(layout.Width, layout.Height, PixelFormat.Format32bppArgb);
         using var g = Graphics.FromImage(bitmap);
@@ -138,7 +138,7 @@ public sealed class Engine : IDisposable
                    Paint.Parse(layout.BackgroundTop), Paint.Parse(layout.BackgroundBottom), 90f))
             g.FillRectangle(brush, area);
 
-        var frame = new Frame(data ?? Data, Root, _history.Snapshot(), time);
+        var frame = new Frame(data ?? Data, Root, _history.Snapshot(), time, screenMoves);
         // Как на экране: сначала весь фон, поверх него живые элементы.
         // Живой фон — поверх карточек (иначе их затемнение почти гасит его), но под цифрами.
         var moving = time > 0;
@@ -167,6 +167,27 @@ public sealed class Engine : IDisposable
         }
         if (live) Alert(g, layout.Width, frame.Data);
         return bitmap;
+    }
+
+    /// <summary>Полоски и графики темы, которые двигает сам экран. null — во время тревоги всё рисует компьютер:
+    /// плашка должна лежать поверх.</summary>
+    public IReadOnlyList<ScreenItem>? Moving(Layout layout)
+    {
+        var data = Data;
+        if (AlertText(data, CpuAlert, GpuAlert).Length > 0) return null;
+        var frame = new Frame(data, Root, _history.Snapshot(), 0, true);
+        var list = new List<ScreenItem>();
+        foreach (var config in layout.Widgets)
+        {
+            if (!Widgets.TryGetValue(config.Type, out var widget) || widget is not IScreenMoving moving) continue;
+            try
+            {
+                list.AddRange(moving.Moving(config, frame).Where(i => i.Area.X >= 0 && i.Area.Y >= 0 && i.Area.Width > 0 && i.Area.Height > 0
+                    && i.Area.Right <= layout.Width && i.Area.Bottom <= layout.Height));
+            }
+            catch (Exception e) when (e is ArgumentException or FormatException) { } // сломанный элемент покажет ошибку сам
+        }
+        return list.Count <= 96 ? list : null;
     }
 
     /// <summary>Текст тревоги о перегреве; пусто, когда всё в порядке.</summary>

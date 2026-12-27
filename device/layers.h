@@ -231,7 +231,8 @@ static void scene_show(void) {
 
 // Куски переднего слоя: u16 перелистнуть, u16 сколько; каждый: u16 x, y, w, h и пиксели со сжатием повторов
 // (u16 n: старший бит — повторить следующий пиксель n раз, иначе дальше n пикселей подряд).
-static int overlay_unpack(const uint8_t *p, const uint8_t *end) {
+typedef void (*changed_rect)(unsigned x, unsigned y, unsigned w, unsigned h);
+static int overlay_unpack(const uint8_t *p, const uint8_t *end, changed_rect changed) {
     uint16_t head[4], count;
     if (end - p < 4) return 0;
     memcpy(&count, p + 2, 2);
@@ -262,6 +263,7 @@ static int overlay_unpack(const uint8_t *p, const uint8_t *end) {
             p += bytes;
             at += length;
         }
+        if (changed) changed(x, y, w, h);
     }
     return 1;
 }

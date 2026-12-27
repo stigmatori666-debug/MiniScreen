@@ -103,6 +103,7 @@ public sealed class LiveCast
             var time = Stopwatch.StartNew();
             double due = 0;
             byte[]? scene = null; // описание фона, уже отправленное на экран
+            var moving = Array.Empty<byte>(); // и список полосок с графиками
             while (!_stop)
             {
                 clock.Restart();
@@ -111,7 +112,9 @@ public sealed class LiveCast
                 var backdrop = (desktop as ILayered)?.Backdrop;
                 if ((backdrop is null) != (scene is null)) { Array.Clear(sent); repeats = 0; }
                 var newScene = backdrop is not null && (scene is null || !Corrected(backdrop).AsSpan().SequenceEqual(scene));
-                if (!newScene && (backdrop is not null || scene is null) && picture.AsSpan().SequenceEqual(sent))
+                var items = backdrop is null ? Array.Empty<byte>() : ((ILayered)desktop).Items;
+                var newItems = backdrop is not null && (scene is null || !items.AsSpan().SequenceEqual(moving));
+                if (!newScene && !newItems && (backdrop is not null || scene is null) && picture.AsSpan().SequenceEqual(sent))
                 {
                     // Та же картинка: не гоняем кабель. Раз в полсекунды всё же шлём, чтобы экран не счёл связь пропавшей.
                     // Декодер показывает кадр, только получив следующий, поэтому последний сразу повторяем.
@@ -124,7 +127,7 @@ public sealed class LiveCast
                 }
                 else { sinceChange.Restart(); repeats = 0; }
                 int size, length;
-                var need = backdrop is not null ? Overlay.Most + 64 : 8 + FrameCodec.Size;
+                var need = backdrop is not null ? Overlay.Most + 32768 : 8 + FrameCodec.Size;
                 if (message.Length < need) message = new byte[need];
                 if (backdrop is not null)
                 {
@@ -139,6 +142,14 @@ public sealed class LiveCast
                         BitConverter.TryWriteBytes(message.AsSpan(4), scene.Length);
                         scene.CopyTo(message, 8);
                         at = 8 + scene.Length;
+                    }
+                    if (newItems)
+                    {
+                        moving = items;
+                        "MPIT"u8.CopyTo(message.AsSpan(at));
+                        BitConverter.TryWriteBytes(message.AsSpan(at + 4), items.Length);
+                        items.CopyTo(message, at + 8);
+                        at += 8 + items.Length;
                     }
                     size = Overlay.Pack(picture, sent, full, turn, message, at + 8);
                     "MPOV"u8.CopyTo(message.AsSpan(at));

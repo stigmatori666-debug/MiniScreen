@@ -29,6 +29,19 @@ public interface ILiveWidget : IWidget
     IEnumerable<ThemeElement> ToScreen(WidgetConfig config);
 }
 
+/// <summary>Элемент, движение которого экран может взять на себя (device/items.h).</summary>
+public interface IScreenMoving : IWidget
+{
+    IEnumerable<ScreenItem> Moving(WidgetConfig config, Frame frame);
+}
+
+/// <summary>Полоска (одно значение) или график (точки), всё в долях 0..1.</summary>
+public sealed record ScreenItem(byte Kind, Rectangle Area, Color Color, float[] Values)
+{
+    public static ScreenItem Bar(Rectangle area, Color color, float value) => new(0, area, color, new[] { value });
+    public static ScreenItem Graph(Rectangle area, Color color, float[] values) => new(1, area, color, values);
+}
+
 /// <summary>Куда раз в секунду отдавать свежие показания.</summary>
 public interface IOutput
 {
@@ -47,7 +60,8 @@ public sealed record Choice(string Value, string Title);
 
 /// <summary>Данные для отрисовки одного кадра.</summary>
 public sealed record Frame(IReadOnlyDictionary<string, object> Data, string Root,
-    IReadOnlyDictionary<string, float[]>? History = null, double Time = 0); // Time — секунды анимации, 0 — неподвижно
+    IReadOnlyDictionary<string, float[]>? History = null, double Time = 0, // Time — секунды анимации, 0 — неподвижно
+    bool ScreenMoves = false); // полоски и графики двигает сам экран: рисуем только их подложку
 
 public sealed class WidgetConfig
 {
