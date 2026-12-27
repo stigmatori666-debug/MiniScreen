@@ -22,6 +22,7 @@ var incoming = new List<byte>();
 var text = new StringBuilder();
 var buffer = new byte[4096];
 var self = Process.GetCurrentProcess();
+var demo = args.Length > 1 && args[1] == "demo"; // только показать 40 секунд
 
 void Receive()
 {
@@ -88,38 +89,44 @@ Thread.Sleep(300);
 Send("/tmp/cast", File.ReadAllBytes(Path.Combine(here, "cast")));
 Send("/tmp/anim", File.ReadAllBytes(Path.Combine(here, "anim")));
 Send("/data/minipc.cmd", Encoding.ASCII.GetBytes("chmod +x /tmp/cast /tmp/anim\np=$(pidof PCMonitorLinux)\n[ -n \"$p\" ] || { echo no program; exit; }\n" +
-    "kill -STOP $p\n/tmp/anim stat 60 > /tmp/stat.log &\n/tmp/cast\nwait\n/tmp/anim run\necho exit $?\nkill -CONT $p\ncat /tmp/stat.log\n#MINIPC-READY\n"));
-WaitFor("MINICAST-READY", 15);
+    "kill -STOP $p\n" + (demo ? "/tmp/anim demo\necho exit $?\nkill -CONT $p\n"
+        : "/tmp/anim stat 60 > /tmp/stat.log &\n/tmp/cast\nwait\n/tmp/anim run\necho exit $?\nkill -CONT $p\ncat /tmp/stat.log\n") + "#MINIPC-READY\n"));
+if (!demo) WaitFor("MINICAST-READY", 15);
 
+if (!demo)
+{
 // Этап «как сейчас»: компьютер рисует и шлёт кадры 18 раз в секунду.
 Console.WriteLine("этап: как сейчас (кадры с компьютера)");
 var codec = new FrameCodec();
 var frame = new byte[8 + FrameCodec.Size];
 "MPCF"u8.CopyTo(frame);
 BitConverter.TryWriteBytes(frame.AsSpan(4), FrameCodec.Size);
-var cpu = self.TotalProcessorTime;
-var clockNow = Stopwatch.StartNew();
+var cpu0 = self.TotalProcessorTime;
+var clock0 = Stopwatch.StartNew();
 var sent = 0;
 long bytesNow = 0;
-while (clockNow.Elapsed.TotalSeconds < 62)
+while (clock0.Elapsed.TotalSeconds < 62)
 {
     codec.Encode(Layer(Color.FromArgb(4, 12, 20)), frame, 8);
     port.Write(frame);
     sent++; bytesNow += frame.Length;
-    while (sent / 18.0 > clockNow.Elapsed.TotalSeconds) Receive();
+    while (sent / 18.0 > clock0.Elapsed.TotalSeconds) Receive();
     Receive();
 }
-var nowCpu = (self.TotalProcessorTime - cpu).TotalSeconds / clockNow.Elapsed.TotalSeconds * 100;
+var nowCpu = (self.TotalProcessorTime - cpu0).TotalSeconds / clock0.Elapsed.TotalSeconds * 100;
 port.Write(new byte[] { (byte)'M', (byte)'P', (byte)'C', (byte)'F', 0, 0, 0, 0 });
-Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"ПК как сейчас: {sent / clockNow.Elapsed.TotalSeconds:0.0} кадров/с, {bytesNow / clockNow.Elapsed.TotalSeconds / 1e6:0.00} МБ/с по кабелю, {nowCpu:0}% ядра (без рисования темы с анимациями)"));
+Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"ПК как сейчас: {sent / clock0.Elapsed.TotalSeconds:0.0} кадров/с, {bytesNow / clock0.Elapsed.TotalSeconds / 1e6:0.00} МБ/с по кабелю, {nowCpu:0}% ядра (без рисования темы с анимациями)"));
 
+}
+var printed = 0;
+TimeSpan cpu;
+var clockNow = new Stopwatch();
 // Этап «фон рисует экран»: компьютер шлёт только передний слой раз в секунду.
 WaitFor("ANIM-READY", 30);
 Console.WriteLine("этап: фон рисует экран");
 var message = new byte[8 + 1024 * 600 * 4];
 "MPFG"u8.CopyTo(message);
 BitConverter.TryWriteBytes(message.AsSpan(4), 1024 * 600 * 4);
-var printed = 0;
 void Stats()
 {
     var lines = text.ToString().Split('\n');

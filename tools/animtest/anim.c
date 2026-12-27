@@ -229,10 +229,12 @@ int main(int argc, char **argv) {
     pthread_create(&reading, 0, reader, 0);
     dprintf(tty, "ANIM-READY\n");
 
-    static const struct { int fps, seconds; } phases[] = {{20, 60}, {0, 60}, {30, 180}};
+    static struct { int fps, seconds; } phases[] = {{20, 60}, {0, 60}, {30, 180}};
+    int count = 3;
+    if (argc > 1 && !strcmp(argv[1], "demo")) { phases[0].fps = 30; phases[0].seconds = 40; count = 1; } // только показ
     double start = now();
     page = var.yoffset ? 0 : 1;
-    for (int ph = 0; ph < 3 && !done; ph++) {
+    for (int ph = 0; ph < count && !done; ph++) {
         double from = now(), report = from, due = from, draw_time = 0;
         long long b0, t0, b1, t1;
         int frames = 0;
