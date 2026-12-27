@@ -76,9 +76,8 @@ public sealed unsafe class ThemePicture : ILayered
     private bool Layer(byte[] output, string id, long beat)
     {
         _moving.Reset();
-        var gliding = !_engine.Data.ContainsKey("game.fps") && _gliding.IsRunning && _gliding.Elapsed.TotalSeconds < GlideSeconds + 0.1;
         if (Backdrop is not null && _age.IsRunning && id == _id && beat == _beat &&
-            _age.ElapsedMilliseconds < (gliding ? FrameMs : 1000)) return false;
+            _age.ElapsedMilliseconds < 1000) return false;
         _turn |= _id is not null && id != _id && _slide();
         (_id, _beat) = (id, beat);
         _age.Restart();
@@ -90,7 +89,8 @@ public sealed unsafe class ThemePicture : ILayered
             Items = Overlay.Items(moving ?? Array.Empty<ScreenItem>(), _sent.Id == id);
             _sent = (id, beat);
         }
-        using var bitmap = _engine.Render(layout, true, _engine.Data.ContainsKey("game.fps") ? null : Glide(), 0, overlay: true,
+        // Цифры меняются раз в секунду, без «докрутки»: шумные показания иначе мельтешат без остановки.
+        using var bitmap = _engine.Render(layout, true, null, 0, overlay: true,
             screenMoves: moving is not null);
         Fit(bitmap, output);
         Backdrop = Describe(layout);

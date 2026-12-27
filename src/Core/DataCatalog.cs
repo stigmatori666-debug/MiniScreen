@@ -33,7 +33,7 @@ public static class DataCatalog
     private static Item[] Basic => new Item[]
     {
         new("Cores_Busy", "Занято ядер", "5/16", d =>
-            d.TryGetValue("core.busy", out var b) && d.TryGetValue("core.count", out var n) ? $"{b}/{n}" : "--"),
+            d.TryGetValue("core.busy", out var b) && d.TryGetValue("core.count", out var n) ? $"{Convert.ToSingle(b):0}/{Convert.ToSingle(n):0}" : "--"),
         new("Vram_Used", "Занято видеопамяти", "4.2GB", d => Number(d, "gpu.vram.used", "0.0", "GB")),
         new("Vram_Load", "Загрузка видеопамяти", "35%", d =>
             d.TryGetValue("gpu.vram.used", out var u) && d.TryGetValue("gpu.vram.total", out var t)
