@@ -62,6 +62,12 @@ public static class SelfTest
             return Pick(2, false) == "night" && Pick(12, false) == LayoutStore.Main && Pick(2, true) == "game"
                    && AutoSwitch.Pick(themes.Take(1).ToList(), default, _ => true) is null;
         });
+        Check("сцены: программа важнее часов, ночь через полночь", () =>
+        {
+            var scenes = new List<Scene> { new() { Name = "n", From = "23:00", To = "08:00" }, new() { Name = "g", App = "game.exe" } };
+            string? At(int hour, bool game) => AutoSwitch.Current(scenes, TimeSpan.FromHours(hour), _ => game)?.Name;
+            return At(2, false) == "n" && At(12, false) is null && At(2, true) == "g";
+        });
         Check("каждый элемент рисуется с настройками по умолчанию", () => engine.Widgets.Values.All(w =>
         {
             var config = new WidgetConfig { Type = w.Type, W = w.DefaultSize.W, H = w.DefaultSize.H };

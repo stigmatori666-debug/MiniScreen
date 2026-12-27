@@ -256,7 +256,7 @@ async function programPoll() {
   $('autostart').checked = s.autostart; $('startInTray').checked = s.startInTray;
   skipped = s.carouselSkip; $('carouselSeconds').value = s.carouselSeconds; $('carouselIn').checked = !skipped.includes(current);
   $('carouselNext').disabled = !connected;
-  $('liveFps').value = s.liveFps; $('pcThemes').checked = s.pcThemes; $('slide').checked = s.slide; $('cpuAlert').value = s.cpuAlert; $('gpuAlert').value = s.gpuAlert;
+  $('liveFps').value = s.liveFps; $('pcThemes').checked = s.pcThemes; $('slide').checked = s.slide; await showScenes(s.scenes); $('cpuAlert').value = s.cpuAlert; $('gpuAlert').value = s.gpuAlert;
   const h = await (await send('api/health')).json();
   $('health').textContent = h.memoryMb ? `Расход: процессор ${h.cpu.toFixed(1)}%, память ${Math.round(h.memoryMb)} МБ. ${h.warning}` : '';
 }
@@ -276,6 +276,51 @@ $('slide').onchange = e => post('api/settings', {slide: e.target.checked}).catch
 for (const id of ['cpuAlert', 'gpuAlert'])
   $(id).onchange = e => post('api/settings', {[id]: Number(e.target.value)}).catch(fail);
 $('liveFps').onchange = e => post('api/settings', {liveFps: Number(e.target.value)}).catch(fail);
+// ── сцены ──
+let scenes = [], sceneList = '';
+async function showScenes(list) {
+  const themes = await (await send('api/layouts')).json();
+  const state = JSON.stringify([list, themes.map(t => t.title)]);
+  if (state === sceneList || $('scenes').contains(document.activeElement)) return; // не мешаем вводу
+  sceneList = state; scenes = list;
+  const make = (tag, props) => Object.assign(document.createElement(tag), props);
+  const field = (title, input) => { const l = make('label', {className: 'check'}); l.append(title, input); return l; };
+  $('scenes').replaceChildren(...scenes.map((scene, i) => {
+    const box = make('div', {className: 'panel'});
+    const input = (type, key) => {
+      const el = make('input', {type, value: scene[key]});
+      el.onchange = () => { scene[key] = el.value.trim(); saveScenes(); };
+      return el;
+    };
+    const light = make('select', {});
+    for (const [v, t] of [[-1, 'не менять'], [0, 'выключить подсветку'], [5, '5%'], [15, '15%'], [30, '30%'], [60, '60%'], [100, '100%']])
+      light.add(new Option(t, v));
+    light.value = scene.brightness;
+    light.onchange = () => { scene.brightness = Number(light.value); saveScenes(); };
+    const remove = make('button', {type: 'button', textContent: 'Убрать'});
+    remove.onclick = () => { scenes.splice(i, 1); saveScenes(); };
+    box.append(input('text', 'name'), field('С', input('time', 'from')), field('До', input('time', 'to')),
+      field('Программа', Object.assign(input('text', 'app'), {placeholder: 'game.exe'})), field('Яркость', light),
+      ...themes.map(t => {
+        const check = make('input', {type: 'checkbox', checked: scene.themes.includes(t.id)});
+        check.onchange = () => {
+          scene.themes = scene.themes.filter(id => id !== t.id);
+          if (check.checked) scene.themes.push(t.id);
+          saveScenes();
+        };
+        return field(check, t.title);
+      }), remove);
+    return box;
+  }));
+}
+async function saveScenes() {
+  try { await post('api/settings', {scenes}); document.activeElement.blur(); sceneList = ''; await programPoll(); } catch (e) { fail(e); }
+}
+const addScene = scene => { scenes.push({name: 'Сцена', from: '', to: '', app: '', themes: [], brightness: -1, ...scene}); saveScenes(); };
+$('sceneAdd').onclick = () => addScene({});
+$('sceneNight').onclick = () => addScene({name: 'Ночь', from: '23:00', to: '08:00', brightness: 5});
+$('sceneGame').onclick = () => addScene({name: 'Игра', themes: ['game'], app: 'game.exe'});
+
 // ── обновления ──
 function showUpdate(s, checked) {
   $('version').textContent = 'Версия ' + s.current + (s.latest ? `. Есть новая: ${s.latest}` : checked ? '. Это самая новая.' : '')

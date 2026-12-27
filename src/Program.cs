@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -94,13 +95,6 @@ using var keeper = new System.Threading.Timer(_ =>
     finally { connecting = 0; }
 }, null, 1000, 5000);
 
-void Connect(bool on)
-{
-    settings.AutoConnect = on; // отключил сам пользователь: не подключать обратно
-    settings.Save();
-    if (on) screen.Connect(); else screen.Disconnect();
-}
-
 using var watchdog = new Watchdog(() => engine.Beat, reason =>
 {
     Console.Error.WriteLine($"Сторож: {reason}");
@@ -114,6 +108,14 @@ using var watchdog = new Watchdog(() => engine.Beat, reason =>
 
 (engine.CpuAlert, engine.GpuAlert) = (settings.CpuAlert, settings.GpuAlert);
 using var switcher = new ThemeSwitcher(engine.Layouts, screen, settings);
+
+void Connect(bool on)
+{
+    if (!on) switcher.Restore();
+    settings.AutoConnect = on; // отключил сам пользователь: не подключать обратно
+    settings.Save();
+    if (on) screen.Connect(); else screen.Disconnect();
+}
 
 screen.Pictures = source => source == ThemePicture.Source
     ? new ThemePicture(engine, () => switcher.Shown, () => settings.Slide)
@@ -220,7 +222,11 @@ app.MapPost("/api/screen", async (HttpRequest request) =>
             if (settings.PcThemes) { settings.PcThemes = false; settings.Save(); screen.StopLive(); }
             screen.SelectTheme(body.Value ?? ""); switcher.Chosen(body.Value ?? ""); break;
         case "next": switcher.Skip(); break;
-        case "brightness": screen.SetBrightness(int.Parse(body.Value ?? "")); break;
+        case "brightness":
+            var light = Math.Clamp(int.Parse(body.Value ?? ""), 5, 100);
+            screen.SetBrightness(light);
+            settings.Brightness = light; settings.Save();
+            break;
         case "upload":
             var id = body.Value ?? LayoutStore.Main;
             if (settings.PcThemes)
@@ -290,7 +296,7 @@ app.MapPost("/api/live", async (HttpRequest request) =>
 object SettingsState() => new
 {
     Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect, settings.CarouselSeconds, settings.CarouselSkip, settings.LiveFps,
-    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert,
+    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness,
 };
 app.MapGet("/api/settings", () => Results.Json(SettingsState(), Engine.Json));
 app.MapPost("/api/settings", async (HttpRequest request) =>
@@ -314,6 +320,14 @@ app.MapPost("/api/settings", async (HttpRequest request) =>
     if (body.Slide is { } slide) { settings.Slide = slide; settings.Save(); }
     if (body.CpuAlert is { } cpuAlert) { settings.CpuAlert = engine.CpuAlert = Math.Clamp(cpuAlert, 0, 120); settings.Save(); }
     if (body.GpuAlert is { } gpuAlert) { settings.GpuAlert = engine.GpuAlert = Math.Clamp(gpuAlert, 0, 120); settings.Save(); }
+    if (body.Scenes is { } scenes)
+    {
+        if (scenes.Count > 20 || scenes.Any(s => s is null || s.Name is null || s.Name.Length > 40 || s.From is null || s.To is null
+                || s.App is null || s.App.Length > 100 || s.Themes is null || s.Brightness is < -1 or > 100))
+            throw new ArgumentException("Недопустимая сцена");
+        settings.Scenes = scenes;
+        settings.Save();
+    }
     if (body.LiveFps is { } fps)
     {
         if (!FrameRate.Choices.Contains(fps)) throw new ArgumentException("Недопустимое число кадров");
@@ -359,9 +373,10 @@ using (new Tray(root, new TrayActions(
     if (!args.Contains("--tray") && !args.Contains("--no-browser") && !settings.StartInTray) OpenEditor();
     app.WaitForShutdown();
 }
+switcher.Restore();
 screen.Disconnect();
 return 0;
 
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
-internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert);
+internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes);

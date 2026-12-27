@@ -33,6 +33,11 @@ public sealed class Settings
     public int CpuAlert { get; set; } = 90;
     public int GpuAlert { get; set; } = 85;
 
+    public System.Collections.Generic.List<Scene> Scenes { get; set; } = new();
+
+    /// <summary>Обычная яркость: к ней возвращаемся после сцены.</summary>
+    public int Brightness { get; set; } = 30;
+
     /// <summary>Какую тему рисовать.</summary>
     public string ThemeShown { get; set; } = "main";
 

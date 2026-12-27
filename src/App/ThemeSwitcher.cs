@@ -34,6 +34,9 @@ public sealed class ThemeSwitcher : IDisposable
     private readonly Stopwatch _shownFor = Stopwatch.StartNew();
     private string? _ruled;  // тема, включённая правилом
     private string? _turn;   // где сейчас карусель
+    private Scene? _scene;
+    private int _dimmed = -1;   // яркость, которую поставила сцена; -1 — обычная
+    private int _ticks;
 
     public ThemeSwitcher(LayoutStore layouts, ScreenLink screen, Settings settings)
     {
@@ -91,7 +94,9 @@ public sealed class ThemeSwitcher : IDisposable
 
     private void Turn()
     {
-        var ready = Ready().Where(t => !_settings.CarouselSkip.Contains(t.Id)).ToList();
+        var ready = _scene is { Themes.Count: > 0 } scene
+            ? Ready().Where(t => scene.Themes.Contains(t.Id)).ToList()
+            : Ready().Where(t => !_settings.CarouselSkip.Contains(t.Id)).ToList();
         _shownFor.Restart();
         if (Next(ready.Select(t => t.Id).ToList(), _turn) is not { } id) return;
         Put(id, ready.First(t => t.Id == id).Path);
@@ -109,11 +114,22 @@ public sealed class ThemeSwitcher : IDisposable
         if (!Monitor.TryEnter(_lock)) return;
         try
         {
+            var running = new Func<string, bool>(app => Process.GetProcessesByName(Path.GetFileNameWithoutExtension(app)).Length > 0);
+            _scene = AutoSwitch.Current(_settings.Scenes, DateTime.Now.TimeOfDay, running);
+            if (!_screen.Connected) { _dimmed = -1; _ruled = null; return; }
+            Light();
             // Ролик или монитор на экране: темы не трогаем.
-            if (!_screen.Connected || _screen.Live is { Source: not ThemePicture.Source }) { _ruled = null; return; }
+            if (_screen.Live is { Source: not ThemePicture.Source }) { _ruled = null; return; }
             var all = _layouts.All;
-            var pick = AutoSwitch.Pick(all, DateTime.Now.TimeOfDay,
-                app => Process.GetProcessesByName(Path.GetFileNameWithoutExtension(app)).Length > 0);
+            if (_scene is { Themes.Count: > 0 } scene)
+            {
+                _ruled = null;
+                var ids = Ready().Select(t => t.Id).Where(scene.Themes.Contains).ToList();
+                var every = Math.Max(Fastest, _settings.CarouselSeconds > 0 ? _settings.CarouselSeconds : 15);
+                if (ids.Count > 0 && (_turn is null || !ids.Contains(_turn) || _shownFor.Elapsed.TotalSeconds >= every)) Turn();
+                return;
+            }
+            var pick = AutoSwitch.Pick(all, DateTime.Now.TimeOfDay, running);
             var matched = pick is not null && all.Any(l => l.Id == pick && !l.Layout.Auto.Empty);
             if (!matched && _settings.CarouselSeconds > 0)
             {
@@ -131,6 +147,27 @@ public sealed class ThemeSwitcher : IDisposable
         }
         catch (Exception e) { Console.Error.WriteLine($"Смена темы: {e.Message}"); }
         finally { Monitor.Exit(_lock); }
+    }
+
+    private void Light()
+    {
+        var want = _scene?.Brightness ?? -1;
+        // Раз в минуту повторяем: после переподключения экран возвращает свою яркость.
+        if (want == _dimmed && (want < 0 || ++_ticks < 60)) return;
+        _ticks = 0;
+        _screen.SetBrightness(want < 0 ? _settings.Brightness : want);
+        _dimmed = want;
+    }
+
+    /// <summary>Возвращает обычную яркость перед отключением и выходом, чтобы экран не остался тёмным.</summary>
+    public void Restore()
+    {
+        lock (_lock)
+        {
+            if (_dimmed < 0 || !_screen.Connected) return;
+            try { _screen.SetBrightness(_settings.Brightness); _dimmed = -1; }
+            catch (Exception e) { Console.Error.WriteLine($"Яркость: {e.Message}"); }
+        }
     }
 
     public void Dispose() => _timer.Dispose();

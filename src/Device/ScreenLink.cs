@@ -78,7 +78,7 @@ public sealed class ScreenLink : IOutput
     /// <param name="percent">5..100; меньше не даём, чтобы экран не погас совсем.</param>
     public void SetBrightness(int percent)
     {
-        var raw = (int)Math.Round(Math.Clamp(percent, 5, 100) * 255 / 100.0);
+        var raw = percent <= 0 ? 0 : (int)Math.Round(Math.Clamp(percent, 5, 100) * 255 / 100.0); // 0 — подсветка выключена
         if (_live is { } live) { live.SetLight(raw); return; }
         Do(Command.Brightness, Encoding.ASCII.GetBytes(raw.ToString(CultureInfo.InvariantCulture)));
     }

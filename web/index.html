@@ -81,6 +81,16 @@
       <label>Тревога: видеокарта от <input id="gpuAlert" type="number" min="0" max="120"> °C (0 — выключить)</label>
       <p class="hint">Без галочки тему показывает сам экран: компьютер отдыхает, но смена занимает 10–15 секунд, и крутятся только отправленные темы.</p>
     </details>
+    <details>
+      <summary>Сцены и расписание</summary>
+      <p class="hint">Сцена включается по часам или пока запущена программа: листает выбранные темы и ставит яркость. Программа важнее часов.</p>
+      <div id="scenes"></div>
+      <div class="row">
+        <button id="sceneAdd" type="button">Добавить сцену</button>
+        <button id="sceneNight" type="button">Ночной режим</button>
+        <button id="sceneGame" type="button">Игра</button>
+      </div>
+    </details>
     <h2>Тема</h2>
     <div class="row">
       <select id="layoutSelect" aria-label="Тема"></select>

@@ -21,6 +21,14 @@ public static class AutoSwitch
         return byTime.Id ?? LayoutStore.Main;
     }
 
+    /// <summary>Действующая сцена: сначала по запущенной программе, потом по часам; null — ни одна.</summary>
+    public static Scene? Current(IReadOnlyList<Scene> scenes, TimeSpan now, Func<string, bool> running)
+    {
+        AutoRule Rule(Scene s) => new() { From = s.From, To = s.To, App = s.App };
+        return scenes.FirstOrDefault(s => s.App.Length > 0 && running(s.App) && InTime(Rule(s), now, whenEmpty: true))
+               ?? scenes.FirstOrDefault(s => s.App.Length == 0 && InTime(Rule(s), now, whenEmpty: false));
+    }
+
     private static bool InTime(AutoRule rule, TimeSpan now, bool whenEmpty)
     {
         if (!TimeSpan.TryParse(rule.From, CultureInfo.InvariantCulture, out var from) ||
