@@ -2,6 +2,7 @@
 
     python render.py <выход.h264> [кадры-для-проверки.png]   (рядом появится .h264.bin для экрана)
 """
+import os
 import sys
 
 import av
@@ -13,7 +14,7 @@ W, H, FPS, SECONDS = 1024, 600, 58, 9.4
 FLOOD = 4.9  # с этого момента искры заливают экран белым
 CENTER = np.array((512.0, 245.0))
 RADIUS = 128.0
-FONT = r"%USERPROFILE%\Downloads\PCMonitor_V2.25\PCMonitor_V2.25\fonts\Oswald-DemiBold.ttf"
+FONT = os.path.expandvars(r"%USERPROFILE%\Downloads\PCMonitor_V2.25\PCMonitor_V2.25\fonts\Oswald-DemiBold.ttf")
 CPU, GPU = "CORE i5-14600KF", "RTX 4080 SUPER"
 
 # Белая подсветка корпуса с лёгким сиреневым оттенком.
