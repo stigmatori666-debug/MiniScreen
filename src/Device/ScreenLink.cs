@@ -175,6 +175,7 @@ public sealed class ScreenLink : IOutput
         lock (_lock)
         {
             _live = null;
+            if (error is not null) Console.Error.WriteLine($"Живая картинка остановлена: {error}");
             try
             {
                 if (_port is null) return;

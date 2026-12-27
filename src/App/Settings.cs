@@ -42,6 +42,9 @@ public sealed class Settings
     public bool Remote { get; set; }
     public string RemoteKey { get; set; } = "";
 
+    /// <summary>Мини-экран работает вторым монитором.</summary>
+    public bool SecondScreen { get; set; }
+
     /// <summary>Какую тему рисовать.</summary>
     public string ThemeShown { get; set; } = "main";
 

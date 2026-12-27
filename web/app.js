@@ -360,7 +360,7 @@ async function liveDo(body, text) {
 async function listSources() {
   const chosen = $('liveSource').value || 'youtube';
   const windows = await (await send('api/live/windows')).json();
-  $('liveSource').replaceChildren(new Option('Ролик YouTube', 'youtube'), new Option('Весь монитор', 'monitor'),
+  $('liveSource').replaceChildren(new Option('Ролик YouTube', 'youtube'), new Option('Весь монитор', 'monitor'), new Option('Второй монитор', 'screen2'),
     ...windows.map(w => new Option('Окно: ' + w.title, w.id)));
   $('liveSource').value = chosen;
   if ($('liveSource').selectedIndex < 0) $('liveSource').value = 'youtube';

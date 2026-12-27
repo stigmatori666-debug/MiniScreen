@@ -18,12 +18,14 @@ internal static class SensorHelper
         using var once = new Mutex(true, "MiniScreen.SensorHelper", out var first);
         if (!first) return;
         Computer? computer = null;
+        var absent = 0;
         while (true)
         {
             try
             {
                 using var pipe = new NamedPipeClientStream(".", "MiniScreen.sensors", PipeDirection.Out);
                 pipe.Connect(2000);
+                absent = 0;
                 using var writer = new StreamWriter(pipe, new UTF8Encoding(false)) { AutoFlush = true };
                 if (computer is null)
                 {
@@ -38,6 +40,8 @@ internal static class SensorHelper
             }
             catch (Exception e) when (e is TimeoutException or IOException or UnauthorizedAccessException)
             {
+                // Программы нет: второй монитор никто не показывает, отключаем (даём время на перезапуск).
+                if (++absent == 3) try { MiniScreen.Live.VirtualMonitor.Detach(); } catch (Exception x) when (x is EntryPointNotFoundException or DllNotFoundException) { }
                 Thread.Sleep(3000); // программа ещё не запущена или закрылась
             }
         }

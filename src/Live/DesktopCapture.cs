@@ -46,12 +46,22 @@ public sealed unsafe class DesktopCapture : IPicture
     private IntPtr _bitmap, _old, _bits;
     private int _width, _height;
     private Scaler? _scaler;
+    private readonly bool _second; // виртуальный монитор
+
+    [StructLayout(LayoutKind.Sequential)] private struct CursorInfo { public int Size, Flags; public IntPtr Cursor; public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)] private struct IconInfo { public int IsIcon, HotX, HotY; public IntPtr Mask, Color; }
+    [DllImport("user32.dll")] private static extern bool GetCursorInfo(ref CursorInfo info);
+    [DllImport("user32.dll")] private static extern bool GetIconInfo(IntPtr icon, out IconInfo info);
+    [DllImport("user32.dll")] private static extern bool DrawIconEx(IntPtr dc, int x, int y, IntPtr icon, int w, int h, uint step, IntPtr brush, uint flags);
+    private (int X, int Y, int W, int H) _area;
+    private long _areaAt, _seenAt = Environment.TickCount64;
 
     public DesktopCapture(string source)
     {
         SetThreadDpiAwarenessContext(new IntPtr(-4));
         if (source.StartsWith("window:")) _window = Find(source[7..]);
         else if (source.StartsWith("hwnd:") && long.TryParse(source[5..], out var number)) _window = new IntPtr(number);
+        else if (source == "screen2") _second = true;
         else if (source != "monitor") throw new ArgumentException("Неизвестный источник картинки");
         _desktop = GetDC(IntPtr.Zero);
         _memory = CreateCompatibleDC(_desktop);
@@ -104,6 +114,23 @@ public sealed unsafe class DesktopCapture : IPicture
     /// <returns>false, если окно сейчас свёрнуто: остаётся прошлый кадр.</returns>
     public bool Grab(byte[] output)
     {
+        if (_second)
+        {
+            // Положение монитора могли поменять в настройках Windows: проверяем раз в секунду.
+            if (Environment.TickCount64 - _areaAt > 1000)
+            {
+                _areaAt = Environment.TickCount64;
+                // Пока Windows перестраивает мониторы, его на мгновение не видно: ждём, остаётся прошлый кадр.
+                if (VirtualMonitor.Bounds() is { } area) (_area, _seenAt) = (area, _areaAt);
+                else if (_areaAt - _seenAt > 5000) throw new IOException("Второй монитор отключён");
+            }
+            if (_area.W == 0) return false;
+            Resize(_area.W, _area.H, _area.W, _area.H);
+            if (!BitBlt(_memory, 0, 0, _area.W, _area.H, _desktop, _area.X, _area.Y, 0x40CC0020)) return false; // вместе с окнами поверх
+            Cursor();
+            _scaler!.Fit((byte*)_bits, _area.W * 4, output);
+            return true;
+        }
         if (_window == IntPtr.Zero)
         {
             int w = GetSystemMetrics(0), h = GetSystemMetrics(1);
@@ -122,6 +149,19 @@ public sealed unsafe class DesktopCapture : IPicture
         if (!PrintWindow(_window, _memory, 2)) return false; // 2: вместе с тем, что рисует видеокарта
         _scaler!.Fit((byte*)_bits + ((long)top * width + left) * 4, width * 4, output);
         return true;
+    }
+
+    /// <summary>Снимок экрана не содержит указатель мыши: дорисовываем его сами.</summary>
+    private void Cursor()
+    {
+        var info = new CursorInfo { Size = sizeof(CursorInfo) };
+        if (!GetCursorInfo(ref info) || info.Flags != 1) return;
+        int x = info.X - _area.X, y = info.Y - _area.Y;
+        if (x < -64 || y < -64 || x >= _area.W || y >= _area.H) return;
+        if (!GetIconInfo(info.Cursor, out var icon)) return;
+        DrawIconEx(_memory, x - icon.HotX, y - icon.HotY, info.Cursor, 0, 0, 0, IntPtr.Zero, 3);
+        DeleteObject(icon.Mask);
+        if (icon.Color != IntPtr.Zero) DeleteObject(icon.Color);
     }
 
     private void Resize(int width, int height, int shownWidth, int shownHeight)

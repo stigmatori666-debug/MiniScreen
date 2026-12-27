@@ -11,4 +11,7 @@
   <ItemGroup>
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\src\Live\VirtualMonitor.cs" />
+  </ItemGroup>
 </Project>

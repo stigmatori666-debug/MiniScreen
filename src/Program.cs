@@ -149,11 +149,16 @@ void Themes()
 {
     lock (themesLock)
     {
-        if (!settings.PcThemes || !screen.Connected || screen.Live is not null || DateTime.UtcNow < themesRetry) return;
+        // Без связи с экраном второй монитор не виден: убираем его, чтобы окна не терялись.
+        if (settings.SecondScreen && !screen.Connected) VirtualMonitor.Detach();
+        if (!screen.Connected || screen.Live is not null || DateTime.UtcNow < themesRetry) return;
+        if (!settings.PcThemes && !settings.SecondScreen) return;
         themesRetry = DateTime.UtcNow.AddSeconds(30);
         try
         {
-            screen.StartLive(ThemePicture.Source, File.ReadAllBytes(Path.Combine(root, "device", "cast")));
+            var second = settings.SecondScreen && VirtualMonitor.Attach();
+            if (!second && !settings.PcThemes) return;
+            screen.StartLive(second ? "screen2" : ThemePicture.Source, File.ReadAllBytes(Path.Combine(root, "device", "cast")));
         }
         catch (Exception e) { Console.Error.WriteLine($"Темы с компьютера: {e.Message}"); }
     }
@@ -291,6 +296,15 @@ app.MapGet("/api/live.png", (HttpContext context) =>
 app.MapPost("/api/live", async (HttpRequest request) =>
 {
     var body = await Body<ScreenAction>(request);
+    // Любой другой источник или «Стоп» выключает второй монитор.
+    var second = body.Action == "start" && body.Value == "screen2";
+    if (second && !VirtualMonitor.Installed) throw new ArgumentException("Драйвер второго монитора не установлен (display/install.ps1)");
+    if (body.Action is "start" or "stop" or "youtube")
+    {
+        if (settings.SecondScreen && !second) VirtualMonitor.Detach();
+        settings.SecondScreen = second; settings.Save();
+        if (second && !VirtualMonitor.Attach()) throw new ArgumentException("Не получилось включить второй монитор");
+    }
     switch (body.Action)
     {
         case "start": Start(body.Value ?? "monitor"); break;
@@ -398,6 +412,7 @@ using (new Tray(root, new TrayActions(
 }
 switcher.Restore();
 screen.Disconnect();
+if (settings.SecondScreen) VirtualMonitor.Detach(); // при следующем запуске включим снова
 return 0;
 
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
