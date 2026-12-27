@@ -25,6 +25,8 @@ RestartApplications=no
 
 [Files]
 Source: "..\out\app\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+; Копия установщика для отката.
+Source: "{srcexe}"; DestDir: "{userappdata}\MiniScreen\data\updates"; DestName: "{#Version}.exe"; Flags: external ignoreversion; Check: NotFromStore
 
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\web"
@@ -43,3 +45,10 @@ Filename: "{app}\MiniScreen.exe"; Description: "Запустить"; Flags: nowa
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/f /im MiniScreen.exe"; Flags: runhidden; RunOnceId: "stop"
+
+[Code]
+{ При откате установщик уже лежит в этой папке: копировать его на себя нельзя. }
+function NotFromStore: Boolean;
+begin
+  Result := CompareText(ExpandConstant('{srcexe}'), ExpandConstant('{userappdata}\MiniScreen\data\updates\{#Version}.exe')) <> 0;
+end;
