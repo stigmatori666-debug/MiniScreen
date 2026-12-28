@@ -428,7 +428,7 @@ app.MapPost("/api/update", async (HttpRequest request) =>
 app.MapGet("/api/health", () => Results.Json(watchdog.Current, Engine.Json));
 
 // Сценки поверх темы идут, только когда темы рисует компьютер.
-var fonts = Path.Combine(root, "web", "fonts");
+var fonts = new SceneFonts(Path.Combine(root, "web", "fonts"));
 bool Perform(Func<Effect> make)
 {
     if (screen.Live is not { Source: ThemePicture.Source }) return false;
@@ -444,7 +444,7 @@ void Ending()
     if (!screen.Connected) return;
     if (Stage(settings.Farewell) is { } last && screen.Live is { Source: ThemePicture.Source })
     {
-        farewell = last.Make("", Mask.Script(fonts), hold: true);
+        farewell = last.Make("", fonts, hold: true);
         engine.Effect = farewell;
         farewell.Wait(TimeSpan.FromSeconds(4.4));
     }
@@ -458,7 +458,7 @@ app.MapGet("/api/gallery", () =>
     engine.Layouts.Rescan(); // новый файл темы сразу становится карточкой
     return Results.Json(new
     {
-        switcher.Shown, settings.Farewell,
+        switcher.Shown, settings.Farewell, settings.SecretScene,
         Themes = engine.Layouts.All.Select(l => new { l.Id, l.Layout.Title, l.Layout.About }),
         Scenes = stages.Select(s => new { s.Id, s.Title, s.About, s.Farewell, s.Poster }),
     }, Engine.Json);
@@ -473,9 +473,13 @@ app.MapPost("/api/gallery", async (HttpRequest request) =>
             if (id.Length > 0 && Stage(id) is not { Farewell: true }) throw new ArgumentException("Нет такого прощания");
             settings.Farewell = id; settings.Save();
             break;
+        case "secret": // какая сценка идёт по секретному слову
+            if (Stage(id) is not { Farewell: false }) throw new ArgumentException("Нет такой сценки");
+            settings.SecretScene = id; settings.Save();
+            break;
         case "play": // показать сценку на экране
-            var stage = Stage(id) ?? throw new ArgumentException("Нет такой сценки");
-            if (!Perform(() => stage.Make(settings.SecretText, Mask.Script(fonts), hold: false)))
+            var stage = Stage(id == "secret" ? settings.SecretScene : id) ?? throw new ArgumentException("Нет такой сценки");
+            if (!Perform(() => stage.Make(settings.SecretText, fonts, hold: false)))
                 throw new ArgumentException("Сначала подключите экран и включите «Темы рисует компьютер»");
             break;
         default: throw new ArgumentException("Неизвестное действие");
@@ -519,7 +523,7 @@ app.MapGet("/scene.jpg", (HttpContext context, string id, double t, int? w) =>
     {
         if (!previewEffects.TryGetValue(id, out var made) || made.Text != settings.SecretText)
         {
-            var effect = stage.Make(settings.SecretText, Mask.Script(fonts), hold: false);
+            var effect = stage.Make(settings.SecretText, fonts, hold: false);
             previewEffects[id] = made = (settings.SecretText, effect, effect.Seconds);
         }
         made.Effect.Draw((byte[])frame.Clone(), frame, double.IsFinite(t) ? Math.Clamp(t, 0, made.Seconds) : 0);
@@ -544,7 +548,7 @@ void Act(string action)
         }
         else if (action == "secret")
         {
-            if (!Perform(() => new HeartsEffect(settings.SecretText, Mask.Script(fonts)))) engine.SetMessage(settings.SecretText);
+            if (!Perform(() => (Stage(settings.SecretScene) ?? stages.First(s => !s.Farewell)).Make(settings.SecretText, fonts, hold: false))) engine.SetMessage(settings.SecretText);
         }
         else if (action.StartsWith("theme:"))
         {

@@ -139,7 +139,7 @@
   const LOOKS = [
     ['Темы', 'Щёлкните по теме, и она сразу появится на экране. Наведите мышь, чтобы увидеть её в движении.'],
     ['Прощание', 'Что показать на экране, когда выключается компьютер.'],
-    ['Сценки', 'Короткие анимации поверх темы: по кнопке, клавише или голосу.']];
+    ['Сценки', 'Короткие анимации поверх темы. Выбранная идёт по секретному слову и клавише.']];
   let look = 0, themePage = 0, gallery = null, picked = null, watching = 0;
   const lookPill = make('span', {className: 'pill'});
   $('lookTabs').append(lookPill, ...LOOKS.map(([title], n) => make('button', {type: 'button', textContent: title,
@@ -171,7 +171,7 @@
   function items() {
     if (look === 0) return gallery.themes.map(t => ({...t, kind: 'theme', on: t.id === gallery.shown}));
     const scenes = gallery.scenes.filter(s => s.farewell === (look === 1))
-      .map(s => ({...s, kind: 'scene', on: look === 1 && s.id === gallery.farewell}));
+      .map(s => ({...s, kind: 'scene', on: s.id === (look === 1 ? gallery.farewell : gallery.secretScene)}));
     if (look === 1) scenes.push({kind: 'none', id: '', title: 'Без анимации', about: 'Экран просто гаснет', on: gallery.farewell === ''});
     return scenes;
   }
@@ -181,7 +181,7 @@
     picked = item;
     $('heroTitle').textContent = item.title;
     $('heroAbout').textContent = item.about || '';
-    $('heroBadge').textContent = item.kind === 'theme' ? 'сейчас на экране' : 'выбрано';
+    $('heroBadge').textContent = item.kind === 'theme' ? 'сейчас на экране' : item.farewell === false ? 'по секретному слову' : 'выбрано';
     $('heroBadge').hidden = !item.on;
     $('heroTheme').hidden = item.kind !== 'theme'; $('heroScene').hidden = item.kind !== 'scene';
     $('heroDelete').hidden = item.id === 'main';
@@ -203,8 +203,11 @@
       } else if (look === 1) {
         await post('api/gallery', {action: 'farewell', value: item.id});
         gallery.farewell = item.id;
+      } else {
+        await post('api/gallery', {action: 'secret', value: item.id});
+        gallery.secretScene = item.id;
       }
-      hero({...item, on: look < 2});
+      hero({...item, on: true});
       for (const c of $('themeGrid').children) c.classList.toggle('shown', c === card);
     } catch (e) { fail(e); }
   }

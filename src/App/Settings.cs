@@ -71,6 +71,8 @@ public sealed class Settings
     /// <summary>Секретное слово и что по нему показать; задаются только у пользователя, не в коде.</summary>
     public string SecretWord { get; set; } = "";
     public string SecretText { get; set; } = "";
+    /// <summary>Какая сценка идёт по секретному слову.</summary>
+    public string SecretScene { get; set; } = "hearts";
 
     /// <summary>Какая прощальная анимация идёт при выключении компьютера; пусто — экран просто гаснет.</summary>
     public string Farewell { get; set; } = "vortex";

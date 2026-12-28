@@ -54,7 +54,7 @@ public interface IScene
     double Poster { get; }
     /// <param name="text">Надпись пользователя.</param>
     /// <param name="hold">Оставить последний кадр: компьютер выключается.</param>
-    Effect Make(string text, FontFamily script, bool hold);
+    Effect Make(string text, SceneFonts fonts, bool hold);
 }
 
 public sealed class HeartsScene : IScene
@@ -64,7 +64,7 @@ public sealed class HeartsScene : IScene
     public string About => "Огоньки слетаются в бьющееся сердце, под ним пишется ваша надпись";
     public bool Farewell => false;
     public double Poster => 6.4;
-    public Effect Make(string text, FontFamily script, bool hold) => new HeartsEffect(text, script) { Hold = hold };
+    public Effect Make(string text, SceneFonts fonts, bool hold) => new HeartsEffect(text, fonts.Script) { Hold = hold };
 }
 
 public sealed class VortexScene : IScene
@@ -74,7 +74,7 @@ public sealed class VortexScene : IScene
     public string About => "Тема закручивается в светящееся кольцо, «До встречи», искра гаснет";
     public bool Farewell => true;
     public double Poster => 2.6;
-    public Effect Make(string text, FontFamily script, bool hold) => new FarewellEffect(script) { Hold = hold };
+    public Effect Make(string text, SceneFonts fonts, bool hold) => new FarewellEffect(fonts.Script) { Hold = hold };
 }
 
 /// <summary>Цвет света, доли от 1; больше 1 — пересвет, уходит в белый.</summary>
@@ -279,12 +279,28 @@ public sealed class Mask
         return new Mask(size, size, form, soft, shine);
     }
 
+    /// <summary>Строка по одной букве с разрядкой; отвечает её размером.</summary>
+    private static SizeF Spaced(Graphics measure, string text, Font font, float spacing, Action<string, float>? draw)
+    {
+        float x = 0, tall = 0;
+        foreach (var letter in text.Select(c => c.ToString()))
+        {
+            var box = measure.MeasureString(letter, font, PointF.Empty, StringFormat.GenericTypographic);
+            tall = Math.Max(tall, box.Height);
+            if (letter == " ") { x += font.Size * 0.3f; continue; }
+            draw?.Invoke(letter, x);
+            x += box.Width + font.Size * spacing;
+        }
+        return new SizeF(x - font.Size * spacing, tall);
+    }
+
     /// <summary>Надпись: буквы, близкое и дальнее свечение. Длинная ужимается по ширине.</summary>
-    public static Mask Words(string text, FontFamily family, float size, int most)
+    /// <param name="spacing">Разрядка между буквами, доля размера.</param>
+    public static Mask Words(string text, FontFamily family, float size, int most, float spacing = 0)
     {
         using var probe = new Bitmap(1, 1);
         using var measure = Graphics.FromImage(probe);
-        SizeF Box(float s) { using var f = new Font(family, s, GraphicsUnit.Pixel); return measure.MeasureString(text, f); }
+        SizeF Box(float s) { using var f = new Font(family, s, GraphicsUnit.Pixel); return spacing > 0 ? Spaced(measure, text, f, spacing, null) : measure.MeasureString(text, f); }
         var box = Box(size);
         if (box.Width > most) { size *= most / box.Width; box = Box(size); }
         const int pad = 60;
@@ -294,7 +310,8 @@ public sealed class Mask
         {
             g.TextRenderingHint = TextRenderingHint.AntiAlias;
             using var font = new Font(family, size, GraphicsUnit.Pixel);
-            g.DrawString(text, font, Brushes.White, pad, pad);
+            if (spacing > 0) Spaced(measure, text, font, spacing, (letter, x) => g.DrawString(letter, font, Brushes.White, pad + x, pad, StringFormat.GenericTypographic));
+            else g.DrawString(text, font, Brushes.White, pad, pad);
         }
         var pixels = new int[w * h];
         var bits = bitmap.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
@@ -303,17 +320,30 @@ public sealed class Mask
         var letters = pixels.Select(p => (p >> 24 & 255) / 255f).ToArray();
         return new Mask(w, h, letters, Blur(letters, w, h, 4), Blur(letters, w, h, 15));
     }
+}
 
-    private static PrivateFontCollection? _fonts;
+/// <summary>Шрифты надписей из папки программы; лицензии OFL лежат рядом с файлами.</summary>
+public sealed class SceneFonts
+{
+    private static readonly PrivateFontCollection Loaded = new();
+    private static readonly HashSet<string> Files = new();
+    private readonly string _folder;
 
-    /// <summary>Рукописный шрифт из папки программы: на основе Marck Script, лицензия OFL рядом с файлом.</summary>
-    public static FontFamily Script(string folder)
+    public SceneFonts(string folder) => _folder = folder;
+
+    /// <summary>Рукописный, на основе Marck Script.</summary>
+    public FontFamily Script => Get("MiniScreen Script");
+    /// <summary>Строгий с засечками, на основе Cormorant Garamond.</summary>
+    public FontFamily Serif => Get("MiniScreen Serif");
+
+    private FontFamily Get(string name)
     {
-        var installed = FontFamily.Families.FirstOrDefault(f => f.Name == "MiniScreen Script");
-        if (installed is not null) return installed;
-        var file = Path.Combine(folder, "MiniScreenScript.ttf");
-        if (_fonts is null && File.Exists(file)) { _fonts = new PrivateFontCollection(); _fonts.AddFontFile(file); }
-        return _fonts?.Families.FirstOrDefault() ?? new FontFamily("Segoe UI");
+        lock (Files)
+        {
+            var file = Path.Combine(_folder, name.Replace(" ", "") + ".ttf");
+            if (!Files.Contains(file) && File.Exists(file)) { Loaded.AddFontFile(file); Files.Add(file); }
+            return Loaded.Families.Concat(FontFamily.Families).FirstOrDefault(f => f.Name == name) ?? new FontFamily("Segoe UI");
+        }
     }
 }
 

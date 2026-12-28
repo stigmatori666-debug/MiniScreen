@@ -455,7 +455,7 @@ $('city').onchange = e => post('api/settings', {city: e.target.value}).catch(fai
 $('pcThemes').onchange = e => post('api/settings', {pcThemes: e.target.checked}).then(programPoll).catch(fail);
 $('animate').onchange = e => post('api/settings', {animate: e.target.checked}).catch(fail);
 $('gameFrames').onchange = e => post('api/settings', {gameFrames: +e.target.value}).catch(fail);
-$('heartsShow').onclick = () => post('api/gallery', {action: 'play', value: 'hearts'}).then(() => done($('heartsShow'))).catch(fail);
+$('heartsShow').onclick = () => post('api/gallery', {action: 'play', value: 'secret'}).then(() => done($('heartsShow'))).catch(fail);
 $('slide').onchange = e => post('api/settings', {slide: e.target.checked}).catch(fail);
 for (const id of ['cpuAlert', 'gpuAlert'])
   $(id).onchange = e => post('api/settings', {[id]: Number(e.target.value)}).catch(fail);
