@@ -22,29 +22,39 @@ public static class SonyTv
     public sealed record Input(int Port, string Title, bool Connected);
     public sealed record State(string Model, string Power, IReadOnlyList<Input> Inputs, string Error);
 
-    /// <summary>Разбудить телевизор и открыть вход с компьютером. Пустая строка — всё получилось или не настроено.</summary>
+    /// <summary>
+    /// Разбудить телевизор, открыть вход с компьютером и убедиться, что он его показывает.
+    /// Пустая строка — получилось или телевизор не настроен; иначе причина, и картинку переключать нельзя.
+    /// </summary>
     public static string Wake(Settings settings)
     {
         if (settings.TvKey.Length == 0) return "";
         try
         {
             var host = Host(settings) ?? throw new InvalidOperationException("телевизор не найден в сети");
+            Call(host, "system", "getSystemInformation", settings.TvKey); // сразу видно, подходит ли ключ
             Call(host, "system", "setPowerStatus", settings.TvKey, new { status = true });
-            if (settings.TvHdmi is > 0 and <= 8)
+            if (settings.TvHdmi is not (> 0 and <= 8)) return "";
+            var input = "extInput:hdmi?port=" + settings.TvHdmi;
+            var why = "телевизор не открыл HDMI " + settings.TvHdmi;
+            // Сразу после включения телевизор ещё не готов менять вход: пробуем несколько раз.
+            for (var attempt = 0; attempt < 8; attempt++)
             {
-                // Сразу после включения телевизор ещё не готов менять вход: пробуем несколько раз.
-                for (var attempt = 0; ; attempt++)
+                try
                 {
-                    try { Call(host, "avContent", "setPlayContent", settings.TvKey, new { uri = "extInput:hdmi?port=" + settings.TvHdmi }); break; }
-                    catch (InvalidOperationException) when (attempt < 5) { System.Threading.Thread.Sleep(1500); }
+                    Call(host, "avContent", "setPlayContent", settings.TvKey, new { uri = input });
+                    System.Threading.Thread.Sleep(700);
+                    if (Call(host, "avContent", "getPlayingContentInfo", settings.TvKey)[0].GetProperty("uri").GetString() == input) return "";
                 }
+                catch (Exception e) when (e is InvalidOperationException or KeyNotFoundException or IndexOutOfRangeException) { why = e.Message; }
+                System.Threading.Thread.Sleep(1000);
             }
-            return "";
+            throw new InvalidOperationException(why);
         }
         catch (Exception e) when (e is InvalidOperationException or HttpRequestException or TaskCanceledException or JsonException)
         {
             Console.Error.WriteLine($"Телевизор: {e.Message}");
-            return "Телевизор не ответил: " + e.Message;
+            return "Телевизор: " + e.Message;
         }
     }
 
@@ -58,6 +68,7 @@ public static class SonyTv
             if (host is null) return new("", "", inputs, "Телевизор Sony в сети не найден");
             model = Model(host) ?? "";
             if (settings.TvKey.Length == 0) return new(model, "", inputs, "Впишите общий ключ телевизора");
+            Call(host, "system", "getSystemInformation", settings.TvKey); // без верного ключа телевизор откажет
             power = Call(host, "system", "getPowerStatus", settings.TvKey)[0].GetProperty("status").GetString() ?? "";
             foreach (var item in Call(host, "avContent", "getCurrentExternalInputsStatus", settings.TvKey)[0].EnumerateArray())
             {
@@ -85,7 +96,7 @@ public static class SonyTv
         if (key.Length > 0) request.Headers.TryAddWithoutValidation("X-Auth-PSK", key);
         using var response = Http.Send(request);
         if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)
-            throw new InvalidOperationException("телевизор не принял ключ");
+            throw new InvalidOperationException("ключ не подошёл: на телевизоре нужно «Обычная и общий ключ» и тот же код");
         using var reply = JsonDocument.Parse(response.Content.ReadAsStream());
         if (reply.RootElement.TryGetProperty("error", out var error)) throw new InvalidOperationException($"{method}: {error}");
         return reply.RootElement.TryGetProperty("result", out var result) ? result.Clone() : default;

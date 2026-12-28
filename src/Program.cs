@@ -758,13 +758,15 @@ void Act(string action)
                 {
                     // Сначала будим телевизор и выбираем вход: потом Windows увидит его и переведёт картинку.
                     var note = action == "tv" ? SonyTv.Wake(settings) : "";
+                    // Телевизор не подтвердил, что показывает компьютер: монитор не гасим.
+                    if (note.Length > 0) { engine.SetMessage(note.Length <= 120 ? note : note[..120]); return; }
                     var switched = Displays.Switch(action == "tv", settings, settings.Save);
-                    for (var i = 0; action == "tv" && settings.TvKey.Length > 0 && note.Length == 0 && i < 10 && switched.StartsWith("Телевизор не найден"); i++)
+                    for (var i = 0; action == "tv" && settings.TvKey.Length > 0 && i < 10 && switched.StartsWith("Телевизор не найден"); i++)
                     {
                         System.Threading.Thread.Sleep(1000);
                         switched = Displays.Switch(true, settings, settings.Save);
                     }
-                    engine.SetMessage(note.Length > 0 && note.Length <= 110 ? note : switched);
+                    engine.SetMessage(switched);
                 }
                 catch (InvalidOperationException e) { engine.SetMessage(e.Message); }
             });
@@ -894,6 +896,8 @@ app.MapPost("/api/tv", async (HttpRequest request) =>
     if (body.Key is { Length: <= 64 } key) settings.TvKey = key.Trim();
     if (body.Hdmi is >= 0 and <= 8) settings.TvHdmi = body.Hdmi.Value;
     settings.Save();
+    // Проба без переключения картинки: включить телевизор и открыть вход.
+    if (body.Test == true && SonyTv.Wake(settings) is { Length: > 0 } why) return Results.Json(TvState(SonyTv.Check(settings) with { Error = why }), Engine.Json);
     return Results.Json(TvState(SonyTv.Check(settings)), Engine.Json);
 });
 // Проверка команды текстом, тем же путём, что и услышанная.
@@ -930,6 +934,6 @@ return 0;
 
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
-internal sealed record TvChange(string? Key, int? Hdmi);
+internal sealed record TvChange(string? Key, int? Hdmi, bool? Test);
 internal sealed record ControlChange(bool? KeysOn, Dictionary<string, string>? Keys, string? VoiceMode, string? VoiceKey, string? SecretWord, string? SecretText, string? WakeWord, string? VoicePrograms);
 internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, int? GameFrames, bool? GameMode, bool? ClaudeAuto, bool? SteamAuto, int? Rotation, bool? ScreenEffects);
