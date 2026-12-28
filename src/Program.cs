@@ -766,6 +766,8 @@ void Act(string action)
                         System.Threading.Thread.Sleep(1000);
                         switched = Displays.Switch(true, settings, settings.Save);
                     }
+                    // Картинка вернулась на монитор: телевизор уводим на его домашний экран.
+                    if (action == "monitor") SonyTv.Home(settings);
                     engine.SetMessage(switched);
                 }
                 catch (InvalidOperationException e) { engine.SetMessage(e.Message); }
@@ -898,6 +900,7 @@ app.MapPost("/api/tv", async (HttpRequest request) =>
     settings.Save();
     // Проба без переключения картинки: включить телевизор и открыть вход.
     if (body.Test == true && SonyTv.Wake(settings) is { Length: > 0 } why) return Results.Json(TvState(SonyTv.Check(settings) with { Error = why }), Engine.Json);
+    if (body.Home == true && SonyTv.Home(settings) is { Length: > 0 } failed) return Results.Json(TvState(SonyTv.Check(settings) with { Error = failed }), Engine.Json);
     return Results.Json(TvState(SonyTv.Check(settings)), Engine.Json);
 });
 // Только для глазика в окне программы на этом ПК. В пульте телефона и в журнале ключа нет.
@@ -940,6 +943,6 @@ return 0;
 
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
-internal sealed record TvChange(string? Key, int? Hdmi, bool? Test);
+internal sealed record TvChange(string? Key, int? Hdmi, bool? Test, bool? Home);
 internal sealed record ControlChange(bool? KeysOn, Dictionary<string, string>? Keys, string? VoiceMode, string? VoiceKey, string? SecretWord, string? SecretText, string? WakeWord, string? VoicePrograms);
 internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, int? GameFrames, bool? GameMode, bool? ClaudeAuto, bool? SteamAuto, int? Rotation, bool? ScreenEffects);

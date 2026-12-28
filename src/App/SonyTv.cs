@@ -58,6 +58,44 @@ public static class SonyTv
         }
     }
 
+    /// <summary>
+    /// Вернуть телевизор с компьютера на его домашний экран. Только если он сейчас показывает вход с компьютером:
+    /// то, что смотрят на другом входе или в приложении, не прерываем.
+    /// </summary>
+    public static string Home(Settings settings)
+    {
+        if (settings.TvKey.Length == 0 || settings.TvHdmi is not (> 0 and <= 8)) return "";
+        try
+        {
+            var host = Host(settings) ?? throw new InvalidOperationException("телевизор не найден в сети");
+            string? shown;
+            try { shown = Call(host, "avContent", "getPlayingContentInfo", settings.TvKey)[0].GetProperty("uri").GetString(); }
+            catch (Exception e) when (e is InvalidOperationException or KeyNotFoundException or IndexOutOfRangeException) { return ""; } // выключен или уже в меню
+            if (shown != "extInput:hdmi?port=" + settings.TvHdmi) return "";
+            Press(host, settings.TvKey, "AAAAAQAAAAEAAABgAw=="); // кнопка Home пульта
+            return "";
+        }
+        catch (Exception e) when (e is InvalidOperationException or HttpRequestException or TaskCanceledException)
+        {
+            Console.Error.WriteLine($"Телевизор: {e.Message}");
+            return "Телевизор: " + e.Message;
+        }
+    }
+
+    // Нажатие кнопки пульта по сети.
+    private static void Press(string host, string key, string code)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"http://{host}/sony/ircc")
+        {
+            Content = new StringContent("<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\">"
+                + "<s:Body><u:X_SendIRCC xmlns:u=\"urn:schemas-sony-com:service:IRCC:1\"><IRCCCode>" + code + "</IRCCCode></u:X_SendIRCC></s:Body></s:Envelope>", Encoding.UTF8, "text/xml"),
+        };
+        request.Headers.TryAddWithoutValidation("SOAPACTION", "\"urn:schemas-sony-com:service:IRCC:1#X_SendIRCC\"");
+        request.Headers.TryAddWithoutValidation("X-Auth-PSK", key);
+        using var response = Http.Send(request);
+        if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"кнопка пульта не принята ({(int)response.StatusCode})");
+    }
+
     /// <summary>Для окна программы: что за телевизор, включён ли и какие у него входы.</summary>
     public static State Check(Settings settings)
     {
