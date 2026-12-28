@@ -56,9 +56,12 @@ public sealed class LayoutStore
     /// <summary>Имя файла темы на экране.</summary>
     public static string ScreenName(string id) => id == Main ? "MiniPC" : "MiniPC" + id;
 
+    // Темы об одном и том же стоят рядом: процессор, ядра, видеокарта, память. Остальные по имени файла.
+    private static string Place(string id) => id switch { "cores" => "cpu1", "gpu" => "cpu2", "ram" => "cpu3", _ => id };
+
     public IReadOnlyList<(string Id, Layout Layout)> All
     {
-        get { lock (_lock) return _layouts.OrderBy(p => p.Key != Main).Select(p => (p.Key, p.Value)).ToList(); }
+        get { lock (_lock) return _layouts.OrderBy(p => p.Key != Main).ThenBy(p => Place(p.Key), StringComparer.Ordinal).Select(p => (p.Key, p.Value)).ToList(); }
     }
 
     public Layout Get(string id)
