@@ -110,10 +110,22 @@ public sealed class VoiceControl : IDisposable
             {
                 if (!Down()) { stop.WaitHandle.WaitOne(40); continue; }
                 while (sound.TryTake(out _)) { }
-                using var speech = new Speech(_model, setup.Phrases);
+                // Ход каждого нажатия виден в data/log.txt: открылся ли микрофон, был ли звук, что понято.
+                Console.Error.WriteLine("Голос: клавиша зажата");
+                var held = System.Diagnostics.Stopwatch.StartNew();
+                var peak = 0;
+                Speech speech;
                 var words = new List<string>();
+                // Микрофон открываем первым: распознаватель готовится не мгновенно, а начало фразы терять нельзя.
                 using (var mic = Microphone())
                 {
+                    mic.DataAvailable += (_, e) =>
+                    {
+                        for (var i = 0; i + 1 < e.BytesRecorded; i += 2) peak = Math.Max(peak, Math.Abs((int)BitConverter.ToInt16(e.Buffer, i)));
+                    };
+                    speech = new Speech(_model, setup.Phrases);
+                    var ready = held.ElapsedMilliseconds;
+                    Console.Error.WriteLine($"Голос: микрофон открыт, распознаватель готов за {ready} мс");
                     while (Down() && !stop.IsCancellationRequested)
                         if (sound.TryTake(out var part, 50) && speech.Feed(part, part.Length) is { Length: > 0 } phrase) words.Add(phrase);
                     Thread.Sleep(250); // хвост последнего слова
@@ -122,7 +134,9 @@ public sealed class VoiceControl : IDisposable
                 while (sound.TryTake(out var part))
                     if (speech.Feed(part, part.Length) is { Length: > 0 } phrase) words.Add(phrase);
                 words.Add(speech.Finish());
+                speech.Dispose();
                 var said = string.Join(' ', words).Trim();
+                Console.Error.WriteLine($"Голос: держали {held.Elapsed.TotalSeconds:F1} с, громкость {peak * 100 / 32768}%, услышано «{said}»");
                 if (said.Length > 0) Command(said);
             }
         }
