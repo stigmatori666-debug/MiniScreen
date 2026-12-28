@@ -35,6 +35,9 @@ public sealed class Settings
     /// <summary>Кадров в секунду у анимированных тем, пока идёт игра: 15 — экономно, 30 — полностью, 0 — стоят.</summary>
     public int GameFrames { get; set; } = 15;
 
+    /// <summary>Игра сама включает игровой экран с заставкой и итогами.</summary>
+    public bool GameMode { get; set; } = true;
+
     /// <summary>Пока Claude занят или ждёт ответа, на экране «Экран Claude» (вне игры).</summary>
     public bool ClaudeAuto { get; set; } = true;
 

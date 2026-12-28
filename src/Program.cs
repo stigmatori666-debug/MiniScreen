@@ -112,6 +112,8 @@ using var watchdog = new Watchdog(() => engine.Beat, reason =>
 (engine.CpuAlert, engine.GpuAlert) = (settings.CpuAlert, settings.GpuAlert);
 MiniScreen.Sensors.WeatherSensor.City = settings.City;
 using var switcher = new ThemeSwitcher(engine.Layouts, screen, settings);
+var watch = new GameWatch { GpuLoad = () => engine.Data.TryGetValue("gpu.load", out var busy) && busy is float load ? load : 0 };
+var game = new GameMode(home, watch.Front, GameWatch.Alive) { Enabled = settings.GameMode };
 
 void Connect(bool on)
 {
@@ -147,7 +149,7 @@ string OnScreen()
 {
     var now = engine.Data;
     bool Has(string id) => engine.Layouts.All.Any(l => l.Id == id);
-    if (now.ContainsKey("game.fps")) return switcher.Shown;
+    if (now.ContainsKey("game.fps") || now.ContainsKey("game.title")) return switcher.Shown;
     if (settings.ClaudeAuto && now.ContainsKey("claude.state") && Has("claude")) return "claude";
     if (settings.SteamAuto && now.ContainsKey("steam.state") && Has("steam")) return "steam";
     return switcher.Shown;
@@ -394,7 +396,7 @@ app.MapPost("/api/live", async (HttpRequest request) =>
 object SettingsState() => new
 {
     Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect, settings.CarouselSeconds, settings.CarouselSkip, settings.LiveFps,
-    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness, settings.Remote, settings.City, settings.Animate, settings.GameFrames, settings.ClaudeAuto, settings.SteamAuto,
+    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness, settings.Remote, settings.City, settings.Animate, settings.GameFrames, settings.GameMode, settings.ClaudeAuto, settings.SteamAuto,
     RemoteLink = settings.Remote ? Remote.Link(settings.RemoteKey) : "",
 };
 app.MapGet("/api/settings", () => Results.Json(SettingsState(), Engine.Json));
@@ -426,6 +428,7 @@ app.MapPost("/api/settings", async (HttpRequest request) =>
     if (body.ClaudeAuto is { } auto) { settings.ClaudeAuto = auto; settings.Save(); }
     if (body.SteamAuto is { } steam) { settings.SteamAuto = steam; settings.Save(); }
     if (body.GameFrames is { } frames) { settings.GameFrames = frames is 0 or 30 ? frames : 15; settings.Save(); }
+    if (body.GameMode is { } gaming) { settings.GameMode = game.Enabled = gaming; settings.Save(); }
     if (body.Slide is { } slide) { settings.Slide = slide; settings.Save(); }
     if (body.CpuAlert is { } cpuAlert) { settings.CpuAlert = engine.CpuAlert = Math.Clamp(cpuAlert, 0, 120); settings.Save(); }
     if (body.GpuAlert is { } gpuAlert) { settings.GpuAlert = engine.GpuAlert = Math.Clamp(gpuAlert, 0, 120); settings.Save(); }
@@ -497,6 +500,20 @@ void Ending()
     screen.SetBrightness(0);
     Thread.Sleep(150); // команда должна успеть уйти по кабелю
 }
+
+// ── игровой режим ──
+game.Started += (info, last) =>
+{
+    switcher.Override("gamemode");
+    Perform(() => new GameIntro(info, last));
+};
+game.Ended += (info, stats, before, frames) =>
+{
+    switcher.Override(null);
+    if (stats is not null) Perform(() => new GameSummary(info, stats, before, frames));
+};
+engine.Enrich = game.Update;
+engine.Enriched = game.Flush;
 
 // ── раздел «Оформление» ──
 app.MapGet("/api/gallery", () =>
@@ -678,4 +695,4 @@ return 0;
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
 internal sealed record ControlChange(bool? KeysOn, Dictionary<string, string>? Keys, string? VoiceMode, string? VoiceKey, string? SecretWord, string? SecretText);
-internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, int? GameFrames, bool? ClaudeAuto, bool? SteamAuto);
+internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, int? GameFrames, bool? GameMode, bool? ClaudeAuto, bool? SteamAuto);

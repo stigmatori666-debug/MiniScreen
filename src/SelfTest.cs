@@ -108,6 +108,38 @@ public static class SelfTest
             var data = engine.Data;
             return ((string)data["claude"]).StartsWith("Claude ") && (string)data["message"] == " ";
         });
+        Check("игровой режим: начинается не сразу, копит статистику, помнит прошлый раз", () =>
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "miniscreen-game-test");
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            var alive = true;
+            GameStats? last = null, result = null;
+            var game = new GameMode(folder, () => new GameInfo(1, "steam:1", "Игра"), _ => alive);
+            game.Started += (_, before) => last = before;
+            game.Ended += (_, stats, _, _) => result = stats;
+            void Play(int seconds)
+            {
+                for (var i = 0; i < seconds; i++)
+                {
+                    game.Update(new Dictionary<string, object> { ["game.fps"] = i == 40 ? 60f : 120f, ["gpu.temp"] = 70f });
+                    game.Flush();
+                }
+            }
+            Play(GameMode.StartAfter - 1);
+            if (game.Game is not null) return false;
+            Play(100);
+            (alive, var first) = (false, last);
+            Play(1);
+            var saved = result;
+            alive = true;
+            Play(GameMode.StartAfter);
+            Directory.Delete(folder, true);
+            return first is null && saved is { PeakGpu: 70, Low: 60 } && saved.Average is 119 or 120 && last == saved;
+        });
+        Check("игру узнаём по пути, браузер игрой не считаем", () =>
+            GameLibrary.Find(1, @"D:\Games\Foo\foo.exe", "", "Foo™", 0)?.Title == "Foo"
+            && GameLibrary.Find(1, @"C:\Program Files\Google\chrome.exe", "", "", 99) is null
+            && GameLibrary.Find(1, @"C:\Tools\viewer.exe", "", "", 5) is null);
         Check("макет переживает сохранение в JSON", () =>
             JsonSerializer.Deserialize<Layout>(JsonSerializer.Serialize(layout, Engine.Json), Engine.Json)!
                 .Widgets.Count == layout.Widgets.Count);

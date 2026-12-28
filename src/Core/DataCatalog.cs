@@ -75,6 +75,11 @@ public static class DataCatalog
         new("Ram_Temp", "Температура оперативной памяти", "40℃", d => Number(d, "ram.temp", "0", "℃")),
         new("Gpu_Hotspot", "Горячая точка видеокарты", "60℃", d => Number(d, "gpu.hotspot", "0", "℃")),
         new("Gpu_Mem_Temp", "Температура видеопамяти", "60℃", d => Number(d, "gpu.memtemp", "0", "℃")),
+        // Игровой режим: копится с запуска игры.
+        new("Game_Avg", "Игра: средний FPS", "118", d => Number(d, "game.avg", "0", "")),
+        new("Game_Low", "Игра: минимальный FPS", "82", d => Number(d, "game.low", "0", "")),
+        new("Game_PeakGpu", "Игра: пик температуры видеокарты", "71℃", d => Number(d, "game.peak.gpu", "0", "℃")),
+        new("Game_PeakCpu", "Игра: пик температуры процессора", "76℃", d => Number(d, "game.peak.cpu", "0", "℃")),
         // Погода: город задаётся в настройках программы.
         new("Weather_Temp", "Погода: температура", "14°", d => Number(d, "weather.temp", "0", "°")),
         new("Weather_Feels", "Погода: ощущается", "13°", d => Number(d, "weather.feels", "0", "°")),

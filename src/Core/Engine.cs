@@ -67,6 +67,11 @@ public sealed class Engine : IDisposable
     public MiniScreen.Live.Effect? Effect { get => _effect; set => _effect = value; }
     private volatile MiniScreen.Live.Effect? _effect;
 
+    /// <summary>Дописывает в свежие показания своё (игровой режим).</summary>
+    public Action<IDictionary<string, object>>? Enrich { get; set; }
+    /// <summary>Свежие показания уже на месте.</summary>
+    public Action? Enriched { get; set; }
+
     /// <summary>Растёт с каждым законченным опросом: по нему сторож видит, что программа жива.</summary>
     public long Beat => Interlocked.Read(ref _beat);
     private long _beat;
@@ -124,12 +129,16 @@ public sealed class Engine : IDisposable
                 try { sensor.Read(fresh); }
                 catch (Exception e) { Console.Error.WriteLine($"Датчик {sensor.GetType().Name}: {e.Message}"); }
             }
+            try { Enrich?.Invoke(fresh); }
+            catch (Exception e) { Console.Error.WriteLine($"Игровой режим: {e.Message}"); }
             lock (_lock)
             {
                 _data.Clear();
                 foreach (var (key, value) in fresh) _data[key] = value;
                 PutMessages();
             }
+            try { Enriched?.Invoke(); }
+            catch (Exception e) { Console.Error.WriteLine($"Игровой режим: {e.Message}"); }
             var snapshot = Data;
             _history.Add(snapshot);
             foreach (var output in _outputs)

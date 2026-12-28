@@ -25,7 +25,11 @@ public sealed class ThemeSwitcher : IDisposable
     private string _shown;
 
     /// <summary>Тема, которую сейчас рисует компьютер.</summary>
-    public string Shown => _shown;
+    public string Shown => _override ?? _shown;
+
+    /// <summary>Временная тема поверх всего (игровой режим); null — обычный показ.</summary>
+    public void Override(string? id) { lock (_lock) { _override = id; _shownFor.Restart(); } }
+    private volatile string? _override;
 
     /// <summary>Чаще нельзя: сам экран грузит тему долго, а картинку с компьютера меняет сразу.</summary>
     public int Fastest => _settings.PcThemes ? 5 : MinSeconds;
@@ -63,6 +67,7 @@ public sealed class ThemeSwitcher : IDisposable
         lock (_lock)
         {
             (_shown, _turn) = (id, id);
+            _override = null; // выбрал сам — даже в игре
             _settings.ThemeShown = id;
             _settings.Save();
             _shownFor.Restart();
@@ -96,7 +101,7 @@ public sealed class ThemeSwitcher : IDisposable
     {
         var ready = _scene is { Themes.Count: > 0 } scene
             ? Ready().Where(t => scene.Themes.Contains(t.Id)).ToList()
-            : Ready().Where(t => !_settings.CarouselSkip.Contains(t.Id)).ToList();
+            : Ready().Where(t => t.Id is not ("gamemode" or "steam") && !_settings.CarouselSkip.Contains(t.Id)).ToList();
         _shownFor.Restart();
         if (Next(ready.Select(t => t.Id).ToList(), _turn) is not { } id) return;
         Put(id, ready.First(t => t.Id == id).Path);
@@ -118,6 +123,7 @@ public sealed class ThemeSwitcher : IDisposable
             _scene = AutoSwitch.Current(_settings.Scenes, DateTime.Now.TimeOfDay, running);
             if (!_screen.Connected) { _dimmed = -1; _ruled = null; return; }
             Light();
+            if (_override is not null) return;
             // Ролик или монитор на экране: темы не трогаем.
             if (_screen.Live is { Source: not ThemePicture.Source }) { _ruled = null; return; }
             var all = _layouts.All;
