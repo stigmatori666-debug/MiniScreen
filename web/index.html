@@ -195,7 +195,9 @@
       <div class="card">
         <h2>Телевизор Sony</h2>
         <p class="hint">По команде «телевизор» программа включит его и откроет вход с компьютером. На телевизоре нужны «Управление по IP» с общим ключом и «Удалённый запуск».</p>
-        <label class="field">Общий ключ <input id="tvKey" type="password" maxlength="64" autocomplete="off"></label>
+        <label class="field">Общий ключ
+          <span style="display:flex;gap:8px"><input id="tvKey" type="password" maxlength="64" autocomplete="off" style="flex:1;min-width:0">
+          <button id="tvEye" type="button" title="Показать или скрыть ключ" aria-label="Показать или скрыть ключ">👁</button></span></label>
         <label class="field">Вход с компьютером <select id="tvHdmi"><option value="0">не менять</option></select></label>
         <button id="tvCheck" type="button">Проверить телевизор</button>
         <p class="hint" id="tvState"></p>

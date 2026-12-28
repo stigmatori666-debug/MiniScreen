@@ -900,6 +900,12 @@ app.MapPost("/api/tv", async (HttpRequest request) =>
     if (body.Test == true && SonyTv.Wake(settings) is { Length: > 0 } why) return Results.Json(TvState(SonyTv.Check(settings) with { Error = why }), Engine.Json);
     return Results.Json(TvState(SonyTv.Check(settings)), Engine.Json);
 });
+// Только для глазика в окне программы на этом ПК. В пульте телефона и в журнале ключа нет.
+app.MapGet("/api/tv/key", (HttpContext context) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    return Results.Json(new { Key = settings.TvKey }, Engine.Json);
+});
 // Проверка команды текстом, тем же путём, что и услышанная.
 app.MapPost("/api/voice", async (HttpRequest request) =>
 {

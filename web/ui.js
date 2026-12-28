@@ -337,7 +337,7 @@
   for (const id of ['voiceMode', 'voiceKey', 'wakeWord', 'secretWord', 'secretText', 'voicePrograms'])
     $(id).onchange = e => change({[id]: e.target.value});
   function tvShow(t) {
-    $('tvKey').value = ''; $('tvKey').placeholder = t.hasKey ? 'ключ сохранён' : '';
+    $('tvKey').value = ''; $('tvKey').type = 'password'; delete $('tvKey').dataset.saved; $('tvKey').placeholder = t.hasKey ? 'ключ сохранён' : '';
     const known = t.inputs.map(i => new Option(i.title + (i.connected ? ' · подключён' : ''), i.port));
     if (t.tvHdmi && !t.inputs.some(i => i.port === t.tvHdmi)) known.push(new Option('HDMI ' + t.tvHdmi, t.tvHdmi));
     $('tvHdmi').replaceChildren(new Option('не менять', 0), ...known);
@@ -350,6 +350,15 @@
     try { tvShow(await (await (body ? post('api/tv', body) : send('api/tv'))).json()); } catch (e) { fail(e); }
   };
   $('tvKey').onchange = e => tv({key: e.target.value});
+  // Глазик: показывает вписанный или сохранённый ключ, повторное нажатие прячет.
+  $('tvEye').onclick = async () => {
+    const box = $('tvKey'), show = box.type === 'password';
+    try {
+      if (show && !box.value) { box.value = (await (await send('api/tv/key')).json()).key; box.dataset.saved = '1'; }
+      if (!show && box.dataset.saved) { box.value = ''; delete box.dataset.saved; }
+      box.type = show ? 'text' : 'password';
+    } catch (e) { fail(e); }
+  };
   $('tvHdmi').onchange = e => tv({hdmi: +e.target.value});
   $('tvCheck').onclick = () => tv();
   $('voiceTry').onchange = async e => {
