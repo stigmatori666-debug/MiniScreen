@@ -12,8 +12,8 @@ public sealed record Folders(string Code, string Data, bool Installed)
     /// <summary>Такой файл кладёт рядом с программой установщик.</summary>
     public const string Marker = "installed.txt";
 
-    /// <summary>Темы, появившиеся в обновлениях: получают и те, у кого программа уже стоит.</summary>
-    private static readonly string[] Added = { "all.json", "cpu.json", "gpu.json", "ram.json", "graphs.json", "game.json", "weather.json" };
+    /// <summary>Темы самого первого выпуска: их могли удалить ещё до того, как удалённые стали помечаться. Все остальные из обновлений добавляются сами.</summary>
+    private static readonly string[] First = { "main.json", "clock.json", "cores.json", "neon.json", "safe.json", "t1.json" };
 
     public static Folders Find()
     {
@@ -43,7 +43,7 @@ public sealed record Folders(string Code, string Data, bool Installed)
             var name = Path.GetFileName(file);
             var target = Path.Combine(to, name);
             // После первого запуска добавляем только новые темы: удалённые пользователем не возвращаются.
-            if (!File.Exists(target) && !File.Exists(target + ".deleted") && (first || Array.IndexOf(Added, name) >= 0))
+            if (!File.Exists(target) && !File.Exists(target + ".deleted") && (first || Array.IndexOf(First, name) < 0))
                 File.Copy(file, target);
         }
     }

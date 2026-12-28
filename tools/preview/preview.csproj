@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Рисует тему или сценку в PNG без экрана и без запуска программы. Работает и на Linux (нужен пакет libgdiplus). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Шестая версия — последняя, что умеет работать не на Windows. -->
+    <PackageReference Include="System.Drawing.Common" Version="6.0.0" />
+    <RuntimeHostConfigurationOption Include="System.Drawing.EnableUnixSupport" Value="true" />
+    <!-- Badge берёт значки из Windows, здесь его нет: на картинке вместо него будет красная рамка. -->
+    <Compile Include="..\..\src\Core\**\*.cs;..\..\src\Widgets\**\*.cs;..\..\src\Live\Effects.cs;..\..\src\Live\Scenes\**\*.cs;..\..\src\Live\FrameCodec.cs" Exclude="..\..\src\Widgets\Badge.cs" />
+    <EmbeddedResource Include="..\..\src\Widgets\Art\*.png;..\..\src\Widgets\Art\letters.txt" LogicalName="art/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

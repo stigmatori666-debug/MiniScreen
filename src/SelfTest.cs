@@ -311,8 +311,9 @@ public static class SelfTest
                 var copy = Path.Combine(temp, "data", "themes", "layouts", "main.json");
                 App.Folders.Seed(Path.Combine(temp, "code"), Path.Combine(temp, "data"));
                 File.WriteAllText(copy, "2");
+                File.WriteAllText(Path.Combine(source, "fresh.json"), "3"); // тема из обновления приходит сама
                 App.Folders.Seed(Path.Combine(temp, "code"), Path.Combine(temp, "data"));
-                return File.ReadAllText(copy) == "2";
+                return File.ReadAllText(copy) == "2" && File.Exists(Path.Combine(temp, "data", "themes", "layouts", "fresh.json"));
             }
             finally { if (Directory.Exists(temp)) Directory.Delete(temp, true); }
         });
