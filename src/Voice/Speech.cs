@@ -12,6 +12,7 @@ internal static class VoskNative
 {
     [DllImport("libvosk")] public static extern IntPtr vosk_model_new([MarshalAs(UnmanagedType.LPUTF8Str)] string path);
     [DllImport("libvosk")] public static extern void vosk_model_free(IntPtr model);
+    [DllImport("libvosk")] public static extern int vosk_model_find_word(IntPtr model, [MarshalAs(UnmanagedType.LPUTF8Str)] string word);
     [DllImport("libvosk")] public static extern IntPtr vosk_recognizer_new_grm(IntPtr model, float rate, [MarshalAs(UnmanagedType.LPUTF8Str)] string grammar);
     [DllImport("libvosk")] public static extern void vosk_recognizer_free(IntPtr recognizer);
     [DllImport("libvosk")] public static extern int vosk_recognizer_accept_waveform(IntPtr recognizer, byte[] data, int length);
@@ -29,6 +30,9 @@ public sealed class SpeechModel : IDisposable
         Handle = VoskNative.vosk_model_new(folder);
         if (Handle == IntPtr.Zero) throw new InvalidOperationException("Модель распознавания не открылась: " + folder);
     }
+
+    /// <summary>Есть ли слово в словаре модели: другие она услышать не может.</summary>
+    public bool Knows(string word) => VoskNative.vosk_model_find_word(Handle, word) >= 0;
 
     public void Dispose()
     {

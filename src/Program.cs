@@ -827,13 +827,15 @@ app.MapPost("/api/window", (string section) =>
     return Results.Ok();
 });
 
+// Что на самом деле слушать вместо секретного слова (см. Voice/Spelling.cs).
+(string Secret, string Note) secretHeard = ("", "");
 // Голос: распознанная фраза делает то же, что клавиши, плюс вопросы про Claude и загрузку.
 (string Action, string Understood) Say(string phrase)
 {
     var themes = engine.Layouts.All.Where(l => l.Id is not ("gamemode" or "steam" or "claude" or "vertical"))
         .Select(l => (l.Id, l.Layout.Title)).ToList();
     var programs = PcControl.Programs(settings.VoicePrograms);
-    var action = VoiceCommands.Parse(phrase, themes, settings.SecretWord, settings.Keys, programs.Keys);
+    var action = VoiceCommands.Parse(phrase, themes, secretHeard.Secret, settings.Keys, programs.Keys);
     if (action is "tv" or "monitor")
     {
         Act(action);
@@ -875,14 +877,18 @@ app.MapPost("/api/window", (string section) =>
     return (action ?? "", understood);
 }
 using var voice = new VoiceControl(Path.Combine(home, "data", "voice"), phrase => Say(phrase));
-void ApplyVoice() => voice.Apply(new VoiceSetup(settings.VoiceMode, settings.VoiceKey switch { "ScrollLock" => 0x91, "Pause" => 0x13, "Num0" => 0x60, _ => 0xA3 },
-    settings.WakeWord, VoiceCommands.Phrases(engine.Layouts.All.Select(l => l.Layout.Title), settings.WakeWord, settings.SecretWord,
-        PcControl.Programs(settings.VoicePrograms).Keys)));
+void ApplyVoice()
+{
+    secretHeard = voice.Secret(settings.SecretWord);
+    voice.Apply(new VoiceSetup(settings.VoiceMode, settings.VoiceKey switch { "ScrollLock" => 0x91, "Pause" => 0x13, "Num0" => 0x60, _ => 0xA3 },
+    settings.WakeWord, VoiceCommands.Phrases(engine.Layouts.All.Select(l => l.Layout.Title), settings.WakeWord, secretHeard.Secret,
+            PcControl.Programs(settings.VoicePrograms).Keys)));
+}
 
 var voiceKeys = new[] { ("RightCtrl", "Правый Ctrl"), ("ScrollLock", "Scroll Lock"), ("Pause", "Pause"), ("Num0", "Нампад 0") };
 object ControlState() => new
 {
-    settings.KeysOn, settings.Keys, settings.VoiceMode, settings.VoiceKey, settings.SecretWord, settings.SecretText, settings.WakeWord, settings.VoicePrograms, Busy = busyKeys,
+    settings.KeysOn, settings.Keys, settings.VoiceMode, settings.VoiceKey, settings.SecretWord, SecretNote = secretHeard.Note, settings.SecretText, settings.WakeWord, settings.VoicePrograms, Busy = busyKeys,
     VoiceModel = voice.HasModel, VoiceState = voice.State, VoiceLast = voice.Last,
     VoiceKeys = voiceKeys.Select(k => new { Value = k.Item1, Title = k.Item2 }),
 };

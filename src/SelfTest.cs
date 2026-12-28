@@ -27,6 +27,13 @@ public static class SelfTest
 
         using var engine = new Engine(root, poll: false);
 
+        Check("незнакомое секретное слово заменяется похожими из словаря", () =>
+        {
+            var dictionary = new[] { "любовь", "любви", "монитор" };
+            var (secret, note) = Voice.Spelling.Expand("любва", dictionary.Contains);
+            return secret == "любва,любви,любовь" && note.Contains("любовь")
+                   && Voice.Spelling.Expand("монитор", dictionary.Contains) == ("монитор", "");
+        });
         Check("CRC32 совпадает с тем, что шлёт PC Monitor", () => Protocol.Crc32("28"u8) == 0x84ABFE10);
         Check("сообщение собирается и разбирается", () =>
         {

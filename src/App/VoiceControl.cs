@@ -60,6 +60,33 @@ public sealed class VoiceControl : IDisposable
     private string ModelFolder => Path.Combine(_folder, ModelName);
     public bool HasModel => File.Exists(Path.Combine(ModelFolder, "am", "final.mdl"));
 
+    private readonly object _modelLock = new();
+
+    private SpeechModel Model()
+    {
+        lock (_modelLock)
+        {
+            OneThread();
+            return _model ??= new SpeechModel(ModelFolder);
+        }
+    }
+
+    /// <summary>Слова секрета с заменами для тех, что распознаватель не знает, и пояснение для настроек.</summary>
+    public (string Secret, string Note) Secret(string secret)
+    {
+        if (!HasModel) return (secret, "");
+        try
+        {
+            var model = Model();
+            return Spelling.Expand(secret, model.Knows);
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"Голос: {e.Message}");
+            return (secret, "");
+        }
+    }
+
     public void Apply(VoiceSetup setup)
     {
         lock (_lock)
@@ -81,8 +108,7 @@ public sealed class VoiceControl : IDisposable
     {
         try
         {
-            OneThread();
-            _model ??= new SpeechModel(ModelFolder);
+            Model();
         }
         catch (Exception e)
         {

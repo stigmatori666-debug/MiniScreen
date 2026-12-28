@@ -288,6 +288,7 @@
     $('voiceKey').replaceChildren(...s.voiceKeys.map(k => new Option(k.title, k.value)));
     $('voiceKey').value = s.voiceKey;
     $('secretWord').value = s.secretWord; $('secretText').value = s.secretText;
+    $('secretNote').textContent = s.secretNote ?? '';
     $('voiceKeyRow').hidden = s.voiceMode !== 'key';
     $('wakeRow').hidden = s.voiceMode !== 'always';
     $('wakeWord').value = s.wakeWord;
