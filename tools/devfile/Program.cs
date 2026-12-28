@@ -48,7 +48,11 @@ if (!run)
 var buffer = new byte[65536];
 for (var clock = Stopwatch.StartNew(); clock.ElapsedMilliseconds < 20000;)
 {
-    incoming.AddRange(buffer.Take(port.Read(buffer)));
+    var count = port.Read(buffer);
+    incoming.AddRange(buffer.Take(count));
+    // Конец ищем только в хвосте: разбор всего ответа на каждом куске не успевает за портом, и он теряет данные.
+    var tail = Math.Min(incoming.Count, count + 32);
+    if (!Encoding.ASCII.GetString(incoming.GetRange(incoming.Count - tail, tail).ToArray()).Contains("MINIPC-END")) continue;
     var text = Encoding.UTF8.GetString(incoming.ToArray());
     int from = text.IndexOf("MINIPC-BEGIN"), to = text.IndexOf("MINIPC-END");
     if (from < 0 || to < from) continue;

@@ -31,6 +31,8 @@ public sealed class Settings
 
     /// <summary>Живой фон и плавные цифры (когда темы рисует компьютер); в игре по GameFrames.</summary>
     public bool Animate { get; set; } = true;
+    /// <summary>Пламя, вентиляторы и блики рисует сам мини-экран. false — по-старому, полными кадрами с компьютера.</summary>
+    public bool ScreenEffects { get; set; } = true;
 
     /// <summary>Кадров в секунду у анимированных тем, пока идёт игра: 15 — экономно, 30 — полностью, 0 — стоят.</summary>
     public int GameFrames { get; set; } = 15;

@@ -44,6 +44,23 @@ public sealed unsafe class ThemePicture : ILayered
     public byte[]? Backdrop { get; private set; }
 
     public byte[] Items { get; private set; } = Array.Empty<byte>();
+
+    public ScreenEffects? Effects { get; private set; }
+
+    public byte[]? Preview()
+    {
+        if (Effects is null || _id is not { } id) return null;
+        var picture = new byte[FrameCodec.Width * FrameCodec.Height * 4];
+        using var bitmap = _engine.Render(_engine.Layouts.Get(id), true, null, _clock.Elapsed.TotalSeconds + 1);
+        using var scaler = new Bitmap(FrameCodec.Width, FrameCodec.Height, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(scaler)) g.DrawImage(bitmap, 0, 0, FrameCodec.Width, FrameCodec.Height);
+        var data = scaler.LockBits(new Rectangle(0, 0, scaler.Width, scaler.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try { System.Runtime.InteropServices.Marshal.Copy(data.Scan0, picture, 0, picture.Length); }
+        finally { scaler.UnlockBits(data); }
+        return picture;
+    }
+
+    private readonly Func<bool> _screenDraws;
     private (string? Id, long Beat) _sent;
 
     public bool TakeTurn() => (_turn, _turn = false).Item1;
@@ -51,8 +68,9 @@ public sealed unsafe class ThemePicture : ILayered
     /// <param name="slide">Перелистывать ли темы вбок при смене.</param>
     /// <param name="animate">Живой фон и плавные цифры.</param>
     /// <param name="gameFrames">Кадров в секунду у анимированных тем во время игры, 0 — стоят.</param>
-    public ThemePicture(Engine engine, Func<string> shown, Func<bool> slide, Func<bool> animate, Func<int> gameFrames, Func<int>? rotation = null) =>
-        (_engine, _shown, _slide, _animate, _gameFrames, _rotation) = (engine, shown, slide, animate, gameFrames, rotation ?? (() => 0));
+    public ThemePicture(Engine engine, Func<string> shown, Func<bool> slide, Func<bool> animate, Func<int> gameFrames, Func<int>? rotation = null, Func<bool>? screenDraws = null) =>
+        (_engine, _shown, _slide, _animate, _gameFrames, _rotation, _screenDraws) =
+        (engine, shown, slide, animate, gameFrames, rotation ?? (() => 0), screenDraws ?? (() => true));
 
     /// <summary>Как стоит экран: 0, 90, 180 или 270 градусов.</summary>
     private readonly Func<int> _rotation;
@@ -62,12 +80,17 @@ public sealed unsafe class ThemePicture : ILayered
     {
         var (id, beat) = (_shown(), _engine.Beat);
         if (_engine.Effect is { } effect) return Play(effect, id, output);
-        // Вентиляторы и пламя движутся только в полном кадре: слоями фон двигает экран, а цифры меняются раз в секунду.
-        var spins = _engine.Layouts.Get(id).Widgets.Any(w => _engine.Widgets.GetValueOrDefault(w.Type) is IAnimated);
+        // Вентиляторы и пламя экран рисует сам (IOnScreen), остальное движущееся — только в полном кадре.
+        var moves = _engine.Layouts.Get(id).Widgets.Select(w => _engine.Widgets.GetValueOrDefault(w.Type)).Where(w => w is IAnimated).ToList();
+        var spins = moves.Count > 0;
+        // Во время тревоги о перегреве всё рисует компьютер: плашка должна лежать поверх.
+        var onScreen = spins && moves.All(w => w is IOnScreen) && _screenDraws() &&
+                       Engine.AlertText(_engine.Data, _engine.CpuAlert, _engine.GpuAlert).Length == 0;
         if (_turned != _rotation()) { _turned = _rotation(); _age.Reset(); _moving.Reset(); } // повернули — рисуем сразу
         // Слои двигает сам экран и повернуть их не может: в повёрнутом виде шлём кадры целиком.
-        if (_animate() && !NoLayers && !spins && _turned == 0) return Layer(output, id, beat);
+        if (_animate() && !NoLayers && (!spins || onScreen) && _turned == 0) return Layer(output, id, beat, onScreen);
         Backdrop = null;
+        Effects = null;
         if (_moving.IsRunning) return Slide(output);
         // Раз в секунду перерисовываем и без новых данных: макет могли поправить в редакторе.
         // Пока идёт игра, кадры нужнее ей: анимированные темы идут реже, остальные стоят.
@@ -90,6 +113,7 @@ public sealed unsafe class ThemePicture : ILayered
     private bool Play(Effect effect, string id, byte[] output)
     {
         Backdrop = null;
+        Effects = null;
         if (_playing != effect)
         {
             _playing = effect;
@@ -112,10 +136,10 @@ public sealed unsafe class ThemePicture : ILayered
     }
 
     /// <summary>Только карточки и цифры: перерисовываются, пока числа доезжают, фон крутит сам экран.</summary>
-    private bool Layer(byte[] output, string id, long beat)
+    private bool Layer(byte[] output, string id, long beat, bool onScreen)
     {
         _moving.Reset();
-        if (Backdrop is not null && _age.IsRunning && id == _id && beat == _beat &&
+        if (Backdrop is not null && (Effects is not null) == onScreen && _age.IsRunning && id == _id && beat == _beat &&
             _age.ElapsedMilliseconds < 1000) return false;
         _turn |= _id is not null && id != _id && _slide();
         (_id, _beat) = (id, beat);
@@ -129,8 +153,10 @@ public sealed unsafe class ThemePicture : ILayered
             _sent = (id, beat);
         }
         // Цифры меняются раз в секунду, без «докрутки»: шумные показания иначе мельтешат без остановки.
+        var effects = onScreen ? new ScreenEffects() : null;
         using var bitmap = _engine.Render(layout, true, null, 0, overlay: true,
-            screenMoves: moving is not null);
+            screenMoves: moving is not null, effects: effects);
+        Effects = effects;
         Fit(bitmap, output);
         Backdrop = Describe(layout);
         return true;

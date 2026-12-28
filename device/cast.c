@@ -8,6 +8,7 @@
 // Если декодера нет, отвечает 'X' и ждёт кадры "MPCF".
 // "MPCB" + u32 0..255 меняет яркость подсветки.
 // "MPSC" и "MPOV": живой фон рисует сам экран, компьютер шлёт только передний слой (layers.h).
+// "MPFX": пламя, вентиляторы и блики на полосках тоже рисует сам экран (effects.h).
 // Если слои не вышли, отвечает 'N'. Кадр "MPCF" или "MPCV" выключает этот режим.
 // На каждый показанный кадр отвечает байтом 'K'.
 #include <arm_neon.h>
@@ -80,11 +81,26 @@ static void copy_lines(const char *from, FILE *to) {
 static void log_state(void) {
     // Последняя собранная картинка переднего слоя: по ней видно, что нарисовал сам экран.
     FILE *picture = items.composed ? fopen("/tmp/composed.raw", "w") : 0;
-    if (picture) { fwrite(items.composed, 1, 1024 * 600 * 4, picture); fclose(picture); }
+    if (picture) { // под замком: иначе попадаем между подложкой и вентилятором
+        pthread_mutex_lock(&items_lock);
+        fwrite(items.composed, 1, 1024 * 600 * 4, picture);
+        pthread_mutex_unlock(&items_lock);
+        fclose(picture);
+    }
+    // И нижний слой с пламенем (512x300).
+    FILE *flame = fx_back.head.flame && layers.ready > 0 ? fopen("/tmp/flame.raw", "w") : 0;
+    if (flame) { // из памяти дисплея напрямую файл пишется с дырами: сначала копия
+        static uint8_t copy[BACK_W * BACK_H * 4];
+        memcpy(copy, layers.small[layers.back], sizeof copy);
+        fwrite(copy, 1, sizeof copy, flame);
+        fclose(flame);
+    }
     FILE *log = fopen("/tmp/cast.log", "w");
     if (!log) return;
     long long busy, total;
     cpu_times(&busy, &total);
+    fprintf(log, "flame %d frames %.1f ms, fan %d frames %.1f ms, wait %.1f ms\n", flame_frames, flame_frames ? flame_time / flame_frames * 1000 : 0,
+            fan_frames, fan_frames ? fan_time / fan_frames * 1000 : 0, fan_frames ? fan_waited / fan_frames * 1000 : 0);
     fprintf(log, "layers %d shown %d frames %d cpu %.1f%%\ntemp ", layers.ready, layers.shown, frames,
             total > total_at_start ? 100.0 * (busy - busy_at_start) / (total - total_at_start) : 0);
     copy_lines("/sys/class/thermal/thermal_zone0/temp", log);
@@ -254,11 +270,23 @@ static void redraw_items(unsigned x, unsigned y, unsigned w, unsigned h, double 
     }
 }
 
+// Кусок переднего слоя заново: подложка от компьютера и то, что экран рисует поверх сам.
+static void compose(unsigned x, unsigned y, unsigned w, unsigned h) {
+    for (unsigned r = y; r < y + h; r++) memcpy(items.composed + (r * W + x) * 4, layers.front + (r * W + x) * 4, w * 4);
+    fx_over((uint32_t *)items.composed, x, y, x + w, y + h);
+}
+
 // Изменившийся кусок переднего слоя: вместе с полосками и графиками, что лежат в нём.
 static void changed_part(unsigned x, unsigned y, unsigned w, unsigned h) {
-    for (unsigned r = y; r < y + h; r++) memcpy(items.composed + (r * W + x) * 4, layers.front + (r * W + x) * 4, w * 4);
+    compose(x, y, w, h);
     redraw_items(x, y, w, h, now());
     present(x, y, w, h);
+}
+
+// Ждёт обновления матрицы, чтобы вентилятор не рвался пополам. Не умеет — сразу вернётся.
+static void wait_blank(void) {
+    uint32_t screen = 0;
+    ioctl(fbdev, FBIO_WAITFORVSYNC, &screen);
 }
 
 // Полоски и графики движутся своим потоком: полоски на каждом обновлении матрицы, графики через раз.
@@ -274,6 +302,31 @@ static void *items_thread(void *arg) {
             item_draw(it, layers.front, time);
             present(it->x, it->y, it->w, it->h);
             it->settled = !moves;
+        }
+        // Вентиляторы и блики: тридцать раз в секунду.
+        if (layers.shown && !(tick & 1) && (fx_shown.fans || fx_shown.sheens)) {
+            double from = now();
+            for (int i = 0; i < fx_shown.fans; i++) {
+                int x0, y0, x1, y1;
+                fan_step(&fx_fans[i], from);
+                if (!fan_box(&fx_fans[i], &x0, &y0, &x1, &y1)) continue;
+                compose(x0, y0, x1 - x0, y1 - y0);
+                redraw_items(x0, y0, x1 - x0, y1 - y0, from);
+                double paused = now();
+                wait_blank();
+                fan_wait += now() - paused;
+                present(x0, y0, x1 - x0, y1 - y0);
+            }
+            for (int i = 0; i < fx_shown.sheens; i++) {
+                const struct fx_sheen *s = &fx_sheens[i];
+                if (s->x + s->w > W || s->y + s->h > H) continue;
+                compose(s->x, s->y, s->w, s->h);
+                present(s->x, s->y, s->w, s->h);
+            }
+            fan_time += now() - from - fan_wait;
+            fan_waited += fan_wait;
+            fan_wait = 0;
+            fan_frames++;
         }
         pthread_mutex_unlock(&items_lock);
         due += 1.0 / 58;
@@ -303,7 +356,7 @@ static void slide(void) {
 // Весь кадр заново: при появлении слоя и смене темы.
 static void whole(int turn) {
     double time = now();
-    memcpy(items.composed, layers.front, W * H * 4);
+    compose(0, 0, W, H);
     for (int i = 0; i < items.count; i++) item_draw(&items.list[i], layers.front, time);
     if (turn) slide();
     uint8_t *out = fb + page * H * stride;
@@ -321,9 +374,10 @@ static int overlay(const uint8_t *data, uint32_t length) {
     pthread_mutex_lock(&items_lock);
     if (turn) memcpy(layers.before, items.composed, W * H * 4);
     items_take(now(), fresh || turn);
-    int ok = overlay_unpack(data, data + length, fresh || turn ? 0 : changed_part);
+    int moved = fx_take();
+    int ok = overlay_unpack(data, data + length, fresh || turn || moved ? 0 : changed_part);
     if (ok) {
-        if (fresh || turn) whole(turn);
+        if (fresh || turn || moved) whole(turn);
         else redraw_items(0, 0, W, H, now()); // значения могли измениться и без изменений слоя
     }
     pthread_mutex_unlock(&items_lock);
@@ -334,6 +388,7 @@ static int overlay(const uint8_t *data, uint32_t length) {
 static void layers_stop(void) {
     pthread_mutex_lock(&items_lock);
     scene_off();
+    fx_clear();
     items.count = items.pending = 0;
     pthread_mutex_unlock(&items_lock);
 }
@@ -485,6 +540,14 @@ int main(int argc, char **argv) {
             int parsed = items_parse(cards, cards + length);
             pthread_mutex_unlock(&items_lock);
             if (!parsed) { why = "bad items"; break; }
+            continue;
+        }
+        if (!memcmp(head, "MPFX", 4)) {
+            if (length > sizeof cards || !read_all(cards, length)) { why = "bad effects"; break; }
+            pthread_mutex_lock(&items_lock);
+            int parsed = fx_parse(cards, cards + length);
+            pthread_mutex_unlock(&items_lock);
+            if (!parsed) { why = "bad effects"; break; }
             continue;
         }
         if (!memcmp(head, "MPOV", 4)) {

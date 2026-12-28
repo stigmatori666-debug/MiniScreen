@@ -189,7 +189,7 @@ string OnScreen()
     return switcher.Shown;
 }
 screen.Pictures = source => source == ThemePicture.Source
-    ? new ThemePicture(engine, OnScreen, () => settings.Slide, () => settings.Animate, () => settings.GameFrames, () => settings.Rotation)
+    ? new ThemePicture(engine, OnScreen, () => settings.Slide, () => settings.Animate, () => settings.GameFrames, () => settings.Rotation, () => settings.ScreenEffects)
     : new DesktopCapture(source);
 
 // Когда на экране не ролик и не монитор, рисуем туда тему. После неудачи ждём, чтобы не долбить экран.
@@ -438,7 +438,7 @@ app.MapPost("/api/live", async (HttpRequest request) =>
 object SettingsState() => new
 {
     Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect, settings.CarouselSeconds, settings.CarouselSkip, settings.LiveFps,
-    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness, settings.Remote, settings.City, settings.Animate, settings.GameFrames, settings.Rotation, settings.GameMode, settings.ClaudeAuto, settings.SteamAuto,
+    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness, settings.Remote, settings.City, settings.Animate, settings.ScreenEffects, settings.GameFrames, settings.Rotation, settings.GameMode, settings.ClaudeAuto, settings.SteamAuto,
     RemoteAddress = settings.Remote ? Remote.Address() : "", PairCode = settings.Remote ? pairing.Code : "",
     Phones = settings.Phones.Select(p => new { p.Id, p.Name, p.Added }),
 };
@@ -467,6 +467,7 @@ void Change(SettingsChange body)
         settings.Save();
     }
     if (body.Animate is { } animate) { settings.Animate = animate; settings.Save(); }
+    if (body.ScreenEffects is { } effects) { settings.ScreenEffects = effects; settings.Save(); }
     if (body.ClaudeAuto is { } auto) { settings.ClaudeAuto = auto; settings.Save(); }
     if (body.SteamAuto is { } steam) { settings.SteamAuto = steam; settings.Save(); }
     if (body.Rotation is { } rotation)
@@ -877,4 +878,4 @@ return 0;
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
 internal sealed record ControlChange(bool? KeysOn, Dictionary<string, string>? Keys, string? VoiceMode, string? VoiceKey, string? SecretWord, string? SecretText, string? WakeWord, string? VoicePrograms);
-internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, int? GameFrames, bool? GameMode, bool? ClaudeAuto, bool? SteamAuto, int? Rotation);
+internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, int? GameFrames, bool? GameMode, bool? ClaudeAuto, bool? SteamAuto, int? Rotation, bool? ScreenEffects);

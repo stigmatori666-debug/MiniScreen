@@ -32,6 +32,14 @@ public interface ILiveWidget : IWidget
 /// <summary>Пометка: элемент сам движется каждый кадр (вентилятор, пламя). Тему с ним компьютер шлёт полными кадрами.</summary>
 public interface IAnimated { }
 
+/// <summary>Элемент с движением, которое экран умеет рисовать сам (device/effects.h): тогда компьютер
+/// не шлёт ради него полные кадры.</summary>
+public interface IOnScreen : IWidget
+{
+    /// <summary>Отдаёт своё движение экрану. true — сам элемент компьютеру рисовать не нужно.</summary>
+    bool OnScreen(WidgetConfig config, Frame frame, Live.ScreenEffects effects);
+}
+
 /// <summary>Элемент, движение которого экран может взять на себя (device/items.h).</summary>
 public interface IScreenMoving : IWidget
 {

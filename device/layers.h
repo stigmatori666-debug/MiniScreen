@@ -56,6 +56,10 @@ static struct {
     double start;
 } layers = {.disp = -1, .lock = PTHREAD_MUTEX_INITIALIZER};
 
+static double now(void);
+static uint32_t over(uint32_t to, const uint8_t *color, unsigned a);
+#include "effects.h"
+
 static int layer_call(int command, struct config2 *c) {
     unsigned long args[4] = {0, (unsigned long)c, 1, 0};
     return ioctl(layers.disp, command, args);
@@ -63,13 +67,13 @@ static int layer_call(int command, struct config2 *c) {
 
 static uint32_t *layer_buffer(int heap, int *fd) {
     int ion = open("/dev/ion", O_RDWR);
-    struct ion_alloc a = {SW * SH * 4, 1u << heap, 0, 0, 0};
+    struct ion_alloc a = {BACK_W * BACK_H * 4, 1u << heap, 0, 0, 0};
     if (ion < 0) return 0;
     int failed = ioctl(ion, ION_ALLOC, &a);
     close(ion);
     if (failed) return 0;
     *fd = a.fd;
-    void *p = mmap(0, SW * SH * 4, PROT_READ | PROT_WRITE, MAP_SHARED, a.fd, 0);
+    void *p = mmap(0, BACK_W * BACK_H * 4, PROT_READ | PROT_WRITE, MAP_SHARED, a.fd, 0);
     return p == MAP_FAILED ? 0 : p;
 }
 
@@ -148,7 +152,21 @@ static void scene_draw(uint32_t *out, const struct scene *s, double time) {
     memcpy(out, image, sizeof image);
 }
 
-static double now(void);
+// Один кадр нижнего слоя: пламя в 512x300 или обычный фон в 256x150. Вызывать под layers.lock.
+static void scene_frame(void) {
+    int flame = fx_back.head.flame;
+    int width = flame ? BACK_W : SW, height = flame ? BACK_H : SH;
+    layers.back = !layers.back;
+    if (flame) {
+        double from = now();
+        flame_draw(layers.small[layers.back], layers.scene.top, layers.scene.bottom, now() - layers.start);
+        flame_time += now() - from;
+        flame_frames++;
+    } else scene_draw(layers.small[layers.back], &layers.scene, now() - layers.start);
+    for (int i = 0; i < 3; i++) layers.bg.info.fb.size[i] = (struct size){width, height};
+    layers.bg.info.fb.crop = (struct rect64){0, 0, (long long)width << 32, (long long)height << 32};
+    layers.bg.info.fb.fd = layers.fd[layers.back];
+}
 
 // Фон рисуется своим потоком, по кадру на каждое обновление матрицы.
 static void *scene_thread(void *arg) {
@@ -156,13 +174,12 @@ static void *scene_thread(void *arg) {
     for (;;) {
         pthread_mutex_lock(&layers.lock);
         if (layers.shown) {
-            layers.back = !layers.back;
-            scene_draw(layers.small[layers.back], &layers.scene, now() - layers.start);
-            layers.bg.info.fb.fd = layers.fd[layers.back];
+            scene_frame();
             layer_call(SET_CONFIG2, &layers.bg);
         }
+        double step = fx_back.head.flame ? 1.0 / 30 : 1.0 / 58; // пламени хватает тридцати кадров
         pthread_mutex_unlock(&layers.lock);
-        due += 1.0 / 58;
+        due += step;
         double wait = due - now();
         if (wait > 0) usleep((useconds_t)(wait * 1e6)); else due = now();
     }
@@ -202,6 +219,7 @@ static int layers_open(void) {
     bg->info.fb.right_fd = -1;
     bg->info.fb.meta_fd = -1;
     layers.start = now();
+    fx_tables();
     if (pthread_create(&layers.thread, 0, scene_thread, 0)) return 0;
     layers.ready = 1;
     return 1;
@@ -221,8 +239,7 @@ static void scene_off(void) {
 static void scene_show(void) {
     pthread_mutex_lock(&layers.lock);
     if (!layers.shown) {
-        scene_draw(layers.small[layers.back], &layers.scene, now() - layers.start);
-        layers.bg.info.fb.fd = layers.fd[layers.back];
+        scene_frame();
         layers.bg.enable = 1;
         layers.shown = layer_call(SET_CONFIG2, &layers.bg) >= 0;
     }

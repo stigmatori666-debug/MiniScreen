@@ -152,7 +152,7 @@ public sealed class Engine : IDisposable
 
     /// <param name="live">false — только неподвижный фон (для файла темы).</param>
     /// <param name="overlay">Только передний слой с прозрачностью: фон и сияние рисует сам экран.</param>
-    public Bitmap Render(Layout layout, bool live = true, IReadOnlyDictionary<string, object>? data = null, double time = 0, bool overlay = false, bool screenMoves = false)
+    public Bitmap Render(Layout layout, bool live = true, IReadOnlyDictionary<string, object>? data = null, double time = 0, bool overlay = false, bool screenMoves = false, Live.ScreenEffects? effects = null)
     {
         var bitmap = new Bitmap(layout.Width, layout.Height, PixelFormat.Format32bppArgb);
         using var g = Graphics.FromImage(bitmap);
@@ -181,6 +181,7 @@ public sealed class Engine : IDisposable
             {
                 if (!Widgets.TryGetValue(config.Type, out var widget))
                     throw new InvalidOperationException($"нет элемента «{config.Type}»");
+                if (effects is not null && widget is IOnScreen own && own.OnScreen(config, frame, effects)) continue;
                 if (widget is ILiveWidget) { if (!live) continue; }
                 else g.SetClip(new Rectangle(config.X, config.Y, config.W, config.H));
                 widget.Draw(g, config, frame);

@@ -19,6 +19,12 @@ public interface ILayered : IPicture
     /// <summary>Полоски и графики, которые двигает сам экран (device/items.h).</summary>
     byte[] Items { get; }
 
+    /// <summary>Пламя, вентиляторы и блики, которые рисует сам экран (device/effects.h); null — их нет.</summary>
+    ScreenEffects? Effects { get; }
+
+    /// <summary>Как это выглядит целиком, для предпросмотра в окне программы: слой этого не показывает.</summary>
+    byte[]? Preview();
+
     /// <summary>Нужно ли перелистнуть к только что отданному слою. Спрашивать один раз.</summary>
     bool TakeTurn();
 }

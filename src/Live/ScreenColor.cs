@@ -51,6 +51,9 @@ public sealed class ScreenColor
         return table;
     }
 
+    /// <summary>Таблица поправки: что слать экрану вместо каждого из 256 значений цвета.</summary>
+    public byte[] Table => _table;
+
     /// <summary>Та же поправка для цветов фона, который рисует сам экран (байты 1..21 описания).</summary>
     public void Apply(Span<byte> colors)
     {

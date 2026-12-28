@@ -161,6 +161,7 @@ static void item_draw(struct item *it, const uint8_t *front, double time) {
     }
     for (int y = it->y; y < it->y + it->h; y++)
         memcpy(items.composed + (y * 1024 + it->x) * 4, front + (y * 1024 + it->x) * 4, it->w * 4);
+    fx_over((uint32_t *)items.composed, it->x, it->y, it->x + it->w, it->y + it->h);
     if (it->kind == 0) bar_draw((uint32_t *)items.composed, it);
     else graph_draw((uint32_t *)items.composed, it, time);
 }
