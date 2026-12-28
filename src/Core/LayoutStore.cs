@@ -19,9 +19,20 @@ public sealed class LayoutStore
     {
         _folder = Path.Combine(root, "themes", "layouts");
         Directory.CreateDirectory(_folder);
+        Rescan();
+        if (!_layouts.ContainsKey(Main)) _layouts[Main] = new Layout { Title = "Основная" };
+    }
+
+    private readonly HashSet<string> _broken = new();
+
+    /// <summary>Подхватывает темы, чьи файлы появились в папке: перезапускать программу не нужно.</summary>
+    public void Rescan()
+    {
+        lock (_lock)
         foreach (var file in Directory.GetFiles(_folder, "*.json"))
         {
             var id = Path.GetFileNameWithoutExtension(file);
+            if (_layouts.ContainsKey(id) || _broken.Contains(id)) continue;
             try
             {
                 CheckId(id);
@@ -30,10 +41,10 @@ public sealed class LayoutStore
             catch (Exception e)
             {
                 // Испорченный файл не трогаем, просто не показываем.
+                _broken.Add(id);
                 Console.Error.WriteLine($"Тема {id} не прочиталась: {e.Message}");
             }
         }
-        if (!_layouts.ContainsKey(Main)) _layouts[Main] = new Layout { Title = "Основная" };
     }
 
     private static void CheckId(string id)

@@ -64,7 +64,7 @@
   function open(name) {
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.page === name));
     document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'page-' + name));
-    if (name === 'themes') themes().catch(fail);
+    if (name === 'themes') { watching++; picked = null; themes().catch(fail); }
     if (name === 'control') control().catch(fail);
     if (name === 'editor') onScreen();
     mark();
@@ -134,26 +134,127 @@
   $('propsClose').onclick = () => select(-1);
   addEventListener('resize', onScreen);
 
-  // ── темы ──
-  let themePage = 0;
+  // ── оформление ──
+  // Карточки строятся по списку от программы: новая тема или сценка появляется здесь сама.
+  const LOOKS = [
+    ['Темы', 'Щёлкните по теме, и она сразу появится на экране. Наведите мышь, чтобы увидеть её в движении.'],
+    ['Прощание', 'Что показать на экране, когда выключается компьютер.'],
+    ['Сценки', 'Короткие анимации поверх темы: по кнопке, клавише или голосу.']];
+  let look = 0, themePage = 0, gallery = null, picked = null, watching = 0;
+  const lookPill = make('span', {className: 'pill'});
+  $('lookTabs').append(lookPill, ...LOOKS.map(([title], n) => make('button', {type: 'button', textContent: title,
+    onclick: () => { look = n; themePage = 0; picked = null; themes().catch(fail); }})));
+
+  const themeUrl = (id, w) => `preview.jpg?id=${encodeURIComponent(id)}&w=${w}&t=${Date.now()}`;
+  const sceneUrl = (id, t, w) => `scene.jpg?id=${encodeURIComponent(id)}&t=${t.toFixed(3)}&w=${w}`;
+  const pageOpen = () => $('page-themes').classList.contains('on') && !document.hidden;
+
+  // Просит следующий кадр, когда пришёл прошлый, пока active() — правда. Скрытое окно ничего не просит.
+  function animate(img, next, active) {
+    const step = () => {
+      if (!active()) return;
+      if (!pageOpen()) { setTimeout(step, 400); return; }
+      const started = performance.now(), frame = new Image();
+      const again = () => setTimeout(step, Math.max(0, 50 - (performance.now() - started)));
+      frame.onload = () => { if (active()) img.src = frame.src; again(); };
+      frame.onerror = () => setTimeout(step, 1000);
+      frame.src = next();
+    };
+    step();
+  }
+  const player = (item, w) => {
+    if (item.kind === 'theme') return () => themeUrl(item.id, w);
+    const from = performance.now(), length = item.farewell ? 4.6 : 10.6;
+    return () => sceneUrl(item.id, (performance.now() - from) / 1000 % length, w);
+  };
+
+  function items() {
+    if (look === 0) return gallery.themes.map(t => ({...t, kind: 'theme', on: t.id === gallery.shown}));
+    const scenes = gallery.scenes.filter(s => s.farewell === (look === 1))
+      .map(s => ({...s, kind: 'scene', on: look === 1 && s.id === gallery.farewell}));
+    if (look === 1) scenes.push({kind: 'none', id: '', title: 'Без анимации', about: 'Экран просто гаснет', on: gallery.farewell === ''});
+    return scenes;
+  }
+
+  function hero(item) {
+    const same = picked?.id === item.id && picked.kind === item.kind;
+    picked = item;
+    $('heroTitle').textContent = item.title;
+    $('heroAbout').textContent = item.about || '';
+    $('heroBadge').textContent = item.kind === 'theme' ? 'сейчас на экране' : 'выбрано';
+    $('heroBadge').hidden = !item.on;
+    $('heroTheme').hidden = item.kind !== 'theme'; $('heroScene').hidden = item.kind !== 'scene';
+    $('heroDelete').hidden = item.id === 'main';
+    $('carouselIn').checked = !skipped.includes(item.id);
+    if (same) return;
+    const mine = ++watching;
+    $('heroImage').classList.toggle('dark', item.kind === 'none');
+    if (item.kind === 'none') { $('heroImage').removeAttribute('src'); return; }
+    $('heroScreen').animate([{opacity: .3, transform: 'scale(.97)'}, {opacity: 1, transform: 'none'}], {duration: 300, easing: 'ease-out'});
+    animate($('heroImage'), player(item, 800), () => mine === watching);
+  }
+
+  async function choose(item, card) {
+    try {
+      if (item.kind === 'theme') {
+        await openTheme(item.id);
+        gallery.shown = item.id;
+        if (connected) await sendNow(); // без экрана тема просто открывается
+      } else if (look === 1) {
+        await post('api/gallery', {action: 'farewell', value: item.id});
+        gallery.farewell = item.id;
+      }
+      hero({...item, on: look < 2});
+      for (const c of $('themeGrid').children) c.classList.toggle('shown', c === card);
+    } catch (e) { fail(e); }
+  }
+
   async function themes() {
-    const list = await (await send('api/layouts')).json();
-    const perPage = innerWidth <= 1150 ? 6 : 8, pages = Math.ceil(list.length / perPage);
+    gallery = await (await send('api/gallery')).json();
+    const list = items(), few = look !== 0 && list.length <= 6, perPage = few ? 6 : 12;
+    const cells = look === 0 ? list.length + 1 : list.length, pages = Math.max(1, Math.ceil(cells / perPage));
     themePage = Math.min(themePage, pages - 1);
-    $('themeGrid').replaceChildren(...list.slice(themePage * perPage, (themePage + 1) * perPage).map(t => {
-      const check = make('input', {type:'checkbox', checked: !skipped.includes(t.id)});
-      check.onchange = async () => {
-        skipped = skipped.filter(id => id !== t.id);
-        if (!check.checked) skipped.push(t.id);
-        try { await post('api/settings', {carouselSkip: skipped}); } catch (e) { fail(e); }
-      };
-      const img = make('img', {src: 'preview.png?id=' + encodeURIComponent(t.id), alt: t.title,
-        onclick: () => openTheme(t.id).then(() => open('editor')).catch(fail)});
-      return make('div', {className: 'theme' + (t.id === current ? ' shown' : '')}, img, make('label', {}, check, t.title));
-    }));
+    [...$('lookTabs').querySelectorAll('button')].forEach((b, n) => {
+      b.classList.toggle('on', n === look);
+      if (n === look) Object.assign(lookPill.style, {left: b.offsetLeft + 'px', top: b.offsetTop + 'px', width: b.offsetWidth + 'px', height: b.offsetHeight + 'px'});
+    });
+    $('lookHint').textContent = LOOKS[look][1];
+    $('ownThemes').hidden = look !== 0;
+    const cards = list.map(item => {
+      const img = make('img', {alt: '', draggable: false});
+      if (item.kind === 'theme') img.src = themeUrl(item.id, 360);
+      if (item.kind === 'scene') img.src = sceneUrl(item.id, item.poster, 360);
+      const card = make('button', {type: 'button', className: 'theme' + (item.on ? ' shown' : ''), title: item.about || item.title},
+        make('div', {className: 'shot'}, item.kind === 'none' ? make('div', {className: 'off'}) : img), make('b', {textContent: item.title}));
+      card.onclick = () => choose(item, card);
+      if (item.kind !== 'none') {
+        let over = 0;
+        card.onpointerenter = () => { const mine = ++over; animate(img, player(item, 360), () => mine === over && card.isConnected); };
+        card.onpointerleave = () => { over++; if (item.kind === 'scene') img.src = sceneUrl(item.id, item.poster, 360); };
+      }
+      return card;
+    });
+    if (look === 0) cards.push(make('button', {type: 'button', className: 'theme new', title: 'Копия выбранной темы, которую можно менять как угодно',
+      onclick: async () => {
+        try { await openTheme(await (await send('api/layouts?from=' + current, {method: 'POST'})).json()); open('editor'); } catch (e) { fail(e); }
+      }}, make('span', {textContent: '+'}), make('b', {textContent: 'Своя тема'})));
+    $('themeGrid').classList.toggle('few', few);
+    $('themeGrid').replaceChildren(...cards.slice(themePage * perPage, (themePage + 1) * perPage));
     cascade($('themeGrid').children);
     pager($('themePager'), themePage, pages, p => { themePage = p; themes().catch(fail); });
+    hero(list.find(i => picked && i.id === picked.id) ?? list.find(i => i.on) ?? list[0]);
   }
+  $('heroEdit').onclick = () => openTheme(picked.id).then(() => open('editor')).catch(fail);
+  $('heroDelete').onclick = async () => {
+    if (!confirm('Удалить тему «' + picked.title + '»?')) return;
+    try { await send('api/layouts?id=' + encodeURIComponent(picked.id), {method: 'DELETE'}); picked = null; await openTheme('main'); await themes(); } catch (e) { fail(e); }
+  };
+  $('heroPlay').onclick = () => post('api/gallery', {action: 'play', value: picked.id}).then(() => done($('heroPlay'))).catch(fail);
+  $('carouselIn').onchange = async e => {
+    skipped = skipped.filter(id => id !== picked.id);
+    if (!e.target.checked) skipped.push(picked.id);
+    try { await post('api/settings', {carouselSkip: skipped}); } catch (err) { fail(err); }
+  };
 
   // ── клавиши нампада и голос ──
   const PAD = [['NumLock', ''], ['Divide', '/'], ['Multiply', '*'], ['Subtract', '−'],

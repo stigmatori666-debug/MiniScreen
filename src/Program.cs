@@ -350,7 +350,7 @@ app.MapPost("/api/live", async (HttpRequest request) =>
 object SettingsState() => new
 {
     Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect, settings.CarouselSeconds, settings.CarouselSkip, settings.LiveFps,
-    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness, settings.Remote, settings.City, settings.Animate, settings.Farewell,
+    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness, settings.Remote, settings.City, settings.Animate,
     RemoteLink = settings.Remote ? Remote.Link(settings.RemoteKey) : "",
 };
 app.MapGet("/api/settings", () => Results.Json(SettingsState(), Engine.Json));
@@ -378,7 +378,6 @@ app.MapPost("/api/settings", async (HttpRequest request) =>
         settings.City = MiniScreen.Sensors.WeatherSensor.City = city.Trim();
         settings.Save();
     }
-    if (body.Farewell is { } goodbye) { settings.Farewell = goodbye; settings.Save(); }
     if (body.Animate is { } animate) { settings.Animate = animate; settings.Save(); }
     if (body.Slide is { } slide) { settings.Slide = slide; settings.Save(); }
     if (body.CpuAlert is { } cpuAlert) { settings.CpuAlert = engine.CpuAlert = Math.Clamp(cpuAlert, 0, 120); settings.Save(); }
@@ -435,31 +434,99 @@ bool Perform(Func<Effect> make)
     if (engine.Effect is null) engine.Effect = make();
     return true;
 }
+var stages = Modules.Load<IScene>();
+IScene? Stage(string id) => stages.FirstOrDefault(s => s.Id == id);
 // Компьютер выключается: прощаемся и гасим экран. Дольше пяти секунд Windows ждать не станет.
-FarewellEffect? farewell = null;
+Effect? farewell = null;
 void Ending()
 {
     if (!screen.Connected) return;
-    if (settings.Farewell && screen.Live is { Source: ThemePicture.Source })
+    if (Stage(settings.Farewell) is { } last && screen.Live is { Source: ThemePicture.Source })
     {
-        farewell = new FarewellEffect(Mask.Script(fonts)) { Hold = true };
+        farewell = last.Make("", Mask.Script(fonts), hold: true);
         engine.Effect = farewell;
         farewell.Wait(TimeSpan.FromSeconds(4.4));
     }
     screen.SetBrightness(0);
     Thread.Sleep(150); // команда должна успеть уйти по кабелю
 }
-app.MapPost("/api/effect", async (HttpRequest request) =>
+
+// ── раздел «Оформление» ──
+app.MapGet("/api/gallery", () =>
+{
+    engine.Layouts.Rescan(); // новый файл темы сразу становится карточкой
+    return Results.Json(new
+    {
+        switcher.Shown, settings.Farewell,
+        Themes = engine.Layouts.All.Select(l => new { l.Id, l.Layout.Title, l.Layout.About }),
+        Scenes = stages.Select(s => new { s.Id, s.Title, s.About, s.Farewell, s.Poster }),
+    }, Engine.Json);
+});
+app.MapPost("/api/gallery", async (HttpRequest request) =>
 {
     var body = await Body<ScreenAction>(request);
-    var played = body.Action switch
+    var id = body.Value ?? "";
+    switch (body.Action)
     {
-        "farewell" => Perform(() => new FarewellEffect(Mask.Script(fonts))),
-        "hearts" => Perform(() => new HeartsEffect(settings.SecretText, Mask.Script(fonts))),
-        _ => throw new ArgumentException("Нет такой сценки"),
-    };
-    if (!played) throw new ArgumentException("Сначала подключите экран и включите «Темы рисует компьютер»");
+        case "farewell": // выбрать прощание
+            if (id.Length > 0 && Stage(id) is not { Farewell: true }) throw new ArgumentException("Нет такого прощания");
+            settings.Farewell = id; settings.Save();
+            break;
+        case "play": // показать сценку на экране
+            var stage = Stage(id) ?? throw new ArgumentException("Нет такой сценки");
+            if (!Perform(() => stage.Make(settings.SecretText, Mask.Script(fonts), hold: false)))
+                throw new ArgumentException("Сначала подключите экран и включите «Темы рисует компьютер»");
+            break;
+        default: throw new ArgumentException("Неизвестное действие");
+    }
     return Results.Ok();
+});
+
+// Живые превью: небольшая картинка с ходом анимации. Окно просит следующий кадр, только пока на него смотрят.
+var previewClock = Stopwatch.StartNew();
+var previewEffects = new Dictionary<string, (string Text, Effect Effect, double Seconds)>();
+IResult Small(HttpContext context, Bitmap picture, int width)
+{
+    using var small = new Bitmap(width, width * picture.Height / picture.Width, PixelFormat.Format24bppRgb);
+    using (var g = Graphics.FromImage(small))
+    {
+        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
+        g.DrawImage(picture, 0, 0, small.Width, small.Height);
+    }
+    var stream = new MemoryStream();
+    using var quality = new EncoderParameters(1) { Param = { [0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 88L) } };
+    small.Save(stream, ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid), quality);
+    context.Response.Headers.CacheControl = "no-store";
+    return Results.Bytes(stream.ToArray(), "image/jpeg");
+}
+app.MapGet("/preview.jpg", (HttpContext context, string id, int? w) =>
+{
+    using var bitmap = engine.Render(engine.PreviewCopy(id), time: previewClock.Elapsed.TotalSeconds + 1);
+    return Small(context, bitmap, Math.Clamp(w ?? 480, 160, 1024));
+});
+app.MapGet("/scene.jpg", (HttpContext context, string id, double t, int? w) =>
+{
+    var stage = Stage(id) ?? throw new ArgumentException("Нет такой сценки");
+    using var theme = engine.Render(engine.Layouts.Get(switcher.Shown));
+    using var under = new Bitmap(theme, FrameCodec.Width, FrameCodec.Height);
+    var area = new Rectangle(0, 0, under.Width, under.Height);
+    var frame = new byte[area.Width * area.Height * 4];
+    var bits = under.LockBits(area, ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+    System.Runtime.InteropServices.Marshal.Copy(bits.Scan0, frame, 0, frame.Length);
+    under.UnlockBits(bits);
+    lock (previewEffects)
+    {
+        if (!previewEffects.TryGetValue(id, out var made) || made.Text != settings.SecretText)
+        {
+            var effect = stage.Make(settings.SecretText, Mask.Script(fonts), hold: false);
+            previewEffects[id] = made = (settings.SecretText, effect, effect.Seconds);
+        }
+        made.Effect.Draw((byte[])frame.Clone(), frame, double.IsFinite(t) ? Math.Clamp(t, 0, made.Seconds) : 0);
+    }
+    bits = under.LockBits(area, ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
+    System.Runtime.InteropServices.Marshal.Copy(frame, 0, bits.Scan0, frame.Length);
+    under.UnlockBits(bits);
+    return Small(context, under, Math.Clamp(w ?? 480, 160, 1024));
 });
 
 // Клавиши нампада и голосовые команды: действия у них общие.
@@ -560,4 +627,4 @@ return 0;
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
 internal sealed record ControlChange(bool? KeysOn, Dictionary<string, string>? Keys, string? VoiceMode, string? VoiceKey, string? SecretWord, string? SecretText);
-internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, bool? Farewell);
+internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate);

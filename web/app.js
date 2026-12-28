@@ -388,7 +388,6 @@ async function openTheme(id) {
   layout = await (await send(layoutUrl())).json();
   saved = JSON.stringify(layout);
   history.length = 0; $('undo').disabled = true;
-  $('carouselIn').checked = !skipped.includes(current);
   ink = [];
   showTheme(); draw(); select(-1); refresh(); fit().catch(fail);
 }
@@ -436,9 +435,9 @@ let skipped = [];
 async function programPoll() {
   const s = await (await send('api/settings')).json();
   if (document.activeElement !== $('city')) $('city').value = s.city;
-  $('animate').checked = s.animate; $('farewell').checked = s.farewell;
+  $('animate').checked = s.animate;
   $('autostart').checked = s.autostart; $('startInTray').checked = s.startInTray;
-  skipped = s.carouselSkip; $('carouselSeconds').value = s.carouselSeconds; $('carouselIn').checked = !skipped.includes(current);
+  skipped = s.carouselSkip; $('carouselSeconds').value = s.carouselSeconds;
   $('carouselNext').disabled = !connected;
   $('liveFps').value = s.liveFps; $('pcThemes').checked = s.pcThemes; $('slide').checked = s.slide; $('remote').checked = s.remote;
   $('remoteLink').textContent = s.remoteLink ? 'Откройте на телефоне: ' + s.remoteLink + '. Ссылку никому не давайте.' : ''; await showScenes(s.scenes); $('cpuAlert').value = s.cpuAlert; $('gpuAlert').value = s.gpuAlert;
@@ -450,18 +449,11 @@ for (const id of ['autostart', 'startInTray'])
     try { await post('api/settings', {[id]: e.target.checked}); await programPoll(); } catch (err) { fail(err); }
   };
 $('carouselSeconds').onchange = e => post('api/settings', {carouselSeconds: Number(e.target.value)}).catch(fail);
-$('carouselIn').onchange = async e => {
-  skipped = skipped.filter(id => id !== current);
-  if (!e.target.checked) skipped.push(current);
-  try { await post('api/settings', {carouselSkip: skipped}); } catch (err) { fail(err); }
-};
 $('carouselNext').onclick = () => screenDo('next');
 $('city').onchange = e => post('api/settings', {city: e.target.value}).catch(fail);
 $('pcThemes').onchange = e => post('api/settings', {pcThemes: e.target.checked}).then(programPoll).catch(fail);
 $('animate').onchange = e => post('api/settings', {animate: e.target.checked}).catch(fail);
-$('farewell').onchange = e => post('api/settings', {farewell: e.target.checked}).catch(fail);
-for (const [id, action] of [['farewellShow', 'farewell'], ['heartsShow', 'hearts']])
-  $(id).onclick = () => post('api/effect', {action}).then(() => $('error').textContent = '').catch(fail);
+$('heartsShow').onclick = () => post('api/gallery', {action: 'play', value: 'hearts'}).then(() => done($('heartsShow'))).catch(fail);
 $('slide').onchange = e => post('api/settings', {slide: e.target.checked}).catch(fail);
 for (const id of ['cpuAlert', 'gpuAlert'])
   $(id).onchange = e => post('api/settings', {[id]: Number(e.target.value)}).catch(fail);

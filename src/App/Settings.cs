@@ -69,8 +69,8 @@ public sealed class Settings
     public string SecretWord { get; set; } = "";
     public string SecretText { get; set; } = "";
 
-    /// <summary>Прощальная анимация, когда компьютер выключается.</summary>
-    public bool Farewell { get; set; } = true;
+    /// <summary>Какая прощальная анимация идёт при выключении компьютера; пусто — экран просто гаснет.</summary>
+    public string Farewell { get; set; } = "vortex";
 
     private string _path = "";
     private readonly object _lock = new();

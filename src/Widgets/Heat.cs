@@ -122,7 +122,7 @@ internal static class Sprites
 }
 
 /// <summary>Пламя и искры снизу: цвет, сила и высота идут за нагревом.</summary>
-public sealed class Heat : IWidget
+public sealed class Heat : IWidget, IAnimated
 {
     public const string Name = "heat";
     private const int W = 160, H = 94, Sparks = 70;
@@ -197,7 +197,7 @@ public sealed class Heat : IWidget
 }
 
 /// <summary>Вентилятор с подсветкой: крутится как настоящий, свет кольца идёт за нагревом.</summary>
-public sealed class Fan : IWidget
+public sealed class Fan : IWidget, IAnimated
 {
     private const int Blades = 9;
     private const double Pitch = 2 * Math.PI / Blades, Hub = 0.25, Tip = 0.83, RingAt = 0.895;

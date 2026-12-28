@@ -322,6 +322,12 @@ public static class SelfTest
                    && VoiceCommands.Parse("ну абракадабра", themes, "абракадабра") == "secret"
                    && VoiceCommands.Parse("привет", themes) is null;
         });
+        Check("в «Оформлении» у каждой сценки своё имя, и прощание по умолчанию существует", () =>
+        {
+            var stages = Modules.Load<IScene>();
+            return stages.Count > 0 && stages.Select(s => s.Id).Distinct().Count() == stages.Count
+                   && stages.Any(s => s.Farewell && s.Id == new App.Settings().Farewell);
+        });
         Check("рамка часов идёт по цифрам, а не по всему элементу", () =>
         {
             var clock = new WidgetConfig { Type = "value", X = 11, Y = 0, W = 546, H = 228 };

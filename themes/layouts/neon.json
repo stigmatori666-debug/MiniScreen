@@ -1,20 +1,162 @@
 {
-  "title": "Неон",
+  "title": "\u041d\u0435\u043e\u043d",
+  "about": "\u042f\u0440\u043a\u0438\u0435 \u043a\u043e\u043b\u044c\u0446\u0430 \u043d\u0430 \u0442\u0451\u043c\u043d\u043e\u043c \u0444\u043e\u043d\u0435",
   "backgroundTop": "#0d0221",
   "backgroundBottom": "#1a0536",
   "widgets": [
-    { "type": "neongrid", "x": 0, "y": 0, "w": 1024, "h": 600, "options": { "horizon": 64 } },
-    { "type": "value", "x": 348, "y": 0, "w": 276, "h": 133, "options": { "data": "time", "size": 92, "color": "#ffffff" } },
-    { "type": "ring", "x": 52, "y": 170, "w": 260, "h": 260, "options": { "data": "Cpu_Freq", "color": "#22d3ee", "thickness": 20 } },
-    { "type": "ring", "x": 382, "y": 170, "w": 260, "h": 260, "options": { "data": "Gpu_Load", "color": "#e879f9", "thickness": 20 } },
-    { "type": "ring", "x": 712, "y": 170, "w": 260, "h": 260, "options": { "data": "Memory_Load", "color": "#fbbf24", "thickness": 20 } },
-    { "type": "value", "x": 124, "y": 224, "w": 228, "h": 110, "options": { "data": "Cpu_Freq", "size": 76, "color": "#ffffff" } },
-    { "type": "value", "x": 454, "y": 224, "w": 228, "h": 110, "options": { "data": "Gpu_Load", "size": 76, "color": "#ffffff" } },
-    { "type": "value", "x": 784, "y": 224, "w": 228, "h": 110, "options": { "data": "Memory_Load", "size": 76, "color": "#ffffff" } },
-    { "type": "text", "x": 108, "y": 446, "w": 200, "h": 50, "options": { "text": "ПРОЦЕССОР", "size": 30, "color": "#22d3ee" } },
-    { "type": "text", "x": 402, "y": 446, "w": 250, "h": 50, "options": { "text": "ВИДЕОКАРТА", "size": 30, "color": "#e879f9" } },
-    { "type": "text", "x": 782, "y": 446, "w": 200, "h": 50, "options": { "text": "ПАМЯТЬ", "size": 30, "color": "#fbbf24" } },
-    { "type": "value", "x": 470, "y": 500, "w": 144, "h": 69, "options": { "data": "GPU_Temp", "size": 48, "color": "#ffffff" } },
-    { "type": "value", "x": 40, "y": 562, "w": 944, "h": 40, "options": { "data": "Claude", "size": 26, "color": "#f0a58a" } }
+    {
+      "type": "neongrid",
+      "x": 0,
+      "y": 0,
+      "w": 1024,
+      "h": 600,
+      "options": {
+        "horizon": 64
+      }
+    },
+    {
+      "type": "value",
+      "x": 348,
+      "y": 0,
+      "w": 276,
+      "h": 133,
+      "options": {
+        "data": "time",
+        "size": 92,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "ring",
+      "x": 52,
+      "y": 170,
+      "w": 260,
+      "h": 260,
+      "options": {
+        "data": "Cpu_Freq",
+        "color": "#22d3ee",
+        "thickness": 20
+      }
+    },
+    {
+      "type": "ring",
+      "x": 382,
+      "y": 170,
+      "w": 260,
+      "h": 260,
+      "options": {
+        "data": "Gpu_Load",
+        "color": "#e879f9",
+        "thickness": 20
+      }
+    },
+    {
+      "type": "ring",
+      "x": 712,
+      "y": 170,
+      "w": 260,
+      "h": 260,
+      "options": {
+        "data": "Memory_Load",
+        "color": "#fbbf24",
+        "thickness": 20
+      }
+    },
+    {
+      "type": "value",
+      "x": 124,
+      "y": 224,
+      "w": 228,
+      "h": 110,
+      "options": {
+        "data": "Cpu_Freq",
+        "size": 76,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "value",
+      "x": 454,
+      "y": 224,
+      "w": 228,
+      "h": 110,
+      "options": {
+        "data": "Gpu_Load",
+        "size": 76,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "value",
+      "x": 784,
+      "y": 224,
+      "w": 228,
+      "h": 110,
+      "options": {
+        "data": "Memory_Load",
+        "size": 76,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 108,
+      "y": 446,
+      "w": 200,
+      "h": 50,
+      "options": {
+        "text": "\u041f\u0420\u041e\u0426\u0415\u0421\u0421\u041e\u0420",
+        "size": 30,
+        "color": "#22d3ee"
+      }
+    },
+    {
+      "type": "text",
+      "x": 402,
+      "y": 446,
+      "w": 250,
+      "h": 50,
+      "options": {
+        "text": "\u0412\u0418\u0414\u0415\u041e\u041a\u0410\u0420\u0422\u0410",
+        "size": 30,
+        "color": "#e879f9"
+      }
+    },
+    {
+      "type": "text",
+      "x": 782,
+      "y": 446,
+      "w": 200,
+      "h": 50,
+      "options": {
+        "text": "\u041f\u0410\u041c\u042f\u0422\u042c",
+        "size": 30,
+        "color": "#fbbf24"
+      }
+    },
+    {
+      "type": "value",
+      "x": 470,
+      "y": 500,
+      "w": 144,
+      "h": 69,
+      "options": {
+        "data": "GPU_Temp",
+        "size": 48,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "value",
+      "x": 40,
+      "y": 562,
+      "w": 944,
+      "h": 40,
+      "options": {
+        "data": "Claude",
+        "size": 26,
+        "color": "#f0a58a"
+      }
+    }
   ]
 }

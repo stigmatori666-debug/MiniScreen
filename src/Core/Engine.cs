@@ -49,6 +49,20 @@ public sealed class Engine : IDisposable
 
     public LayoutStore Layouts { get; }
 
+    private readonly Dictionary<string, (Layout From, Layout Copy)> _copies = new();
+
+    /// <summary>Копия темы для живых превью: ход анимаций у неё свой и показу на экране не мешает.</summary>
+    public Layout PreviewCopy(string id)
+    {
+        var from = Layouts.Get(id);
+        lock (_copies)
+        {
+            if (!_copies.TryGetValue(id, out var pair) || pair.From != from)
+                _copies[id] = pair = (from, JsonSerializer.Deserialize<Layout>(JsonSerializer.Serialize(from, Json), Json)!);
+            return pair.Copy;
+        }
+    }
+
     /// <summary>Сценка поверх темы (сердечки, прощание); null — обычный показ.</summary>
     public MiniScreen.Live.Effect? Effect { get => _effect; set => _effect = value; }
     private volatile MiniScreen.Live.Effect? _effect;
@@ -90,6 +104,8 @@ public sealed class Engine : IDisposable
         if (layout.Widgets.Any(w => w is null || w.Options is null || w.W is < 1 or > 4096 || w.H is < 1 or > 4096
                                     || Math.Abs(w.X) > 4096 || Math.Abs(w.Y) > 4096))
             throw new ArgumentException("Недопустимый размер элемента");
+        layout.About ??= "";
+        if (layout.About.Length > 160) throw new ArgumentException("Слишком длинное описание темы");
         if (layout.Auto is null || layout.Title is null || layout.Title.Length > 60)
             throw new ArgumentException("Недопустимое название или правило темы");
         Paint.Parse(layout.BackgroundTop);

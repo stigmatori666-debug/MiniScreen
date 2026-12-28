@@ -56,8 +56,8 @@ public sealed unsafe class ThemePicture : ILayered
     {
         var (id, beat) = (_shown(), _engine.Beat);
         if (_engine.Effect is { } effect) return Play(effect, id, output);
-        // Вентиляторы крутятся только в полном кадре: слоями фон двигает экран, а цифры меняются раз в секунду.
-        var spins = _engine.Layouts.Get(id).Widgets.Any(w => w.Type == "fan");
+        // Вентиляторы и пламя движутся только в полном кадре: слоями фон двигает экран, а цифры меняются раз в секунду.
+        var spins = _engine.Layouts.Get(id).Widgets.Any(w => _engine.Widgets.GetValueOrDefault(w.Type) is IAnimated);
         if (_animate() && !NoLayers && !spins) return Layer(output, id, beat);
         Backdrop = null;
         if (_moving.IsRunning) return Slide(output);

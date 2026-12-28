@@ -39,6 +39,44 @@ public abstract class Effect
     protected static double Bell(double x, double width) => Math.Exp(-x * x / (2 * width * width));
 }
 
+/// <summary>
+/// Сценка в разделе «Оформление». Новая сценка — новый класс с этим интерфейсом: карточка, превью
+/// и выбор появятся сами (Modules.cs).
+/// </summary>
+public interface IScene
+{
+    string Id { get; }
+    string Title { get; }
+    string About { get; }
+    /// <summary>true — прощание при выключении (выбирают одно), false — сценка по команде.</summary>
+    bool Farewell { get; }
+    /// <summary>Самый красивый момент: по нему рисуется карточка.</summary>
+    double Poster { get; }
+    /// <param name="text">Надпись пользователя.</param>
+    /// <param name="hold">Оставить последний кадр: компьютер выключается.</param>
+    Effect Make(string text, FontFamily script, bool hold);
+}
+
+public sealed class HeartsScene : IScene
+{
+    public string Id => "hearts";
+    public string Title => "Сердечки";
+    public string About => "Огоньки слетаются в бьющееся сердце, под ним пишется ваша надпись";
+    public bool Farewell => false;
+    public double Poster => 6.4;
+    public Effect Make(string text, FontFamily script, bool hold) => new HeartsEffect(text, script) { Hold = hold };
+}
+
+public sealed class VortexScene : IScene
+{
+    public string Id => "vortex";
+    public string Title => "Кольцо света";
+    public string About => "Тема закручивается в светящееся кольцо, «До встречи», искра гаснет";
+    public bool Farewell => true;
+    public double Poster => 2.6;
+    public Effect Make(string text, FontFamily script, bool hold) => new FarewellEffect(script) { Hold = hold };
+}
+
 /// <summary>Цвет света, доли от 1; больше 1 — пересвет, уходит в белый.</summary>
 public readonly record struct Light(float R, float G, float B)
 {
