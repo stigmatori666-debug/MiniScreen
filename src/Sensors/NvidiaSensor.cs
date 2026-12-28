@@ -18,6 +18,7 @@ public sealed class NvidiaSensor : ISensor
     [StructLayout(LayoutKind.Sequential)] private struct Memory { public ulong Total, Free, Used; }
 
     [DllImport(Library)] private static extern int nvmlInit_v2();
+    [DllImport(Library)] private static extern int nvmlShutdown();
     [DllImport(Library)] private static extern int nvmlDeviceGetHandleByIndex_v2(uint index, out IntPtr device);
     [DllImport(Library)] private static extern int nvmlDeviceGetUtilizationRates(IntPtr device, out Utilization value);
     [DllImport(Library)] private static extern int nvmlDeviceGetTemperature(IntPtr device, int sensor, out uint celsius);
@@ -39,11 +40,11 @@ public sealed class NvidiaSensor : ISensor
         if (nvmlDeviceGetName(_device, text, (uint)text.Length) != 0) return "";
         return _name = System.Text.Encoding.UTF8.GetString(text).TrimEnd('\0').Replace("NVIDIA ", "").Replace("GeForce ", "");
     }
-    private bool _missing;
+    private DateTime _retry; // не открылась: пробуем снова раз в минуту
 
     public void Read(IDictionary<string, object> data)
     {
-        if (_missing || !Open()) return;
+        if (!Open()) return;
         const float gb = 1024f * 1024 * 1024;
         var failed = 0;
         bool Ok(int code) { if (code != 0) failed++; return code == 0; }
@@ -61,16 +62,23 @@ public sealed class NvidiaSensor : ISensor
         if (Ok(nvmlDeviceGetPowerUsage(_device, out var power))) data["gpu.power"] = power / 1000f;
         if (Ok(nvmlDeviceGetFanSpeed(_device, out var fan))) data["gpu.fan"] = (float)fan;
         // Драйвер обновили или перезапустили: в следующий раз открываем заново.
-        if (failed >= 3) _device = IntPtr.Zero;
+        if (failed >= 3) { _device = IntPtr.Zero; _name = null; nvmlShutdown(); }
     }
 
     private bool Open()
     {
         if (_device != IntPtr.Zero) return true;
-        try { return nvmlInit_v2() == 0 && nvmlDeviceGetHandleByIndex_v2(0, out _device) == 0; }
+        if (DateTime.UtcNow < _retry) return false;
+        try
+        {
+            if (nvmlInit_v2() == 0 && nvmlDeviceGetHandleByIndex_v2(0, out _device) == 0) return true;
+            _device = IntPtr.Zero;
+            _retry = DateTime.UtcNow.AddMinutes(1);
+            return false;
+        }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
         {
-            _missing = true; // не NVIDIA
+            _retry = DateTime.UtcNow.AddMinutes(1); // не NVIDIA или драйвер как раз обновляется
             return false;
         }
     }

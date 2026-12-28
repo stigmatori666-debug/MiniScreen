@@ -100,6 +100,7 @@ public sealed class Settings
     /// <summary>Откуда переключились на телевизор: туда же возвращаем экран и звук.</summary>
     public string MainMonitor { get; set; } = "";
     public string MainSound { get; set; } = "";
+    public string MainSoundId { get; set; } = "";
 
     /// <summary>Что можно открыть голосом: строки «название = путь или ссылка».</summary>
     public string VoicePrograms { get; set; } = "";
@@ -115,15 +116,27 @@ public sealed class Settings
     public static Settings Load(string root)
     {
         var path = Path.Combine(root, "data", "settings.json");
-        Settings? settings = null;
-        try
+        // Файл испорчен (сбой при выключении): берём копию прошлого сохранения, settings.json.bak.
+        var settings = Read(path);
+        if (settings is null && Read(path + ".bak") is { } spare)
         {
-            if (File.Exists(path)) settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), Engine.Json);
+            settings = spare;
+            Console.Error.WriteLine("Настройки восстановлены из копии");
+            try { File.Copy(path + ".bak", path, true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Console.Error.WriteLine($"Настройки: {e.Message}"); }
         }
-        catch (Exception e) when (e is JsonException or IOException) { Console.Error.WriteLine($"Настройки не прочитались: {e.Message}"); }
         settings ??= new Settings();
         settings._path = path;
         return settings;
+    }
+
+    private static Settings? Read(string path)
+    {
+        try
+        {
+            return File.Exists(path) ? JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), Engine.Json) : null;
+        }
+        catch (Exception e) when (e is JsonException or IOException) { Console.Error.WriteLine($"Настройки не прочитались: {e.Message}"); return null; }
     }
 
     public void Save()
@@ -132,7 +145,8 @@ public sealed class Settings
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             File.WriteAllText(_path + ".tmp", JsonSerializer.Serialize(this, Engine.Json));
-            File.Move(_path + ".tmp", _path, true);
+            if (File.Exists(_path)) File.Replace(_path + ".tmp", _path, _path + ".bak");
+            else File.Move(_path + ".tmp", _path);
         }
     }
 }

@@ -83,68 +83,86 @@ public sealed class VoiceControl : IDisposable
         {
             OneThread();
             _model ??= new SpeechModel(ModelFolder);
-            using var sound = new BlockingCollection<byte[]>(100);
-            var gate = new VoiceGate();
-            bool Down() => GetAsyncKeyState(setup.Key) < 0;
-            WaveInEvent Microphone()
-            {
-                var mic = new WaveInEvent { DeviceNumber = -1, WaveFormat = new WaveFormat(Speech.Rate, 16, 1), BufferMilliseconds = 100 };
-                mic.DataAvailable += (_, e) => sound.TryAdd(e.Buffer.AsSpan(0, e.BytesRecorded).ToArray());
-                mic.StartRecording();
-                return mic;
-            }
-            if (setup.Mode == "always")
-            {
-                using var mic = Microphone();
-                using var speech = new Speech(_model, setup.Phrases);
-                State = $"Слушаю. Скажите «{setup.Wake}» и команду";
-                while (!stop.IsCancellationRequested)
-                {
-                    if (!sound.TryTake(out var part, 200) || speech.Feed(part, part.Length) is not { Length: > 0 } phrase) continue;
-                    if (gate.Hear(phrase, setup.Wake, DateTime.UtcNow) is { Length: > 0 } command) Command(command);
-                }
-                return;
-            }
-            State = "Готово: зажмите клавишу и говорите";
-            while (!stop.IsCancellationRequested)
-            {
-                if (!Down()) { stop.WaitHandle.WaitOne(40); continue; }
-                while (sound.TryTake(out _)) { }
-                // Ход каждого нажатия виден в data/log.txt: открылся ли микрофон, был ли звук, что понято.
-                Console.Error.WriteLine("Голос: клавиша зажата");
-                var held = System.Diagnostics.Stopwatch.StartNew();
-                var peak = 0;
-                Speech speech;
-                var words = new List<string>();
-                // Микрофон открываем первым: распознаватель готовится не мгновенно, а начало фразы терять нельзя.
-                using (var mic = Microphone())
-                {
-                    mic.DataAvailable += (_, e) =>
-                    {
-                        for (var i = 0; i + 1 < e.BytesRecorded; i += 2) peak = Math.Max(peak, Math.Abs((int)BitConverter.ToInt16(e.Buffer, i)));
-                    };
-                    speech = new Speech(_model, setup.Phrases);
-                    var ready = held.ElapsedMilliseconds;
-                    Console.Error.WriteLine($"Голос: микрофон открыт, распознаватель готов за {ready} мс");
-                    while (Down() && !stop.IsCancellationRequested)
-                        if (sound.TryTake(out var part, 50) && speech.Feed(part, part.Length) is { Length: > 0 } phrase) words.Add(phrase);
-                    Thread.Sleep(250); // хвост последнего слова
-                    mic.StopRecording();
-                }
-                while (sound.TryTake(out var part))
-                    if (speech.Feed(part, part.Length) is { Length: > 0 } phrase) words.Add(phrase);
-                words.Add(speech.Finish());
-                speech.Dispose();
-                var said = string.Join(' ', words).Trim();
-                Console.Error.WriteLine($"Голос: держали {held.Elapsed.TotalSeconds:F1} с, громкость {peak * 100 / 32768}%, услышано «{said}»");
-                if (said.Length > 0) Command(said);
-            }
         }
         catch (Exception e)
         {
-            // Нет микрофона, повреждена модель и т.п.: программа работает дальше без голоса.
+            // Повреждена модель и т.п.: программа работает дальше без голоса.
             State = "Голос не работает: " + e.Message;
             Console.Error.WriteLine($"Голос: {e}");
+            return;
+        }
+        // Микрофон пропал (вынули наушники, обновили драйвер): не сдаёмся, а пробуем снова.
+        while (!stop.IsCancellationRequested)
+        {
+            try { Hear(setup, stop); }
+            catch (Exception e)
+            {
+                State = "Микрофон не отвечает, пробую снова: " + e.Message;
+                Console.Error.WriteLine($"Голос: {e.Message}");
+                stop.WaitHandle.WaitOne(3000);
+            }
+        }
+    }
+
+    // Микрофон каждый раз берётся заново: тот, что сейчас выбран в Windows.
+    private static WaveInEvent Microphone(BlockingCollection<byte[]> sound)
+    {
+        var mic = new WaveInEvent { DeviceNumber = -1, WaveFormat = new WaveFormat(Speech.Rate, 16, 1), BufferMilliseconds = 100 };
+        mic.DataAvailable += (_, e) => sound.TryAdd(e.Buffer.AsSpan(0, e.BytesRecorded).ToArray());
+        try { mic.StartRecording(); }
+        catch { mic.Dispose(); throw; }
+        return mic;
+    }
+
+    private void Hear(VoiceSetup setup, CancellationToken stop)
+    {
+        using var sound = new BlockingCollection<byte[]>(100);
+        var gate = new VoiceGate();
+        bool Down() => GetAsyncKeyState(setup.Key) < 0;
+        if (setup.Mode == "always")
+        {
+            var lost = false;
+            using var mic = Microphone(sound);
+            mic.RecordingStopped += (_, _) => lost = true;
+            using var speech = new Speech(_model!, setup.Phrases);
+            State = $"Слушаю. Скажите «{setup.Wake}» и команду";
+            while (!stop.IsCancellationRequested)
+            {
+                if (lost) throw new InvalidOperationException("запись остановилась");
+                if (!sound.TryTake(out var part, 200) || speech.Feed(part, part.Length) is not { Length: > 0 } phrase) continue;
+                if (gate.Hear(phrase, setup.Wake, DateTime.UtcNow) is { Length: > 0 } command) Command(command);
+            }
+            return;
+        }
+        State = "Готово: зажмите клавишу и говорите";
+        while (!stop.IsCancellationRequested)
+        {
+            if (!Down()) { stop.WaitHandle.WaitOne(40); continue; }
+            while (sound.TryTake(out _)) { }
+            // Ход каждого нажатия виден в data/log.txt: открылся ли микрофон, был ли звук, что понято.
+            Console.Error.WriteLine("Голос: клавиша зажата");
+            var held = System.Diagnostics.Stopwatch.StartNew();
+            var peak = 0;
+            var words = new List<string>();
+            // Микрофон открываем первым: распознаватель готовится не мгновенно, а начало фразы терять нельзя.
+            using var mic = Microphone(sound);
+            mic.DataAvailable += (_, e) =>
+            {
+                for (var i = 0; i + 1 < e.BytesRecorded; i += 2) peak = Math.Max(peak, Math.Abs((int)BitConverter.ToInt16(e.Buffer, i)));
+            };
+            using var speech = new Speech(_model!, setup.Phrases);
+            Console.Error.WriteLine($"Голос: микрофон открыт, распознаватель готов за {held.ElapsedMilliseconds} мс");
+            while (Down() && !stop.IsCancellationRequested)
+                if (sound.TryTake(out var part, 50) && speech.Feed(part, part.Length) is { Length: > 0 } phrase) words.Add(phrase);
+            Thread.Sleep(250); // хвост последнего слова
+            mic.StopRecording();
+            while (sound.TryTake(out var part))
+                if (speech.Feed(part, part.Length) is { Length: > 0 } phrase) words.Add(phrase);
+            words.Add(speech.Finish());
+            var said = string.Join(' ', words).Trim();
+            Console.Error.WriteLine($"Голос: держали {held.Elapsed.TotalSeconds:F1} с, громкость {peak * 100 / 32768}%, услышано «{said}»");
+            State = "Готово: зажмите клавишу и говорите";
+            if (said.Length > 0) Command(said);
         }
     }
 

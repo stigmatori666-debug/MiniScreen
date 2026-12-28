@@ -18,7 +18,7 @@ public static class Sound
     {
         var outputs = All();
         if (Pick(tv, settings) is not { } wanted) return "";
-        if (tv is not null && outputs.FirstOrDefault(o => o.Default) is { } now && now.Id != wanted.Id) settings.MainSound = now.Name;
+        if (tv is not null && outputs.FirstOrDefault(o => o.Default) is { } now && now.Id != wanted.Id) (settings.MainSound, settings.MainSoundId) = (now.Name, now.Id);
         try
         {
             var policy = (IPolicyConfig)new PolicyConfig();
@@ -31,9 +31,15 @@ public static class Sound
     private static Output? Pick(string? tv, Settings settings)
     {
         var outputs = All();
-        return tv is not null ? outputs.FirstOrDefault(o => o.Name.Contains(tv, StringComparison.OrdinalIgnoreCase))
-            : outputs.FirstOrDefault(o => o.Name == settings.MainSound);
+        if (tv is not null) return outputs.FirstOrDefault(o => o.Name.Contains(tv, StringComparison.OrdinalIgnoreCase));
+        // Прежний выход ищем по номеру устройства, потом по названию. После переустановки драйвера Windows
+        // меняет номер и дописывает в название «2- »: такое название считаем тем же.
+        return outputs.FirstOrDefault(o => o.Id == settings.MainSoundId)
+            ?? outputs.FirstOrDefault(o => o.Name == settings.MainSound)
+            ?? outputs.FirstOrDefault(o => Plain(o.Name) == Plain(settings.MainSound));
     }
+
+    private static string Plain(string name) => System.Text.RegularExpressions.Regex.Replace(name, @"\(\d+- ", "(");
 
     public static List<Output> All()
     {
