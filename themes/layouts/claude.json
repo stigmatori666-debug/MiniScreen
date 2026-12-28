@@ -1,0 +1,9 @@
+{
+  "title": "Экран Claude",
+  "about": "Крупно: чем занят Claude, ждёт ли ваше «Да», шаги и расход лимитов",
+  "backgroundTop": "#0a0709",
+  "backgroundBottom": "#120c12",
+  "widgets": [
+    { "type": "claude", "x": 0, "y": 0, "w": 1024, "h": 600, "options": {} }
+  ]
+}

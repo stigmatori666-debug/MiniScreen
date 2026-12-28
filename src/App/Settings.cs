@@ -38,6 +38,9 @@ public sealed class Settings
     /// <summary>Игра сама включает игровой экран с заставкой и итогами.</summary>
     public bool GameMode { get; set; } = true;
 
+    /// <summary>Пока Claude занят или ждёт ответа, на экране «Экран Claude» (вне игры).</summary>
+    public bool ClaudeAuto { get; set; } = true;
+
     /// <summary>Город для погоды; пусто — погоду не запрашиваем.</summary>
     public string City { get; set; } = "";
 

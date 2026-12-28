@@ -170,8 +170,8 @@ public sealed class Engine : IDisposable
         var frame = new Frame(data ?? Data, Root, _history.Snapshot(), time, screenMoves);
         // Как на экране: сначала весь фон, поверх него живые элементы.
         // Живой фон — поверх карточек (иначе их затемнение почти гасит его), но под цифрами.
-        // У «пламени» и «железа» свой живой фон: пятна в цвет темы легли бы поверх него.
-        var moving = time > 0 && layout.Widgets.All(w => w.Type is not (MiniScreen.Widgets.Heat.Name or MiniScreen.Widgets.Hardware.Name));
+        // У «пламени», «железа» и экрана Claude свой живой фон: пятна в цвет темы легли бы поверх него.
+        var moving = time > 0 && layout.Widgets.All(w => w.Type is not (MiniScreen.Widgets.Heat.Name or MiniScreen.Widgets.Hardware.Name or MiniScreen.Widgets.ClaudeScreen.Name));
         foreach (var config in layout.Widgets.OrderBy(c => Widgets.GetValueOrDefault(c.Type) is ILiveWidget ? 1 : 0))
         {
             if (moving && Widgets.GetValueOrDefault(config.Type) is ILiveWidget) { Motion.Background(g, layout, time); moving = false; }

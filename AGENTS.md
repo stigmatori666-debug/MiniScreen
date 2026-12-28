@@ -37,6 +37,8 @@
 | `POST /api/gallery` `{"action":"secret","value":"ruby"}` | какая сценка идёт по секретному слову |
 | `POST /api/gallery` `{"action":"play","value":"ruby"}` | показать сценку на экране |
 | `POST /api/layout?id=имя` | сохранить тему; тело как в файле темы |
+| `POST /api/claude` `{"session":"имя","state":"working","task":"Собираю программу","step":2,"total":5}` | показать на «Экране Claude», чем вы заняты; `state`: `working`, `waiting` (нужен ответ), `done`, `gone` |
+| `POST /api/claude/hook`, `/api/claude/status` | сюда сами пишут хуки и строка состояния Claude Code; подключаются кнопкой в «Настройках» (`src/App/ClaudeLink.cs`) |
 | `GET /api/widgets`, `GET /api/data` | все элементы с настройками, текущие показания |
 
 ## Что добавлять
@@ -76,7 +78,7 @@
 - Готовые элементы: `value` значение, `metric` значение с подписью, `text` надпись, `panel` карточка, `bar` полоска,
   `glowbar` светящаяся полоска, `ring` кольцо, `graph` график, `cores` ядра, `picture` картинка, `badge` значок
   производителя, `aurora` сияние, `neongrid` неоновая сетка, `fan` вентилятор, `heat` пламя, `hardware` кулер
-  и видеокарта. Настройки каждого: список `Fields` в его классе в `src/Widgets`.
+  и видеокарта, `claude` чем занят Claude. Настройки каждого: список `Fields` в его классе в `src/Widgets`.
 - Что можно показать (`data`): список в `src/Core/DataCatalog.cs`. Регистр букв важен: `Cpu_Temp`, но `GPU_Temp`.
   Загрузка процессора называется `Cpu_Freq`, так её зовёт сам экран. У `graph` ключи другие: `src/Core/History.cs`.
 
