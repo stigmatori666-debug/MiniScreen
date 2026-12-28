@@ -231,6 +231,7 @@ public sealed class Engine : IDisposable
             }
             finally { g.Restore(state); }
         }
+        if (live && layout.Widgets.All(w => w.Type != MiniScreen.Widgets.ClaudeScreen.Name)) ClaudeBadge(g, layout.Width, frame.Data);
         if (live) Alert(g, layout.Width, frame.Data);
         return bitmap;
     }
@@ -305,6 +306,28 @@ public sealed class Engine : IDisposable
         if (cpuLimit > 0 && data.GetValueOrDefault("cpu.temp") is float c && c >= cpuLimit) hot.Add($"ПРОЦЕССОР {c:0}℃");
         if (gpuLimit > 0 && data.GetValueOrDefault("gpu.temp") is float v && v >= gpuLimit) hot.Add($"ВИДЕОКАРТА {v:0}℃");
         return hot.Count == 0 ? "" : "ПЕРЕГРЕВ: " + string.Join(", ", hot);
+    }
+
+    /// <summary>Значок в правом верхнем углу поверх любой темы: Claude занят (три точки) или ждёт «Да» (знак вопроса).</summary>
+    private static void ClaudeBadge(Graphics g, int width, IReadOnlyDictionary<string, object> data)
+    {
+        var state = data.GetValueOrDefault("claude.state") as string;
+        if (state is not ("working" or "waiting")) return;
+        var color = state == "waiting" ? Color.FromArgb(255, 176, 32) : Color.FromArgb(240, 135, 90);
+        float x = width - 38, y = 38;
+        using var back = new SolidBrush(Color.FromArgb(215, 14, 10, 18));
+        g.FillEllipse(back, x - 26, y - 26, 52, 52);
+        using var ring = new Pen(color, 4);
+        g.DrawEllipse(ring, x - 24, y - 24, 48, 48);
+        if (state == "working")
+            using (var dot = new SolidBrush(Color.White))
+                for (var i = -1; i <= 1; i++) g.FillEllipse(dot, x + i * 11 - 4, y - 4, 8, 8);
+        else
+        {
+            using var font = new Font("Bahnschrift", 34, FontStyle.Bold, GraphicsUnit.Pixel);
+            using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            g.DrawString("?", font, Brushes.White, new RectangleF(x - 26, y - 25, 52, 52), format);
+        }
     }
 
     private void Alert(Graphics g, int width, IReadOnlyDictionary<string, object> data)

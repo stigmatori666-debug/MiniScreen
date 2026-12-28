@@ -201,6 +201,7 @@
 | Как события превращаются в «работаю», «нужно Да», «готово» и лимиты | `ClaudeHooks` и `ClaudeState` |
 | Картинка на экране | `src/Widgets/ClaudeScreen.cs`: по методу на каждое состояние |
 | Когда экран появляется сам | `OnScreen` в `src/Program.cs`, галочка `ClaudeAuto` |
+| Значок в углу поверх любой темы, пока Claude занят | `ClaudeBadge` в `src/Core/Engine.cs` (виден и без `ClaudeAuto`) |
 
 - Новое событие Claude Code: добавить имя в `Events`, разобрать в `ClaudeHooks`, заново нажать «Подключить Claude».
 - Новые сведения на экране: поле в сигнале, ключ `claude.*` в данных, надпись в `ClaudeScreen`.
