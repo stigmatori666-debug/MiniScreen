@@ -1,0 +1,134 @@
+{
+  "title": "\u041d\u0430\u0433\u0440\u0435\u0432",
+  "auto": {
+    "from": "",
+    "to": "",
+    "app": ""
+  },
+  "width": 1024,
+  "height": 600,
+  "backgroundTop": "#05060d",
+  "backgroundBottom": "#0d0b18",
+  "widgets": [
+    {
+      "type": "heat",
+      "x": 0,
+      "y": 0,
+      "w": 1024,
+      "h": 600,
+      "options": {}
+    },
+    {
+      "type": "panel",
+      "x": 24,
+      "y": 24,
+      "w": 476,
+      "h": 552,
+      "options": {
+        "label": "\u041f\u0420\u041e\u0426\u0415\u0421\u0421\u041e\u0420",
+        "color": "#c4b5fd"
+      }
+    },
+    {
+      "type": "panel",
+      "x": 524,
+      "y": 24,
+      "w": 476,
+      "h": 552,
+      "options": {
+        "label": "\u0412\u0418\u0414\u0415\u041e\u041a\u0410\u0420\u0422\u0410",
+        "color": "#c4b5fd"
+      }
+    },
+    {
+      "type": "fan",
+      "x": 132,
+      "y": 88,
+      "w": 260,
+      "h": 260,
+      "options": {
+        "speed": "cpu.fan",
+        "source": "cpu.temp"
+      }
+    },
+    {
+      "type": "fan",
+      "x": 632,
+      "y": 88,
+      "w": 260,
+      "h": 260,
+      "options": {
+        "speed": "gpu.fan",
+        "source": "gpu.temp"
+      }
+    },
+    {
+      "type": "value",
+      "x": 56,
+      "y": 350,
+      "w": 220,
+      "h": 150,
+      "options": {
+        "data": "Cpu_Temp",
+        "size": 104
+      }
+    },
+    {
+      "type": "value",
+      "x": 348,
+      "y": 402,
+      "w": 170,
+      "h": 100,
+      "options": {
+        "data": "Cpu_Freq",
+        "size": 52,
+        "color": "#cbd5e1"
+      }
+    },
+    {
+      "type": "bar",
+      "x": 64,
+      "y": 520,
+      "w": 396,
+      "h": 20,
+      "options": {
+        "data": "Cpu_Freq",
+        "color": "#c4b5fd"
+      }
+    },
+    {
+      "type": "value",
+      "x": 556,
+      "y": 350,
+      "w": 220,
+      "h": 150,
+      "options": {
+        "data": "GPU_Temp",
+        "size": 104
+      }
+    },
+    {
+      "type": "value",
+      "x": 848,
+      "y": 402,
+      "w": 170,
+      "h": 100,
+      "options": {
+        "data": "Gpu_Load",
+        "size": 52,
+        "color": "#cbd5e1"
+      }
+    },
+    {
+      "type": "bar",
+      "x": 564,
+      "y": 520,
+      "w": 396,
+      "h": 20,
+      "options": {
+        "data": "Gpu_Load",
+        "color": "#c4b5fd"
+      }
+    }
+  ]
+}

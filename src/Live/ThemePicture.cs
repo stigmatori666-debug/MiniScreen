@@ -55,7 +55,9 @@ public sealed unsafe class ThemePicture : ILayered
     public bool Grab(byte[] output)
     {
         var (id, beat) = (_shown(), _engine.Beat);
-        if (_animate() && !NoLayers) return Layer(output, id, beat);
+        // Вентиляторы крутятся только в полном кадре: слоями фон двигает экран, а цифры меняются раз в секунду.
+        var spins = _engine.Layouts.Get(id).Widgets.Any(w => w.Type == "fan");
+        if (_animate() && !NoLayers && !spins) return Layer(output, id, beat);
         Backdrop = null;
         if (_moving.IsRunning) return Slide(output);
         // Раз в секунду перерисовываем и без новых данных: макет могли поправить в редакторе.
