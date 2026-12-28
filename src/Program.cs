@@ -757,7 +757,10 @@ void Act(string action)
                 try
                 {
                     // Сначала будим телевизор и выбираем вход: потом Windows увидит его и переведёт картинку.
+                    // Сколько занял каждый шаг, видно в data/log.txt.
+                    var clock = Stopwatch.StartNew();
                     var note = action == "tv" ? SonyTv.Wake(settings) : "";
+                    var woke = clock.Elapsed.TotalSeconds;
                     // Телевизор не подтвердил, что показывает компьютер: монитор не гасим.
                     if (note.Length > 0) { engine.SetMessage(note.Length <= 120 ? note : note[..120]); return; }
                     var switched = Displays.Switch(action == "tv", settings, settings.Save);
@@ -766,6 +769,7 @@ void Act(string action)
                         System.Threading.Thread.Sleep(1000);
                         switched = Displays.Switch(true, settings, settings.Save);
                     }
+                    Console.Error.WriteLine($"Переключение «{action}»: телевизор готов за {woke:F1} с, картинка и звук за {clock.Elapsed.TotalSeconds - woke:F1} с");
                     // Картинка вернулась на монитор: телевизор уводим на его домашний экран.
                     if (action == "monitor") SonyTv.Home(settings);
                     engine.SetMessage(switched);
