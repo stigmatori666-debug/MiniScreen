@@ -13,38 +13,49 @@ namespace MiniScreen.Widgets;
 /// <summary>Цвет по нагреву: холодно синий, дальше зелёный, жёлтый и красный.</summary>
 public static class HeatColor
 {
-    private static readonly (float At, Color Color)[] Stops =
-    {
-        (0f, Color.FromArgb(59, 130, 246)), (0.4f, Color.FromArgb(34, 197, 94)),
-        (0.7f, Color.FromArgb(250, 190, 40)), (1f, Color.FromArgb(239, 58, 58)),
-    };
+    private static readonly Color Blue = Color.FromArgb(59, 130, 246), Green = Color.FromArgb(34, 210, 100),
+        Yellow = Color.FromArgb(250, 204, 21), Orange = Color.FromArgb(255, 122, 24), Red = Color.FromArgb(255, 45, 55);
+
+    /// <summary>Пороги в настройках: до какой температуры зелёный и с какой красный.</summary>
+    public static readonly Field GreenTo = new("green", "Зелёный до, ℃", "number", 45), RedFrom = new("red", "Красный с, ℃", "number", 80);
 
     public static readonly Field Source = new("source", "Следить за", "select", "max", new Choice[]
     {
         new("max", "Что горячее: процессор или видеокарта"), new("cpu.temp", "Процессор"), new("gpu.temp", "Видеокарта"),
     });
 
-    /// <param name="part">0 — холодно, 1 — горячо.</param>
-    public static Color At(float part)
-    {
-        part = Math.Clamp(part, 0, 1);
-        var i = 1;
-        while (i < Stops.Length - 1 && part > Stops[i].At) i++;
-        var (a, b) = (Stops[i - 1], Stops[i]);
-        var k = (part - a.At) / (b.At - a.At);
-        return Color.FromArgb((int)(a.Color.R + (b.Color.R - a.Color.R) * k), (int)(a.Color.G + (b.Color.G - a.Color.G) * k),
-            (int)(a.Color.B + (b.Color.B - a.Color.B) * k));
-    }
-
-    /// <summary>Где температура между «холодно» и «горячо»; без датчика — холодно.</summary>
-    public static float Part(WidgetConfig c, Frame frame)
+    public static float Temperature(WidgetConfig c, Frame frame)
     {
         var source = c.Str("source", "max");
         var keys = source == "max" ? new[] { "cpu.temp", "gpu.temp" } : new[] { source };
-        var temp = keys.Select(k => frame.Data.TryGetValue(k, out var v) && v is float f ? f : 0f).Max();
-        var (cold, hot) = (c.Num("cold", 40), c.Num("hot", 85));
-        return Math.Clamp((temp - cold) / Math.Max(1, hot - cold), 0, 1);
+        return keys.Select(k => frame.Data.TryGetValue(k, out var v) && v is float f ? f : 0f).Max();
     }
+
+    public static Color For(WidgetConfig c, Frame frame)
+    {
+        var (t, green, red) = (Temperature(c, frame), c.Num("green", 45), c.Num("red", 80));
+        red = Math.Max(green + 5, red);
+        var span = red - green;
+        var stops = new[]
+        {
+            (At: green - 12, Color: Blue), (At: green - 5, Color: Green), (At: green, Color: Green),
+            (At: green + span * 0.3f, Color: Yellow), (At: green + span * 0.65f, Color: Orange), (At: red, Color: Red),
+        };
+        if (t <= stops[0].At) return Blue;
+        for (var i = 1; i < stops.Length; i++)
+        {
+            if (t > stops[i].At) continue;
+            var (a, b) = (stops[i - 1], stops[i]);
+            var k = (t - a.At) / Math.Max(0.1f, b.At - a.At);
+            return Color.FromArgb((int)(a.Color.R + (b.Color.R - a.Color.R) * k), (int)(a.Color.G + (b.Color.G - a.Color.G) * k),
+                (int)(a.Color.B + (b.Color.B - a.Color.B) * k));
+        }
+        return Red;
+    }
+
+    /// <summary>Насколько горячо: 0 — зелёная зона, 1 — красная.</summary>
+    public static float Part(WidgetConfig c, Frame frame) =>
+        Math.Clamp((Temperature(c, frame) - c.Num("green", 45)) / Math.Max(5, c.Num("red", 80) - c.Num("green", 45)), 0, 1);
 }
 
 /// <summary>Свечение снизу, которое меняет цвет и силу вместе с нагревом.</summary>
@@ -58,16 +69,15 @@ public sealed class Heat : IWidget
     public IReadOnlyList<Field> Fields { get; } = new Field[]
     {
         HeatColor.Source,
-        new("cold", "Холодно, ℃", "number", 40),
-        new("hot", "Горячо, ℃", "number", 85),
+        HeatColor.GreenTo, HeatColor.RedFrom,
     };
 
     public void Draw(Graphics g, WidgetConfig c, Frame frame)
     {
         var part = HeatColor.Part(c, frame);
-        var color = HeatColor.At(part);
+        var color = HeatColor.For(c, frame);
         // Горячее — ярче и чуть «дышит».
-        var power = 0.32 + 0.3 * part + (part > 0.8 ? 0.1 * Math.Sin(frame.Time * 4) : 0);
+        var power = 0.3 + 0.45 * part + (part > 0.8 ? 0.16 * Math.Sin(frame.Time * 4.5) : 0);
         var pixels = new int[W * H];
         for (var y = 0; y < H; y++)
             for (var x = 0; x < W; x++)
@@ -82,7 +92,33 @@ public sealed class Heat : IWidget
         Marshal.Copy(pixels, 0, data.Scan0, pixels.Length);
         small.UnlockBits(data);
         Motion.Stretch(g, small, new Rectangle(c.X, c.Y, c.W, c.H));
+        Embers(g, c, color, part, frame.Time);
     }
+
+    /// <summary>Искры снизу: чем горячее, тем их больше и тем выше летят.</summary>
+    private static void Embers(Graphics g, WidgetConfig c, Color color, float part, double time)
+    {
+        var random = new Random(5);
+        using var brush = new SolidBrush(color);
+        for (var i = 0; i < 90; i++)
+        {
+            double x = random.NextDouble() * c.W, speed = 40 + random.NextDouble() * 110, start = random.NextDouble(), size = 2 + random.NextDouble() * 4;
+            var from = i / 90f * 0.9f; // своя «температура включения»: искры прибавляются постепенно
+            if (part <= from) continue;
+            var reach = c.H * (0.3 + 0.7 * part);
+            var up = (start * reach + time * speed) % reach;
+            var life = 1 - up / reach;
+            var px = (float)(c.X + x + Math.Sin(time * 1.7 + i) * 14);
+            var py = (float)(c.Y + c.H - up);
+            var alpha = (int)(230 * life * Math.Min(1, (part - from) * 6));
+            brush.Color = Color.FromArgb(alpha / 4, color);
+            g.FillEllipse(brush, px - (float)size, py - (float)size, (float)size * 2, (float)size * 2);
+            brush.Color = Color.FromArgb(alpha, ControlPaintLight(color));
+            g.FillEllipse(brush, px - (float)size / 2, py - (float)size / 2, (float)size, (float)size);
+        }
+    }
+
+    private static Color ControlPaintLight(Color c) => Color.FromArgb((c.R + 255) / 2, (c.G + 255) / 2, (c.B + 255) / 2);
 }
 
 /// <summary>Вентилятор: крутится тем быстрее, чем быстрее настоящий, и краснеет от нагрева.</summary>
@@ -100,9 +136,8 @@ public sealed class Fan : IWidget
     {
         new("speed", "Чей вентилятор", "select", "gpu.fan", new Choice[] { new("gpu.fan", "Видеокарта"), new("cpu.fan", "Процессор") }
             .Concat(Enumerable.Range(1, 8).Select(i => new Choice($"fan.{i}", $"Разъём {i} на плате"))).ToList()),
-        HeatColor.Source,
-        new("cold", "Холодно, ℃", "number", 40),
-        new("hot", "Горячо, ℃", "number", 85),
+        HeatColor.Source, HeatColor.GreenTo, HeatColor.RedFrom,
+        new("color", "Цвет лопастей", "color", "#f4f6ff"),
     };
 
     /// <summary>Скорость в долях от полной: видеокарта отдаёт проценты, плата — обороты.</summary>
@@ -112,7 +147,8 @@ public sealed class Fan : IWidget
     public void Draw(Graphics g, WidgetConfig c, Frame frame)
     {
         var speed = Speed(c.Str("speed", "gpu.fan"), frame.Data);
-        var color = HeatColor.At(HeatColor.Part(c, frame));
+        var color = HeatColor.For(c, frame);
+        var white = Paint.Parse(c.Str("color", "#f4f6ff"));
         // Угол копится от кадра к кадру: при смене скорости лопасти не прыгают.
         var spin = Spins.GetOrCreateValue(c);
         var passed = Math.Clamp(frame.Time - spin.Time, 0, 0.1);
@@ -123,30 +159,49 @@ public sealed class Fan : IWidget
         var radius = Math.Min(c.W, c.H) / 2f;
         var state = g.Save();
         g.TranslateTransform(c.X + c.W / 2f, c.Y + c.H / 2f);
-        using (var disc = new SolidBrush(Color.FromArgb(110, 0, 0, 0)))
-            g.FillEllipse(disc, -radius, -radius, radius * 2, radius * 2);
-        var edge = radius * 0.93f;
-        using (var track = new Pen(Color.FromArgb(40, 255, 255, 255), radius * 0.07f))
-            g.DrawEllipse(track, -edge, -edge, edge * 2, edge * 2);
-        // Дуга по кругу показывает скорость.
-        if (speed > 0)
+        var edge = radius * 0.91f;
+        // Светящееся кольцо цвета нагрева, как подсветка на настоящем вентиляторе.
+        for (var i = 6; i >= 1; i--)
         {
-            using var arc = new Pen(color, radius * 0.07f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-            g.DrawArc(arc, -edge, -edge, edge * 2, edge * 2, -90, 360 * speed);
+            using var halo = new Pen(Color.FromArgb(20, color), radius * 0.05f * i);
+            g.DrawEllipse(halo, -edge, -edge, edge * 2, edge * 2);
         }
-        g.RotateTransform((float)spin.Angle);
-        using var blade = new SolidBrush(Color.FromArgb(215, color));
-        for (var i = 0; i < Blades; i++)
+        using (var disc = new SolidBrush(Color.FromArgb(175, 6, 8, 14)))
+            g.FillEllipse(disc, -edge, -edge, edge * 2, edge * 2);
+        using (var track = new Pen(Color.FromArgb(150, color), radius * 0.05f))
+            g.DrawEllipse(track, -edge, -edge, edge * 2, edge * 2);
+        // Два бегущих огня по кольцу: заметно с любого расстояния.
+        var run = (float)(frame.Time * (60 + 240 * speed) % 360);
+        for (var head = 0; head < 2; head++)
+            for (var i = 0; i < 8; i++)
+            {
+                using var light = new Pen(Color.FromArgb(230 - i * 28, 255, 255, 255), radius * 0.05f);
+                g.DrawArc(light, -edge, -edge, edge * 2, edge * 2, run + head * 180 - i * 7, 8);
+            }
+
+        using var path = new GraphicsPath();
+        var r = radius * 0.8f;
+        path.AddBezier(new PointF(0, 0), new PointF(r * 0.2f, -r * 0.6f), new PointF(r * 0.75f, -r * 0.68f), new PointF(r * 0.97f, -r * 0.2f));
+        path.AddBezier(new PointF(r * 0.97f, -r * 0.2f), new PointF(r * 0.62f, -r * 0.2f), new PointF(r * 0.3f, r * 0.02f), new PointF(0, 0));
+        // След за лопастями: чем быстрее крутится, тем заметнее.
+        for (var trail = 3; trail >= 0; trail--)
         {
-            using var path = new GraphicsPath();
-            var r = radius * 0.8f;
-            path.AddBezier(new PointF(0, 0), new PointF(r * 0.25f, -r * 0.55f), new PointF(r * 0.75f, -r * 0.6f), new PointF(r * 0.95f, -r * 0.22f));
-            path.AddBezier(new PointF(r * 0.95f, -r * 0.22f), new PointF(r * 0.65f, -r * 0.12f), new PointF(r * 0.35f, r * 0.04f), new PointF(0, 0));
-            g.FillPath(blade, path);
-            g.RotateTransform(360f / Blades);
+            var turn = g.Save();
+            g.RotateTransform((float)spin.Angle - trail * 9 * speed);
+            using var blade = new LinearGradientBrush(new PointF(0, 0), new PointF(r, -r * 0.5f),
+                Color.FromArgb(trail == 0 ? 255 : (int)(60 * speed) / trail, white),
+                Color.FromArgb(trail == 0 ? 200 : (int)(40 * speed) / trail, white));
+            for (var i = 0; i < Blades; i++)
+            {
+                g.FillPath(blade, path);
+                g.RotateTransform(360f / Blades);
+            }
+            g.Restore(turn);
         }
         using var hub = new SolidBrush(Color.FromArgb(16, 20, 28));
-        g.FillEllipse(hub, -radius * 0.2f, -radius * 0.2f, radius * 0.4f, radius * 0.4f);
+        g.FillEllipse(hub, -radius * 0.22f, -radius * 0.22f, radius * 0.44f, radius * 0.44f);
+        using var rim = new Pen(color, radius * 0.04f);
+        g.DrawEllipse(rim, -radius * 0.22f, -radius * 0.22f, radius * 0.44f, radius * 0.44f);
         using var dot = new SolidBrush(color);
         g.FillEllipse(dot, -radius * 0.07f, -radius * 0.07f, radius * 0.14f, radius * 0.14f);
         g.Restore(state);
