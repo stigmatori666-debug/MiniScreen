@@ -436,7 +436,7 @@ async function programPoll() {
   const s = await (await send('api/settings')).json();
   if (document.activeElement !== $('city')) $('city').value = s.city;
   $('animate').checked = s.animate;
-  $('gameFrames').value = s.gameFrames;
+  $('gameFrames').value = s.gameFrames; $('gameMode').checked = s.gameMode;
   $('autostart').checked = s.autostart; $('startInTray').checked = s.startInTray;
   skipped = s.carouselSkip; $('carouselSeconds').value = s.carouselSeconds;
   $('carouselNext').disabled = !connected;
@@ -455,6 +455,7 @@ $('city').onchange = e => post('api/settings', {city: e.target.value}).catch(fai
 $('pcThemes').onchange = e => post('api/settings', {pcThemes: e.target.checked}).then(programPoll).catch(fail);
 $('animate').onchange = e => post('api/settings', {animate: e.target.checked}).catch(fail);
 $('gameFrames').onchange = e => post('api/settings', {gameFrames: +e.target.value}).catch(fail);
+$('gameMode').onchange = e => post('api/settings', {gameMode: e.target.checked}).catch(fail);
 $('heartsShow').onclick = () => post('api/gallery', {action: 'play', value: 'secret'}).then(() => done($('heartsShow'))).catch(fail);
 $('slide').onchange = e => post('api/settings', {slide: e.target.checked}).catch(fail);
 for (const id of ['cpuAlert', 'gpuAlert'])

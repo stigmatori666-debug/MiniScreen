@@ -1,0 +1,202 @@
+{
+  "title": "Игровой режим",
+  "about": "Сам включается в игре: обложка, кадры, пики температур и полоса Claude",
+  "width": 1024,
+  "height": 600,
+  "backgroundTop": "#0d0a1c",
+  "backgroundBottom": "#06050e",
+  "widgets": [
+    {
+      "type": "gameart",
+      "x": 0,
+      "y": 0,
+      "w": 1024,
+      "h": 600,
+      "options": {
+        "shade": 62
+      }
+    },
+    {
+      "type": "panel",
+      "x": 24,
+      "y": 112,
+      "w": 600,
+      "h": 414,
+      "options": {
+        "label": "",
+        "color": "#c4a5ff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 54,
+      "y": 122,
+      "w": 540,
+      "h": 230,
+      "options": {
+        "data": "Fps",
+        "label": "",
+        "size": 210,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 56,
+      "y": 344,
+      "w": 400,
+      "h": 36,
+      "options": {
+        "text": "кадров в секунду",
+        "size": 26,
+        "color": "#c4a5ff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 56,
+      "y": 390,
+      "w": 190,
+      "h": 110,
+      "options": {
+        "data": "Game_Avg",
+        "label": "средний",
+        "size": 58,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 250,
+      "y": 390,
+      "w": 190,
+      "h": 110,
+      "options": {
+        "data": "Game_Low",
+        "label": "минимум",
+        "size": 58,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "graph",
+      "x": 430,
+      "y": 390,
+      "w": 180,
+      "h": 112,
+      "options": {
+        "data": "game.fps",
+        "color": "#c4a5ff",
+        "max": 0
+      }
+    },
+    {
+      "type": "panel",
+      "x": 640,
+      "y": 112,
+      "w": 360,
+      "h": 203,
+      "options": {
+        "label": "ВИДЕОКАРТА",
+        "color": "#c4a5ff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 664,
+      "y": 164,
+      "w": 200,
+      "h": 110,
+      "options": {
+        "data": "GPU_Temp",
+        "label": "",
+        "size": 96,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 870,
+      "y": 162,
+      "w": 110,
+      "h": 62,
+      "options": {
+        "data": "Game_PeakGpu",
+        "label": "пик",
+        "size": 34,
+        "color": "#c4a5ff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 870,
+      "y": 234,
+      "w": 110,
+      "h": 62,
+      "options": {
+        "data": "Gpu_Load",
+        "label": "загрузка",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "panel",
+      "x": 640,
+      "y": 323,
+      "w": 360,
+      "h": 203,
+      "options": {
+        "label": "ПРОЦЕССОР",
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 664,
+      "y": 375,
+      "w": 200,
+      "h": 110,
+      "options": {
+        "data": "Cpu_Temp",
+        "label": "",
+        "size": 96,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 870,
+      "y": 373,
+      "w": 110,
+      "h": 62,
+      "options": {
+        "data": "Game_PeakCpu",
+        "label": "пик",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 870,
+      "y": 445,
+      "w": 110,
+      "h": 62,
+      "options": {
+        "data": "Cpu_Freq",
+        "label": "загрузка",
+        "size": 34,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "claudebar",
+      "x": 0,
+      "y": 538,
+      "w": 1024,
+      "h": 62,
+      "options": {}
+    }
+  ]
+}

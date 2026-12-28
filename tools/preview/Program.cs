@@ -70,6 +70,8 @@ static Dictionary<string, object> Demo(float heat)
         ["disk.load"] = 62f, ["disk.free"] = 412f, ["net.down"] = 0.1f + 18 * heat, ["net.up"] = 0.05f + 2 * heat,
         ["game.fps"] = 144 - 60 * heat, ["game.frametime"] = 1000 / (144 - 60 * heat),
         ["weather.temp"] = 17f, ["weather.feels"] = 16f, ["weather.max"] = 21f, ["weather.min"] = 10f, ["weather.humidity"] = 64f, ["weather.wind"] = 2.4f,
+        ["game.title"] = "Название игры", ["game.avg"] = 118f, ["game.low"] = 82f, ["game.peak.gpu"] = 36 + 55 * heat, ["game.peak.cpu"] = 38 + 55 * heat,
+        ["claude.state"] = "working", ["claude.task"] = "Делаю заставку под игру", ["claude.step"] = 3f, ["claude.total"] = 5f,
         ["weather.text"] = "В основном ясно", ["weather.city"] = "Город", ["message"] = " ", ["claude"] = " ",
     };
     foreach (var letter in "CD") data[$"disk.{letter}.free"] = 412f;
