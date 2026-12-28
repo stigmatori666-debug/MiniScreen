@@ -226,7 +226,7 @@ public static class SelfTest
             using var dog = new App.Watchdog(() => 0, _ => { });
             var calm = Enumerable.Range(1, 30).All(i => dog.Judge(i, 100) is null);
             var stuck = Enumerable.Range(0, 20).Select(_ => dog.Judge(1000, 100)).ToList().Any(r => r is not null);
-            var heavy = Enumerable.Range(1, 10).Select(i => dog.Judge(2000 + i, 900)).ToList().Any(r => r is not null);
+            var heavy = Enumerable.Range(1, 10).Select(i => dog.Judge(2000 + i, MiniScreen.App.Watchdog.LimitMb + 100)).ToList().Any(r => r is not null);
             return calm && stuck && heavy;
         });
         Check("настройки сохраняются и читаются", () =>

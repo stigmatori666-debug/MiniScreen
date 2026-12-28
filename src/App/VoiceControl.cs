@@ -26,6 +26,18 @@ public sealed class VoiceControl : IDisposable
     private const string ModelUrl = "https://alphacephei.com/vosk/models/" + ModelName + ".zip";
 
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("msvcrt.dll", CharSet = CharSet.Ansi)] private static extern int _putenv(string pair);
+
+    // Библиотека вычислений внутри Vosk заводит память на каждый поток процессора: на 20 потоках
+    // это больше гигабайта. Маленькой модели хватает одного. Задавать до первой загрузки libvosk.
+    private static void OneThread()
+    {
+        foreach (var name in new[] { "OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS" })
+        {
+            Environment.SetEnvironmentVariable(name, "1");
+            _putenv(name + "=1");
+        }
+    }
 
     private readonly string _folder;
     private readonly Action<string> _heard;
@@ -69,6 +81,7 @@ public sealed class VoiceControl : IDisposable
     {
         try
         {
+            OneThread();
             _model ??= new Vosk.Model(ModelFolder);
             using var sound = new BlockingCollection<byte[]>(100);
             var gate = new VoiceGate();

@@ -12,7 +12,9 @@ public sealed record Health(double Cpu, double MemoryMb, double PeakMemoryMb, in
 /// </summary>
 public sealed class Watchdog : IDisposable
 {
-    public const double WarnMb = 300, LimitMb = 800;
+    // Считается выделенная память: с включённым голосом модель распознавания берёт про запас около 700 МБ
+    // (в работе из них заметно меньше), поэтому пороги выше этого.
+    public const double WarnMb = 900, LimitMb = 1500;
     private const int Period = 5000, StuckChecks = 8, HeavyChecks = 6;
 
     private readonly Func<long> _beat;
