@@ -27,6 +27,7 @@ public sealed unsafe class ThemePicture : ILayered
     private const int FrameMs = 33; // с анимацией — тридцать кадров в секунду
 
     private readonly Func<bool> _animate;
+    private readonly Func<int> _gameFrames;
     private readonly Stopwatch _clock = Stopwatch.StartNew(), _gliding = new();
     private Dictionary<string, object> _from = new(), _to = new();
     private long _read = -1;
@@ -49,8 +50,9 @@ public sealed unsafe class ThemePicture : ILayered
 
     /// <param name="slide">Перелистывать ли темы вбок при смене.</param>
     /// <param name="animate">Живой фон и плавные цифры.</param>
-    public ThemePicture(Engine engine, Func<string> shown, Func<bool> slide, Func<bool> animate) =>
-        (_engine, _shown, _slide, _animate) = (engine, shown, slide, animate);
+    /// <param name="gameFrames">Кадров в секунду у анимированных тем во время игры, 0 — стоят.</param>
+    public ThemePicture(Engine engine, Func<string> shown, Func<bool> slide, Func<bool> animate, Func<int> gameFrames) =>
+        (_engine, _shown, _slide, _animate, _gameFrames) = (engine, shown, slide, animate, gameFrames);
 
     public bool Grab(byte[] output)
     {
@@ -62,9 +64,10 @@ public sealed unsafe class ThemePicture : ILayered
         Backdrop = null;
         if (_moving.IsRunning) return Slide(output);
         // Раз в секунду перерисовываем и без новых данных: макет могли поправить в редакторе.
-        // Пока идёт игра, анимации стоят: кадры нужнее ей.
-        _moves = _animate() && !_engine.Data.ContainsKey("game.fps");
-        if (_age.IsRunning && id == _id && _age.ElapsedMilliseconds < (_moves ? FrameMs : beat == _beat ? 1000 : 0)) return false;
+        // Пока идёт игра, кадры нужнее ей: анимированные темы идут реже, остальные стоят.
+        var frames = !_engine.Data.ContainsKey("game.fps") ? 1000 / FrameMs : spins ? _gameFrames() : 0;
+        _moves = _animate() && frames > 0;
+        if (_age.IsRunning && id == _id && _age.ElapsedMilliseconds < (_moves ? 1000 / frames : beat == _beat ? 1000 : 0)) return false;
         var turn = _id is not null && id != _id && _slide();
         (_id, _beat) = (id, beat);
         _age.Restart();

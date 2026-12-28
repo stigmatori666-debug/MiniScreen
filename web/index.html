@@ -207,6 +207,13 @@
         <p class="hint">Без галочки тему показывает сам экран: смена занимает 10–15 секунд.</p>
         <label class="check"><input id="slide" type="checkbox"> Перелистывать темы вбок</label>
         <label class="check"><input id="animate" type="checkbox"> Живой фон и плавные цифры</label>
+        <label class="field">Анимации во время игры
+          <select id="gameFrames">
+            <option value="15">экономно</option>
+            <option value="30">полностью</option>
+            <option value="0">выключить</option>
+          </select>
+        </label>
         <h2>Тревога о перегреве</h2>
         <label class="field">Процессор от, °C <input id="cpuAlert" type="number" min="0" max="120"></label>
         <label class="field">Видеокарта от, °C <input id="gpuAlert" type="number" min="0" max="120"></label>

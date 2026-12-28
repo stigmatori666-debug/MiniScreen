@@ -29,8 +29,11 @@ public sealed class Settings
     /// <summary>Перелистывать темы вбок при смене (когда их рисует компьютер).</summary>
     public bool Slide { get; set; } = true;
 
-    /// <summary>Живой фон и плавные цифры (когда темы рисует компьютер); в игре стоят.</summary>
+    /// <summary>Живой фон и плавные цифры (когда темы рисует компьютер); в игре по GameFrames.</summary>
     public bool Animate { get; set; } = true;
+
+    /// <summary>Кадров в секунду у анимированных тем, пока идёт игра: 15 — экономно, 30 — полностью, 0 — стоят.</summary>
+    public int GameFrames { get; set; } = 15;
 
     /// <summary>Город для погоды; пусто — погоду не запрашиваем.</summary>
     public string City { get; set; } = "";

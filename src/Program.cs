@@ -143,7 +143,7 @@ ApplyRemote();
 
 
 screen.Pictures = source => source == ThemePicture.Source
-    ? new ThemePicture(engine, () => switcher.Shown, () => settings.Slide, () => settings.Animate)
+    ? new ThemePicture(engine, () => switcher.Shown, () => settings.Slide, () => settings.Animate, () => settings.GameFrames)
     : new DesktopCapture(source);
 
 // Когда на экране не ролик и не монитор, рисуем туда тему. После неудачи ждём, чтобы не долбить экран.
@@ -350,7 +350,7 @@ app.MapPost("/api/live", async (HttpRequest request) =>
 object SettingsState() => new
 {
     Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect, settings.CarouselSeconds, settings.CarouselSkip, settings.LiveFps,
-    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness, settings.Remote, settings.City, settings.Animate,
+    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness, settings.Remote, settings.City, settings.Animate, settings.GameFrames,
     RemoteLink = settings.Remote ? Remote.Link(settings.RemoteKey) : "",
 };
 app.MapGet("/api/settings", () => Results.Json(SettingsState(), Engine.Json));
@@ -379,6 +379,7 @@ app.MapPost("/api/settings", async (HttpRequest request) =>
         settings.Save();
     }
     if (body.Animate is { } animate) { settings.Animate = animate; settings.Save(); }
+    if (body.GameFrames is { } frames) { settings.GameFrames = frames is 0 or 30 ? frames : 15; settings.Save(); }
     if (body.Slide is { } slide) { settings.Slide = slide; settings.Save(); }
     if (body.CpuAlert is { } cpuAlert) { settings.CpuAlert = engine.CpuAlert = Math.Clamp(cpuAlert, 0, 120); settings.Save(); }
     if (body.GpuAlert is { } gpuAlert) { settings.GpuAlert = engine.GpuAlert = Math.Clamp(gpuAlert, 0, 120); settings.Save(); }
@@ -627,4 +628,4 @@ return 0;
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
 internal sealed record ControlChange(bool? KeysOn, Dictionary<string, string>? Keys, string? VoiceMode, string? VoiceKey, string? SecretWord, string? SecretText);
-internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate);
+internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, int? GameFrames);
