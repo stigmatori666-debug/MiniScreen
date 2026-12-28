@@ -51,8 +51,12 @@ public sealed unsafe class ThemePicture : ILayered
     /// <param name="slide">Перелистывать ли темы вбок при смене.</param>
     /// <param name="animate">Живой фон и плавные цифры.</param>
     /// <param name="gameFrames">Кадров в секунду у анимированных тем во время игры, 0 — стоят.</param>
-    public ThemePicture(Engine engine, Func<string> shown, Func<bool> slide, Func<bool> animate, Func<int> gameFrames) =>
-        (_engine, _shown, _slide, _animate, _gameFrames) = (engine, shown, slide, animate, gameFrames);
+    public ThemePicture(Engine engine, Func<string> shown, Func<bool> slide, Func<bool> animate, Func<int> gameFrames, Func<int>? rotation = null) =>
+        (_engine, _shown, _slide, _animate, _gameFrames, _rotation) = (engine, shown, slide, animate, gameFrames, rotation ?? (() => 0));
+
+    /// <summary>Как стоит экран: 0, 90, 180 или 270 градусов.</summary>
+    private readonly Func<int> _rotation;
+    private int _turned;
 
     public bool Grab(byte[] output)
     {
@@ -60,7 +64,9 @@ public sealed unsafe class ThemePicture : ILayered
         if (_engine.Effect is { } effect) return Play(effect, id, output);
         // Вентиляторы и пламя движутся только в полном кадре: слоями фон двигает экран, а цифры меняются раз в секунду.
         var spins = _engine.Layouts.Get(id).Widgets.Any(w => _engine.Widgets.GetValueOrDefault(w.Type) is IAnimated);
-        if (_animate() && !NoLayers && !spins) return Layer(output, id, beat);
+        if (_turned != _rotation()) { _turned = _rotation(); _age.Reset(); _moving.Reset(); } // повернули — рисуем сразу
+        // Слои двигает сам экран и повернуть их не может: в повёрнутом виде шлём кадры целиком.
+        if (_animate() && !NoLayers && !spins && _turned == 0) return Layer(output, id, beat);
         Backdrop = null;
         if (_moving.IsRunning) return Slide(output);
         // Раз в секунду перерисовываем и без новых данных: макет могли поправить в редакторе.
@@ -88,12 +94,14 @@ public sealed unsafe class ThemePicture : ILayered
         {
             _playing = effect;
             _moves = true;
-            Render(id, _old);
+            Render(id, _old, turned: false);
         }
         else if (_age.ElapsedMilliseconds < 25) return false;
         _age.Restart();
         var time = effect.Elapsed;
         effect.Draw(_old, output, Math.Min(time, effect.Seconds));
+        // Сценки нарисованы для лежачего экрана: вверх ногами переворачиваем их целиком.
+        if (_rotation() == 180) System.Runtime.InteropServices.MemoryMarshal.Cast<byte, int>(output.AsSpan()).Reverse();
         if (time < effect.Seconds) return true;
         effect.Finish();
         if (effect.Hold) return true;
@@ -172,9 +180,14 @@ public sealed unsafe class ThemePicture : ILayered
         return true;
     }
 
-    private void Render(string id, byte[] output)
+    private void Render(string id, byte[] output, bool turned = true)
     {
         using var bitmap = _engine.Render(_engine.Layouts.Get(id), true, _moves ? Glide() : null, _moves ? _clock.Elapsed.TotalSeconds + 1 : 0);
+        // Макет стоя (600×1024) кладём набок под матрицу экрана; лежачий — только вверх ногами.
+        var tall = bitmap.Height > bitmap.Width;
+        var rotation = _rotation();
+        if (tall) bitmap.RotateFlip(turned && rotation == 270 ? RotateFlipType.Rotate270FlipNone : RotateFlipType.Rotate90FlipNone);
+        else if (turned && rotation == 180) bitmap.RotateFlip(RotateFlipType.Rotate180FlipNone);
         Fit(bitmap, output);
     }
 

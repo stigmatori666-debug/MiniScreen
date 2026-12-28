@@ -436,7 +436,7 @@ async function programPoll() {
   const s = await (await send('api/settings')).json();
   if (document.activeElement !== $('city')) $('city').value = s.city;
   $('animate').checked = s.animate;
-  $('gameFrames').value = s.gameFrames; $('gameMode').checked = s.gameMode;
+  $('rotation').value = s.rotation; $('gameFrames').value = s.gameFrames; $('gameMode').checked = s.gameMode;
   $('steamAuto').checked = s.steamAuto; $('claudeAuto').checked = s.claudeAuto; showClaude(await (await send('api/claude/link')).json());
   $('autostart').checked = s.autostart; $('startInTray').checked = s.startInTray;
   skipped = s.carouselSkip; $('carouselSeconds').value = s.carouselSeconds;
@@ -466,6 +466,7 @@ $('claudeConnect').onclick = () => linkClaude('connect');
 $('claudeDisconnect').onclick = () => linkClaude('disconnect');
 $('steamAuto').onchange = e => post('api/settings', {steamAuto: e.target.checked}).catch(fail);
 $('claudeAuto').onchange = e => post('api/settings', {claudeAuto: e.target.checked}).catch(fail);
+$('rotation').onchange = e => post('api/settings', {rotation: +e.target.value}).catch(fail);
 $('gameFrames').onchange = e => post('api/settings', {gameFrames: +e.target.value}).catch(fail);
 $('gameMode').onchange = e => post('api/settings', {gameMode: e.target.checked}).catch(fail);
 $('heartsShow').onclick = () => post('api/gallery', {action: 'play', value: 'secret'}).then(() => done($('heartsShow'))).catch(fail);

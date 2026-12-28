@@ -149,13 +149,19 @@ string OnScreen()
 {
     var now = engine.Data;
     bool Has(string id) => engine.Layouts.All.Any(l => l.Id == id);
+    // Экран стоит боком: годятся только макеты «стоя».
+    if (settings.Rotation is 90 or 270 && Has("vertical"))
+    {
+        var chosen = engine.Layouts.Get(switcher.Shown);
+        return chosen.Height > chosen.Width ? switcher.Shown : "vertical";
+    }
     if (now.ContainsKey("game.fps") || now.ContainsKey("game.title")) return switcher.Shown;
     if (settings.ClaudeAuto && now.ContainsKey("claude.state") && Has("claude")) return "claude";
     if (settings.SteamAuto && now.ContainsKey("steam.state") && Has("steam")) return "steam";
     return switcher.Shown;
 }
 screen.Pictures = source => source == ThemePicture.Source
-    ? new ThemePicture(engine, OnScreen, () => settings.Slide, () => settings.Animate, () => settings.GameFrames)
+    ? new ThemePicture(engine, OnScreen, () => settings.Slide, () => settings.Animate, () => settings.GameFrames, () => settings.Rotation)
     : new DesktopCapture(source);
 
 // Когда на экране не ролик и не монитор, рисуем туда тему. После неудачи ждём, чтобы не долбить экран.
@@ -396,7 +402,7 @@ app.MapPost("/api/live", async (HttpRequest request) =>
 object SettingsState() => new
 {
     Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect, settings.CarouselSeconds, settings.CarouselSkip, settings.LiveFps,
-    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness, settings.Remote, settings.City, settings.Animate, settings.GameFrames, settings.GameMode, settings.ClaudeAuto, settings.SteamAuto,
+    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness, settings.Remote, settings.City, settings.Animate, settings.GameFrames, settings.Rotation, settings.GameMode, settings.ClaudeAuto, settings.SteamAuto,
     RemoteLink = settings.Remote ? Remote.Link(settings.RemoteKey) : "",
 };
 app.MapGet("/api/settings", () => Results.Json(SettingsState(), Engine.Json));
@@ -427,6 +433,11 @@ app.MapPost("/api/settings", async (HttpRequest request) =>
     if (body.Animate is { } animate) { settings.Animate = animate; settings.Save(); }
     if (body.ClaudeAuto is { } auto) { settings.ClaudeAuto = auto; settings.Save(); }
     if (body.SteamAuto is { } steam) { settings.SteamAuto = steam; settings.Save(); }
+    if (body.Rotation is { } rotation)
+    {
+        if (rotation is not (0 or 90 or 180 or 270)) throw new ArgumentException("Поворот: 0, 90, 180 или 270");
+        settings.Rotation = rotation; settings.Save();
+    }
     if (body.GameFrames is { } frames) { settings.GameFrames = frames is 0 or 30 ? frames : 15; settings.Save(); }
     if (body.GameMode is { } gaming) { settings.GameMode = game.Enabled = gaming; settings.Save(); }
     if (body.Slide is { } slide) { settings.Slide = slide; settings.Save(); }
@@ -695,4 +706,4 @@ return 0;
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
 internal sealed record ControlChange(bool? KeysOn, Dictionary<string, string>? Keys, string? VoiceMode, string? VoiceKey, string? SecretWord, string? SecretText);
-internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, int? GameFrames, bool? GameMode, bool? ClaudeAuto, bool? SteamAuto);
+internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, int? GameFrames, bool? GameMode, bool? ClaudeAuto, bool? SteamAuto, int? Rotation);

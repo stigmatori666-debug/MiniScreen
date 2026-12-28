@@ -1,0 +1,11 @@
+{
+  "title": "Вертикальный",
+  "about": "Для экрана, стоящего боком: часы, температуры кольцами, память, строка о Claude и Steam",
+  "width": 600,
+  "height": 1024,
+  "backgroundTop": "#070a18",
+  "backgroundBottom": "#141030",
+  "widgets": [
+    { "type": "vertical", "x": 0, "y": 0, "w": 600, "h": 1024, "options": {} }
+  ]
+}

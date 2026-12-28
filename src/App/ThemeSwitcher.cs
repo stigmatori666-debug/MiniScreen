@@ -101,7 +101,7 @@ public sealed class ThemeSwitcher : IDisposable
     {
         var ready = _scene is { Themes.Count: > 0 } scene
             ? Ready().Where(t => scene.Themes.Contains(t.Id)).ToList()
-            : Ready().Where(t => t.Id is not ("gamemode" or "steam") && !_settings.CarouselSkip.Contains(t.Id)).ToList();
+            : Ready().Where(t => t.Id is not ("gamemode" or "steam" or "vertical") && !_settings.CarouselSkip.Contains(t.Id)).ToList();
         _shownFor.Restart();
         if (Next(ready.Select(t => t.Id).ToList(), _turn) is not { } id) return;
         Put(id, ready.First(t => t.Id == id).Path);

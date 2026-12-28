@@ -44,6 +44,9 @@ public sealed class Settings
     /// <summary>Пока Steam качает игру, на экране «Загрузка игры» (вне игры).</summary>
     public bool SteamAuto { get; set; } = true;
 
+    /// <summary>Как стоит экран: 0 — лежит, 180 — вверх ногами, 90 и 270 — боком (тогда макеты «стоя»).</summary>
+    public int Rotation { get; set; }
+
     /// <summary>Город для погоды; пусто — погоду не запрашиваем.</summary>
     public string City { get; set; } = "";
 
