@@ -83,6 +83,33 @@ internal sealed class ClaudeScene
 
     // ── свет ──
 
+    private const int Angles = 1024;
+    // Нить по отдалению от неё: свечение и белая сердцевина, шаг 1/16 точки.
+    private static readonly float[] Glow = Table(off => 0.75f / (1 + off * off * 1.7f) + 0.045f * MathF.Exp(-off / 11));
+    private static readonly float[] Core = Table(off => 1 / (1 + off * off * 5));
+    private static float[] Table(Func<float, float> f) => Enumerable.Range(0, 60 * 16).Select(i => f((i + 0.5f) / 16)).ToArray();
+
+    private readonly float[] _radius = new float[Strands * Angles], _run = new float[Strands * Angles];
+    private readonly float[] _radial = new float[4096], _ember = new float[W], _distance = new float[W * H];
+    private readonly int[] _angle = new int[W * H], _pixels = new int[W * H];
+    private (float X, float Y, float Wait) _shape = (float.NaN, 0, 0);
+
+    /// <summary>Расстояние и угол каждой точки до центра кольца; меняются только при смене настроения.</summary>
+    private void Shape(float cx, float cy, float wait)
+    {
+        if (MathF.Abs(cx - _shape.X) < 0.05f && MathF.Abs(cy - _shape.Y) < 0.05f && MathF.Abs(wait - _shape.Wait) < 0.001f) return;
+        _shape = (cx, cy, wait);
+        Parallel.For(0, H, y =>
+        {
+            for (var x = 0; x < W; x++)
+            {
+                float dx = (x - cx) / (1 + 0.75f * wait), dy = y - cy;
+                _distance[y * W + x] = MathF.Sqrt(dx * dx + dy * dy);
+                _angle[y * W + x] = (int)((MathF.Atan2(dy, dx) + MathF.PI) / MathF.Tau * Angles) & (Angles - 1);
+            }
+        });
+    }
+
     private void Light(Graphics g, Color[] colors)
     {
         float r = 0, gr = 0, b = 0, sum = 0;
@@ -97,45 +124,58 @@ internal sealed class ClaudeScene
         var t = (float)_spin;
         var beat = wait * (0.5f + 0.5f * MathF.Sin((float)_time * 3.2f));
         var rough = 0.045f + 0.075f * _weight[1] / sum + 0.05f * wait - 0.02f * rest;
-        var pixels = new int[W * H];
+        // Всё, что зависит только от угла или только от расстояния, считаем один раз на кадр в таблицы:
+        // по формуле на каждую точку этот экран занимал больше целого ядра.
+        Shape(cx, cy, wait);
+        for (var n = 0; n < Strands; n++)
+            for (var i = 0; i < Angles; i++)
+            {
+                var a = i * MathF.Tau / Angles - MathF.PI;
+                _radius[n * Angles + i] = size * (1 + rough * (MathF.Sin(a * 3 + t * (1.1f + n * 0.13f) + n * 0.9f) + 0.7f * MathF.Sin(a * 5 - t * (1.7f - n * 0.11f) + n * 1.7f)) + 0.012f * (n - 3));
+                _run[n * Angles + i] = 0.55f + 0.45f * MathF.Sin(a * 2 - t * 2.1f + n * 0.8f); // яркость бежит по кольцу
+            }
+        var gain = 0.95f + 0.35f * beat - 0.35f * rest;
+        for (var i = 0; i < _radial.Length; i++)
+        {
+            var d = i / 4f;
+            var waves = 0f; // волны от вопроса расходятся до краёв
+            if (wait > 0.02f)
+                for (var n = 0; n < 3; n++)
+                {
+                    var part = ((float)_time * 0.42f + n / 3f) % 1;
+                    var off = d - size - part * 190;
+                    waves += wait * 0.20f * (1 - part) * (1 - part) * MathF.Exp(-off * off / (30 + 240 * part));
+                }
+            _radial[i] = waves * gain + (0.085f - 0.03f * wait) * MathF.Exp(-d / (80 + 50 * wait)) * (1 + 0.9f * beat) + 0.004f;
+        }
+        for (var x = 0; x < W; x++) _ember[x] = 0.7f + 0.3f * MathF.Sin(x * 0.013f + t * 0.5f);
         Parallel.For(0, H, y =>
         {
+            var low = 0.028f * MathF.Exp(-(H - y) / 70f);
             for (var x = 0; x < W; x++)
             {
-                float dx = (x - cx) / (1 + 0.75f * wait), dy = y - cy;
-                var d = MathF.Sqrt(dx * dx + dy * dy);
-                var a = MathF.Atan2(dy, dx);
+                var at = y * W + x;
+                var d = _distance[at];
+                var angle = _angle[at];
                 float light = 0, white = 0;
-                for (var n = 0; n < Strands; n++)
-                {
-                    var radius = size * (1 + rough * (MathF.Sin(a * 3 + t * (1.1f + n * 0.13f) + n * 0.9f) + 0.7f * MathF.Sin(a * 5 - t * (1.7f - n * 0.11f) + n * 1.7f)) + 0.012f * (n - 3));
-                    var off = MathF.Abs(d - radius);
-                    if (off > 60) continue;
-                    // Яркость бежит по кольцу.
-                    var run = 0.55f + 0.45f * MathF.Sin(a * 2 - t * 2.1f + n * 0.8f);
-                    light += run * (0.75f / (1 + off * off * 1.7f) + 0.045f * MathF.Exp(-off / 11));
-                    white += run / (1 + off * off * 5);
-                }
-                // Волны от вопроса расходятся до краёв.
-                if (wait > 0.02f)
-                {
-                    for (var n = 0; n < 3; n++)
+                if (d < size * 1.3f + 62) // дальше нитей не видно
+                    for (var n = 0; n < Strands; n++)
                     {
-                        var part = ((float)_time * 0.42f + n / 3f) % 1;
-                        var off = d - size - part * 190;
-                        light += wait * 0.20f * (1 - part) * (1 - part) * MathF.Exp(-off * off / (30 + 240 * part));
+                        var off = MathF.Abs(d - _radius[n * Angles + angle]);
+                        if (off >= 60) continue;
+                        var k = (int)(off * 16);
+                        var run = _run[n * Angles + angle];
+                        light += run * Glow[k];
+                        white += run * Core[k];
                     }
-                }
-                var glow = (0.085f - 0.03f * wait) * MathF.Exp(-d / (80 + 50 * wait)) * (1 + 0.9f * beat) + 0.004f;
-                var ember = 0.028f * MathF.Exp(-(H - y) / 70f) * (0.7f + 0.3f * MathF.Sin(x * 0.013f + t * 0.5f));
-                light = light * (0.95f + 0.35f * beat - 0.35f * rest) + glow + ember;
+                light = light * gain + _radial[Math.Min(_radial.Length - 1, (int)(d * 4))] + low * _ember[x];
                 white *= 0.42f;
                 var dither = ((x * 73 ^ y * 151) & 15) / 16f;
                 int Channel(float c, float floor) => Math.Min(255, (int)(255 * MathF.Sqrt(Math.Clamp(c * light + white + floor, 0, 1)) + dither));
-                pixels[y * W + x] = 255 << 24 | Channel(r, 0.0024f) << 16 | Channel(gr, 0.0018f) << 8 | Channel(b, 0.0032f);
+                _pixels[at] = 255 << 24 | Channel(r, 0.0024f) << 16 | Channel(gr, 0.0018f) << 8 | Channel(b, 0.0032f);
             }
         });
-        using var picture = Sprites.FromPixels(pixels, W, H);
+        using var picture = Sprites.FromPixels(_pixels, W, H);
         Motion.Stretch(g, picture, new Rectangle(-4, -4, 1032, 608));
     }
 
