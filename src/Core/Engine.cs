@@ -49,6 +49,24 @@ public sealed class Engine : IDisposable
 
     public LayoutStore Layouts { get; }
 
+    private readonly Dictionary<string, (Layout From, Layout Copy)> _copies = new();
+
+    /// <summary>Копия темы для живых превью: ход анимаций у неё свой и показу на экране не мешает.</summary>
+    public Layout PreviewCopy(string id)
+    {
+        var from = Layouts.Get(id);
+        lock (_copies)
+        {
+            if (!_copies.TryGetValue(id, out var pair) || pair.From != from)
+                _copies[id] = pair = (from, JsonSerializer.Deserialize<Layout>(JsonSerializer.Serialize(from, Json), Json)!);
+            return pair.Copy;
+        }
+    }
+
+    /// <summary>Сценка поверх темы (сердечки, прощание); null — обычный показ.</summary>
+    public MiniScreen.Live.Effect? Effect { get => _effect; set => _effect = value; }
+    private volatile MiniScreen.Live.Effect? _effect;
+
     /// <summary>Растёт с каждым законченным опросом: по нему сторож видит, что программа жива.</summary>
     public long Beat => Interlocked.Read(ref _beat);
     private long _beat;
@@ -86,6 +104,8 @@ public sealed class Engine : IDisposable
         if (layout.Widgets.Any(w => w is null || w.Options is null || w.W is < 1 or > 4096 || w.H is < 1 or > 4096
                                     || Math.Abs(w.X) > 4096 || Math.Abs(w.Y) > 4096))
             throw new ArgumentException("Недопустимый размер элемента");
+        layout.About ??= "";
+        if (layout.About.Length > 160) throw new ArgumentException("Слишком длинное описание темы");
         if (layout.Auto is null || layout.Title is null || layout.Title.Length > 60)
             throw new ArgumentException("Недопустимое название или правило темы");
         Paint.Parse(layout.BackgroundTop);
@@ -141,7 +161,8 @@ public sealed class Engine : IDisposable
         var frame = new Frame(data ?? Data, Root, _history.Snapshot(), time, screenMoves);
         // Как на экране: сначала весь фон, поверх него живые элементы.
         // Живой фон — поверх карточек (иначе их затемнение почти гасит его), но под цифрами.
-        var moving = time > 0;
+        // У «пламени» и «железа» свой живой фон: пятна в цвет темы легли бы поверх него.
+        var moving = time > 0 && layout.Widgets.All(w => w.Type is not (MiniScreen.Widgets.Heat.Name or MiniScreen.Widgets.Hardware.Name));
         foreach (var config in layout.Widgets.OrderBy(c => Widgets.GetValueOrDefault(c.Type) is ILiveWidget ? 1 : 0))
         {
             if (moving && Widgets.GetValueOrDefault(config.Type) is ILiveWidget) { Motion.Background(g, layout, time); moving = false; }
@@ -167,6 +188,48 @@ public sealed class Engine : IDisposable
         }
         if (live) Alert(g, layout.Width, frame.Data);
         return bitmap;
+    }
+
+    /// <summary>Где на самом деле виден текст элемента (цифры, надписи): по этому редактор рисует рамку.
+    /// null — у элемента рамка по его прямоугольнику.</summary>
+    public IReadOnlyList<Rectangle?> Ink(Layout layout)
+    {
+        var data = Data;
+        var history = _history.Snapshot();
+        return layout.Widgets.Select(config =>
+        {
+            if (config.Type is not ("value" or "text") || !Widgets.TryGetValue(config.Type, out var widget)) return null;
+            using var bitmap = new Bitmap(layout.Width, layout.Height, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(bitmap))
+            {
+                g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                try { widget.Draw(g, config, new Frame(data, Root, history, 0, false)); }
+                catch (Exception e) when (e is ArgumentException or FormatException) { return (Rectangle?)null; }
+            }
+            return Opaque(bitmap);
+        }).ToList();
+    }
+
+    private static Rectangle? Opaque(Bitmap bitmap)
+    {
+        var bits = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            var row = new int[bitmap.Width];
+            var (left, top, right, bottom) = (bitmap.Width, bitmap.Height, -1, -1);
+            for (var y = 0; y < bitmap.Height; y++)
+            {
+                System.Runtime.InteropServices.Marshal.Copy(bits.Scan0 + y * bits.Stride, row, 0, row.Length);
+                for (var x = 0; x < row.Length; x++)
+                {
+                    if ((uint)row[x] >> 24 < 24) continue;
+                    (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
+                }
+            }
+            // Небольшое поле, чтобы рамка не касалась букв.
+            return right < 0 ? null : Rectangle.FromLTRB(left - 4, top - 4, right + 5, bottom + 5);
+        }
+        finally { bitmap.UnlockBits(bits); }
     }
 
     /// <summary>Полоски и графики темы, которые двигает сам экран. null — во время тревоги всё рисует компьютер:

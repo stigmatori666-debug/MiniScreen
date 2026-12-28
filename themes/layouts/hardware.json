@@ -1,0 +1,279 @@
+{
+  "title": "Нагрев: железо",
+  "about": "Белый кулер и видеокарта светятся по нагреву, вентиляторы крутятся с настоящей скоростью, горячий воздух обтекает цифры.",
+  "auto": {
+    "from": "",
+    "to": "",
+    "app": ""
+  },
+  "width": 1024,
+  "height": 600,
+  "backgroundTop": "#07060c",
+  "backgroundBottom": "#151022",
+  "widgets": [
+    {
+      "type": "hardware",
+      "x": 0,
+      "y": 0,
+      "w": 1024,
+      "h": 600,
+      "options": {}
+    },
+    {
+      "type": "picture",
+      "x": 20,
+      "y": 20,
+      "w": 64,
+      "h": 25,
+      "options": {
+        "file": "logo-intel.png",
+        "mode": "fit"
+      }
+    },
+    {
+      "type": "picture",
+      "x": 396,
+      "y": 19,
+      "w": 43,
+      "h": 28,
+      "options": {
+        "file": "logo-nvidia.png",
+        "mode": "fit"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 97,
+      "y": 23,
+      "w": 190,
+      "h": 26,
+      "options": {
+        "data": "Cpu_Name",
+        "label": "",
+        "size": 22,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 452,
+      "y": 23,
+      "w": 300,
+      "h": 26,
+      "options": {
+        "data": "Gpu_Name",
+        "label": "",
+        "size": 22,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 938,
+      "y": 21,
+      "w": 76,
+      "h": 31,
+      "options": {
+        "data": "time",
+        "label": "",
+        "size": 26,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 294,
+      "y": 78,
+      "w": 100,
+      "h": 43,
+      "options": {
+        "data": "Cpu_Freq",
+        "label": "Загрузка",
+        "size": 24,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 294,
+      "y": 126,
+      "w": 100,
+      "h": 43,
+      "options": {
+        "data": "Cpu_Power",
+        "label": "Мощность",
+        "size": 24,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 294,
+      "y": 174,
+      "w": 100,
+      "h": 43,
+      "options": {
+        "data": "Cpu_Clock",
+        "label": "Частота",
+        "size": 24,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 712,
+      "y": 78,
+      "w": 100,
+      "h": 43,
+      "options": {
+        "data": "Gpu_Load",
+        "label": "Загрузка",
+        "size": 24,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 712,
+      "y": 126,
+      "w": 100,
+      "h": 43,
+      "options": {
+        "data": "Gpu_Power",
+        "label": "Мощность",
+        "size": 24,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 712,
+      "y": 174,
+      "w": 100,
+      "h": 43,
+      "options": {
+        "data": "Gpu_Clock",
+        "label": "Частота",
+        "size": 24,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 868,
+      "y": 78,
+      "w": 130,
+      "h": 43,
+      "options": {
+        "data": "Gpu_Hotspot",
+        "label": "Горячая точка",
+        "size": 24,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 868,
+      "y": 126,
+      "w": 130,
+      "h": 43,
+      "options": {
+        "data": "Gpu_Mem_Temp",
+        "label": "Чипы памяти",
+        "size": 24,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 868,
+      "y": 174,
+      "w": 130,
+      "h": 43,
+      "options": {
+        "data": "Vram_Used",
+        "label": "Видеопамять",
+        "size": 24,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 20,
+      "y": 543,
+      "w": 130,
+      "h": 48,
+      "options": {
+        "data": "Fps",
+        "label": "Кадров в игре",
+        "size": 27,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 162,
+      "y": 543,
+      "w": 210,
+      "h": 48,
+      "options": {
+        "data": "Memory_Used",
+        "label": "Оперативная память",
+        "size": 27,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 396,
+      "y": 543,
+      "w": 130,
+      "h": 48,
+      "options": {
+        "data": "Ram_Temp",
+        "label": "Нагрев памяти",
+        "size": 27,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 552,
+      "y": 543,
+      "w": 120,
+      "h": 48,
+      "options": {
+        "data": "Disk_Load",
+        "label": "Диск занят",
+        "size": 27,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 700,
+      "y": 543,
+      "w": 150,
+      "h": 48,
+      "options": {
+        "data": "Net_Down",
+        "label": "Скачивание",
+        "size": 27,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 868,
+      "y": 543,
+      "w": 150,
+      "h": 48,
+      "options": {
+        "data": "Net_Up",
+        "label": "Отдача",
+        "size": 27,
+        "color": "#ffffff"
+      }
+    }
+  ]
+}

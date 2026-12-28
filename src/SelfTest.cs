@@ -50,6 +50,19 @@ public static class SelfTest
         Check("все темы собираются, все элементы известны", () => engine.Layouts.All.All(l =>
             l.Layout.Widgets.All(w => engine.Widgets.ContainsKey(w.Type)) &&
             ScreenTheme.Build(engine, l.Layout, LayoutStore.ScreenName(l.Id), new byte[] { 1 }).Length > 1000));
+        Check("«железо»: горячее краснее холодного, все показатели подписываются", () =>
+        {
+            var hardware = engine.Layouts.Get("hardware");
+            double Red(float degrees)
+            {
+                var data = new Dictionary<string, object> { ["cpu.temp"] = degrees, ["gpu.temp"] = degrees, ["gpu.fan"] = 50f };
+                using var picture = engine.Render(new Layout { Widgets = new() { new WidgetConfig { Type = "hardware", W = 1024, H = 600 } } }, true, data, 1);
+                var p = picture.GetPixel(700, 268); // белая кромка видеокарты
+                return p.R - (p.G + p.B) / 2.0;
+            }
+            return hardware.Widgets.Any(w => w.Type == "metric") && Red(85) > 100 && Red(35) < 0 &&
+                DataCatalog.Items.All(i => Widgets.Metric.Text(i.Key, new Dictionary<string, object>()).Length > 0);
+        });
         Check("автосмена: программа важнее часов, ночь через полночь", () =>
         {
             var themes = new List<(string, Layout)>
@@ -310,6 +323,31 @@ public static class SelfTest
             return rate.Limit(30, 100, 0) == 30
                    && rate.Limit(0, 95, 1) == 0 && rate.Limit(0, 95, 5) == FrameRate.Busy
                    && rate.Limit(0, 10, 6) == FrameRate.Busy && rate.Limit(0, 10, 17) == 0;
+        });
+
+        Check("голосовые фразы превращаются в действия", () =>
+        {
+            var themes = new[] { ("main", "Основная"), ("cpu", "Процессор"), ("all", "Процессор и видеокарта") };
+            return VoiceCommands.Parse("Следующая тема", themes) == "next"
+                   && VoiceCommands.Parse("покажи процессор", themes) == "theme:cpu"
+                   && VoiceCommands.Parse("процессор и видеокарта", themes) == "theme:all"
+                   && VoiceCommands.Parse("выключи подсветку", themes) == "light"
+                   && VoiceCommands.Parse("ну абракадабра", themes, "абракадабра") == "secret"
+                   && VoiceCommands.Parse("привет", themes) is null;
+        });
+        Check("в «Оформлении» у каждой сценки своё имя, и прощание по умолчанию существует", () =>
+        {
+            var stages = Modules.Load<IScene>();
+            return stages.Count > 0 && stages.Select(s => s.Id).Distinct().Count() == stages.Count
+                   && stages.Any(s => s.Farewell && s.Id == new App.Settings().Farewell);
+        });
+        Check("рамка часов идёт по цифрам, а не по всему элементу", () =>
+        {
+            var clock = new WidgetConfig { Type = "value", X = 11, Y = 0, W = 546, H = 228 };
+            clock.Options["data"] = JsonSerializer.SerializeToElement("time");
+            clock.Options["size"] = JsonSerializer.SerializeToElement(157);
+            var box = engine.Ink(new Layout { Widgets = new() { clock } })[0];
+            return box is { } r && r.Height < clock.H && r.Width < clock.W;
         });
 
         Console.WriteLine(failed == 0 ? "Все проверки прошли" : $"Не прошло: {failed}");

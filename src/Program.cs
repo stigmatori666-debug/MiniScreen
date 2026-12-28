@@ -221,6 +221,9 @@ app.MapGet("/api/widgets", () => Results.Json(engine.Widgets.Values.Select(w => 
 }), Engine.Json));
 app.MapGet("/api/data", () => Results.Json(engine.Data));
 
+app.MapGet("/api/bounds", (string? id) => Results.Json(engine.Ink(Get(id))
+    .Select(r => r is { } a ? new { a.X, a.Y, W = a.Width, H = a.Height } : null), Engine.Json));
+
 app.MapGet("/api/images", () => Results.Json(Directory.Exists(images)
     ? Directory.GetFiles(images).Select(Path.GetFileName).ToArray()
     : Array.Empty<string?>()));
@@ -423,23 +426,205 @@ app.MapPost("/api/update", async (HttpRequest request) =>
 });
 app.MapGet("/api/health", () => Results.Json(watchdog.Current, Engine.Json));
 
+// Сценки поверх темы идут, только когда темы рисует компьютер.
+var fonts = Path.Combine(root, "web", "fonts");
+bool Perform(Func<Effect> make)
+{
+    if (screen.Live is not { Source: ThemePicture.Source }) return false;
+    if (engine.Effect is null) engine.Effect = make();
+    return true;
+}
+var stages = Modules.Load<IScene>();
+IScene? Stage(string id) => stages.FirstOrDefault(s => s.Id == id);
+// Компьютер выключается: прощаемся и гасим экран. Дольше пяти секунд Windows ждать не станет.
+Effect? farewell = null;
+void Ending()
+{
+    if (!screen.Connected) return;
+    if (Stage(settings.Farewell) is { } last && screen.Live is { Source: ThemePicture.Source })
+    {
+        farewell = last.Make("", Mask.Script(fonts), hold: true);
+        engine.Effect = farewell;
+        farewell.Wait(TimeSpan.FromSeconds(4.4));
+    }
+    screen.SetBrightness(0);
+    Thread.Sleep(150); // команда должна успеть уйти по кабелю
+}
+
+// ── раздел «Оформление» ──
+app.MapGet("/api/gallery", () =>
+{
+    engine.Layouts.Rescan(); // новый файл темы сразу становится карточкой
+    return Results.Json(new
+    {
+        switcher.Shown, settings.Farewell,
+        Themes = engine.Layouts.All.Select(l => new { l.Id, l.Layout.Title, l.Layout.About }),
+        Scenes = stages.Select(s => new { s.Id, s.Title, s.About, s.Farewell, s.Poster }),
+    }, Engine.Json);
+});
+app.MapPost("/api/gallery", async (HttpRequest request) =>
+{
+    var body = await Body<ScreenAction>(request);
+    var id = body.Value ?? "";
+    switch (body.Action)
+    {
+        case "farewell": // выбрать прощание
+            if (id.Length > 0 && Stage(id) is not { Farewell: true }) throw new ArgumentException("Нет такого прощания");
+            settings.Farewell = id; settings.Save();
+            break;
+        case "play": // показать сценку на экране
+            var stage = Stage(id) ?? throw new ArgumentException("Нет такой сценки");
+            if (!Perform(() => stage.Make(settings.SecretText, Mask.Script(fonts), hold: false)))
+                throw new ArgumentException("Сначала подключите экран и включите «Темы рисует компьютер»");
+            break;
+        default: throw new ArgumentException("Неизвестное действие");
+    }
+    return Results.Ok();
+});
+
+// Живые превью: небольшая картинка с ходом анимации. Окно просит следующий кадр, только пока на него смотрят.
+var previewClock = Stopwatch.StartNew();
+var previewEffects = new Dictionary<string, (string Text, Effect Effect, double Seconds)>();
+IResult Small(HttpContext context, Bitmap picture, int width)
+{
+    using var small = new Bitmap(width, width * picture.Height / picture.Width, PixelFormat.Format24bppRgb);
+    using (var g = Graphics.FromImage(small))
+    {
+        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
+        g.DrawImage(picture, 0, 0, small.Width, small.Height);
+    }
+    var stream = new MemoryStream();
+    using var quality = new EncoderParameters(1) { Param = { [0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 88L) } };
+    small.Save(stream, ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid), quality);
+    context.Response.Headers.CacheControl = "no-store";
+    return Results.Bytes(stream.ToArray(), "image/jpeg");
+}
+app.MapGet("/preview.jpg", (HttpContext context, string id, int? w) =>
+{
+    using var bitmap = engine.Render(engine.PreviewCopy(id), time: previewClock.Elapsed.TotalSeconds + 1);
+    return Small(context, bitmap, Math.Clamp(w ?? 480, 160, 1024));
+});
+app.MapGet("/scene.jpg", (HttpContext context, string id, double t, int? w) =>
+{
+    var stage = Stage(id) ?? throw new ArgumentException("Нет такой сценки");
+    using var theme = engine.Render(engine.Layouts.Get(switcher.Shown));
+    using var under = new Bitmap(theme, FrameCodec.Width, FrameCodec.Height);
+    var area = new Rectangle(0, 0, under.Width, under.Height);
+    var frame = new byte[area.Width * area.Height * 4];
+    var bits = under.LockBits(area, ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+    System.Runtime.InteropServices.Marshal.Copy(bits.Scan0, frame, 0, frame.Length);
+    under.UnlockBits(bits);
+    lock (previewEffects)
+    {
+        if (!previewEffects.TryGetValue(id, out var made) || made.Text != settings.SecretText)
+        {
+            var effect = stage.Make(settings.SecretText, Mask.Script(fonts), hold: false);
+            previewEffects[id] = made = (settings.SecretText, effect, effect.Seconds);
+        }
+        made.Effect.Draw((byte[])frame.Clone(), frame, double.IsFinite(t) ? Math.Clamp(t, 0, made.Seconds) : 0);
+    }
+    bits = under.LockBits(area, ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
+    System.Runtime.InteropServices.Marshal.Copy(frame, 0, bits.Scan0, frame.Length);
+    under.UnlockBits(bits);
+    return Small(context, under, Math.Clamp(w ?? 480, 160, 1024));
+});
+
+// Клавиши нампада и голосовые команды: действия у них общие.
+var darkened = false;
+void Act(string action)
+{
+    try
+    {
+        if (action == "next") switcher.Skip();
+        else if (action == "light")
+        {
+            darkened = !darkened;
+            screen.SetBrightness(darkened ? 0 : settings.Brightness);
+        }
+        else if (action == "secret")
+        {
+            if (!Perform(() => new HeartsEffect(settings.SecretText, Mask.Script(fonts)))) engine.SetMessage(settings.SecretText);
+        }
+        else if (action.StartsWith("theme:"))
+        {
+            var id = action[6..];
+            engine.Layouts.Get(id);
+            if (settings.PcThemes) switcher.Show(id);
+            else if (screen.Themes.FirstOrDefault(t => t.EndsWith($"/{ScreenLink.Slot(LayoutStore.ScreenName(id))}.Theme")) is { } path)
+            { screen.SelectTheme(path); switcher.Chosen(path); }
+        }
+    }
+    catch (Exception e) { Console.Error.WriteLine($"Команда {action}: {e.Message}"); }
+}
+Tray? icon = null;
+IReadOnlyList<string> busyKeys = Array.Empty<string>();
+void ApplyKeys() => busyKeys = icon?.SetHotkeys(settings.KeysOn ? settings.Keys : new(), Act) ?? busyKeys;
+
+var voiceKeys = new[] { ("RightCtrl", "Правый Ctrl"), ("ScrollLock", "Scroll Lock"), ("Pause", "Pause"), ("Num0", "Нампад 0") };
+object ControlState() => new
+{
+    settings.KeysOn, settings.Keys, settings.VoiceMode, settings.VoiceKey, settings.SecretWord, settings.SecretText, Busy = busyKeys,
+    VoiceKeys = voiceKeys.Select(k => new { Value = k.Item1, Title = k.Item2 }),
+};
+app.MapGet("/api/control", () => Results.Json(ControlState(), Engine.Json));
+app.MapPost("/api/control", async (HttpRequest request) =>
+{
+    var body = await Body<ControlChange>(request);
+    if (body.Keys is { } keys)
+    {
+        if (keys.Any(k => !Hotkeys.Codes.ContainsKey(k.Key) || k.Value is null || k.Value.Length > 40))
+            throw new ArgumentException("Недопустимая клавиша");
+        settings.Keys = keys;
+    }
+    if (body.KeysOn is { } on) settings.KeysOn = on;
+    if (body.VoiceMode is { } mode)
+        settings.VoiceMode = mode is "off" or "key" or "always" ? mode : throw new ArgumentException("Нет такого режима");
+    if (body.VoiceKey is { } key)
+        settings.VoiceKey = voiceKeys.Any(k => k.Item1 == key) ? key : throw new ArgumentException("Нет такой клавиши");
+    if (body.SecretWord is { Length: <= 40 } word) settings.SecretWord = word.Trim();
+    if (body.SecretText is { Length: <= 80 } text) settings.SecretText = text.Trim();
+    settings.Save();
+    if (body.Keys is not null || body.KeysOn is not null) ApplyKeys();
+    return Results.Json(ControlState(), Engine.Json);
+});
+// Проверка команды текстом (позже сюда же придёт распознанная речь).
+app.MapPost("/api/voice", async (HttpRequest request) =>
+{
+    var body = await Body<MessageBody>(request);
+    var themes = engine.Layouts.All.Select(l => (l.Id, l.Layout.Title)).ToList();
+    var action = VoiceCommands.Parse(body.Text ?? "", themes, settings.SecretWord);
+    if (action is not null) Act(action);
+    var understood = action switch
+    {
+        null => "",
+        "next" => "следующая тема",
+        "light" => "подсветка вкл/выкл",
+        "secret" => "секретное слово",
+        _ => "тема «" + engine.Layouts.Get(action[6..]).Title + "»",
+    };
+    return Results.Json(new { understood }, Engine.Json);
+});
+
 app.Start(); // если порт занят, упадём здесь, до значка в трее
 using (var tray = new Tray(root, new TrayActions(
     Url, Path.Combine(home, "data", "window"), () => screen.Connected, () => Connect(!screen.Connected), switcher.Skip,
     () => settings.StartInTray, value => { settings.StartInTray = value; settings.Save(); },
-    () => app.Lifetime.StopApplication())))
+    () => app.Lifetime.StopApplication(), Ending)))
 {
+    icon = tray;
+    ApplyKeys();
     Console.WriteLine($"Мини-PC Монитор: {Url}");
     if (!args.Contains("--tray") && !args.Contains("--no-browser") && !settings.StartInTray) tray.Open();
     var waiting = ThreadPool.RegisterWaitForSingleObject(openSignal, (_, _) => tray.Open(), null, Timeout.Infinite, false);
     app.WaitForShutdown();
     waiting.Unregister(null);
 }
-switcher.Restore();
+if (farewell is null) switcher.Restore(); // после прощания экран остаётся погашенным
 screen.Disconnect();
 if (settings.SecondScreen) VirtualMonitor.Detach(); // при следующем запуске включим снова
 return 0;
 
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
+internal sealed record ControlChange(bool? KeysOn, Dictionary<string, string>? Keys, string? VoiceMode, string? VoiceKey, string? SecretWord, string? SecretText);
 internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate);

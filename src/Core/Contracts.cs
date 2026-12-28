@@ -29,6 +29,9 @@ public interface ILiveWidget : IWidget
     IEnumerable<ThemeElement> ToScreen(WidgetConfig config);
 }
 
+/// <summary>Пометка: элемент сам движется каждый кадр (вентилятор, пламя). Тему с ним компьютер шлёт полными кадрами.</summary>
+public interface IAnimated { }
+
 /// <summary>Элемент, движение которого экран может взять на себя (device/items.h).</summary>
 public interface IScreenMoving : IWidget
 {
@@ -94,6 +97,8 @@ public sealed class AutoRule
 public sealed class Layout
 {
     public string Title { get; set; } = "Без названия";
+    /// <summary>Одна строка для карточки в разделе «Оформление».</summary>
+    public string About { get; set; } = "";
     public AutoRule Auto { get; set; } = new();
     public int Width { get; set; } = 1024;
     public int Height { get; set; } = 600;

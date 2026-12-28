@@ -1,0 +1,724 @@
+{
+  "title": "\u041d\u0430\u0433\u0440\u0435\u0432",
+  "about": "\u0412\u0435\u043d\u0442\u0438\u043b\u044f\u0442\u043e\u0440\u044b \u043a\u0440\u0443\u0442\u044f\u0442\u0441\u044f \u0438 \u043f\u043b\u0430\u043c\u044f \u0440\u0430\u0441\u0442\u0451\u0442 \u0432\u043c\u0435\u0441\u0442\u0435 \u0441 \u0442\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440\u043e\u0439",
+  "auto": {
+    "from": "",
+    "to": "",
+    "app": ""
+  },
+  "width": 1024,
+  "height": 600,
+  "backgroundTop": "#05060d",
+  "backgroundBottom": "#0d0b18",
+  "widgets": [
+    {
+      "type": "heat",
+      "x": 0,
+      "y": 0,
+      "w": 1024,
+      "h": 600,
+      "options": {}
+    },
+    {
+      "type": "panel",
+      "x": 12,
+      "y": 12,
+      "w": 494,
+      "h": 428,
+      "options": {
+        "label": "",
+        "color": "#f4f6ff",
+        "shade": 30
+      }
+    },
+    {
+      "type": "text",
+      "x": 34,
+      "y": 22,
+      "w": 200,
+      "h": 26,
+      "options": {
+        "text": "\u041f\u0420\u041e\u0426\u0415\u0421\u0421\u041e\u0420",
+        "size": 15,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 32,
+      "y": 32,
+      "w": 360,
+      "h": 38,
+      "options": {
+        "data": "Cpu_Name",
+        "size": 27,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "picture",
+      "x": 406,
+      "y": 27,
+      "w": 84,
+      "h": 34,
+      "options": {
+        "file": "logo-intel.png",
+        "mode": "fit"
+      }
+    },
+    {
+      "type": "fan",
+      "x": 28,
+      "y": 80,
+      "w": 202,
+      "h": 202,
+      "options": {
+        "speed": "cpu.fan",
+        "source": "cpu.temp"
+      }
+    },
+    {
+      "type": "value",
+      "x": 250,
+      "y": 62,
+      "w": 240,
+      "h": 145,
+      "options": {
+        "data": "Cpu_Temp",
+        "size": 100,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "value",
+      "x": 256,
+      "y": 196,
+      "w": 150,
+      "h": 69,
+      "options": {
+        "data": "Cpu_Freq",
+        "size": 48,
+        "color": "#cbd5e1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 380,
+      "y": 232,
+      "w": 150,
+      "h": 28,
+      "options": {
+        "text": "\u0437\u0430\u0433\u0440\u0443\u0437\u043a\u0430",
+        "size": 18,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "text",
+      "x": 34,
+      "y": 288,
+      "w": 150,
+      "h": 25,
+      "options": {
+        "text": "\u0427\u0410\u0421\u0422\u041e\u0422\u0410, \u041c\u0413\u0446",
+        "size": 15,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 32,
+      "y": 291,
+      "w": 150,
+      "h": 49,
+      "options": {
+        "data": "Cpu_Clock",
+        "size": 34,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 194,
+      "y": 288,
+      "w": 150,
+      "h": 25,
+      "options": {
+        "text": "\u041c\u041e\u0429\u041d\u041e\u0421\u0422\u042c, \u0412\u0442",
+        "size": 15,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 192,
+      "y": 291,
+      "w": 150,
+      "h": 49,
+      "options": {
+        "data": "Cpu_Power",
+        "size": 34,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 354,
+      "y": 288,
+      "w": 150,
+      "h": 25,
+      "options": {
+        "text": "\u041e\u0411\u041e\u0420\u041e\u0422\u042b",
+        "size": 15,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 352,
+      "y": 291,
+      "w": 150,
+      "h": 49,
+      "options": {
+        "data": "Cpu_Fan",
+        "size": 34,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 34,
+      "y": 354,
+      "w": 150,
+      "h": 25,
+      "options": {
+        "text": "\u0417\u0410\u041d\u042f\u0422\u041e \u042f\u0414\u0415\u0420",
+        "size": 15,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 32,
+      "y": 357,
+      "w": 150,
+      "h": 49,
+      "options": {
+        "data": "Cores_Busy",
+        "size": 34,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 194,
+      "y": 354,
+      "w": 150,
+      "h": 25,
+      "options": {
+        "text": "\u0412 \u0420\u0410\u0411\u041e\u0422\u0415, \u0427:\u041c",
+        "size": 15,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 192,
+      "y": 357,
+      "w": 150,
+      "h": 49,
+      "options": {
+        "data": "Uptime",
+        "size": 34,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "glowbar",
+      "x": 34,
+      "y": 420,
+      "w": 450,
+      "h": 10,
+      "options": {
+        "data": "Cpu_Freq",
+        "source": "cpu.temp"
+      }
+    },
+    {
+      "type": "panel",
+      "x": 518,
+      "y": 12,
+      "w": 494,
+      "h": 428,
+      "options": {
+        "label": "",
+        "color": "#f4f6ff",
+        "shade": 30
+      }
+    },
+    {
+      "type": "text",
+      "x": 540,
+      "y": 22,
+      "w": 200,
+      "h": 26,
+      "options": {
+        "text": "\u0412\u0418\u0414\u0415\u041e\u041a\u0410\u0420\u0422\u0410",
+        "size": 15,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 538,
+      "y": 32,
+      "w": 360,
+      "h": 38,
+      "options": {
+        "data": "Gpu_Name",
+        "size": 27,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "picture",
+      "x": 930,
+      "y": 22,
+      "w": 66,
+      "h": 44,
+      "options": {
+        "file": "logo-nvidia.png",
+        "mode": "fit"
+      }
+    },
+    {
+      "type": "fan",
+      "x": 534,
+      "y": 80,
+      "w": 202,
+      "h": 202,
+      "options": {
+        "speed": "gpu.fan",
+        "source": "gpu.temp"
+      }
+    },
+    {
+      "type": "value",
+      "x": 756,
+      "y": 62,
+      "w": 240,
+      "h": 145,
+      "options": {
+        "data": "GPU_Temp",
+        "size": 100,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "value",
+      "x": 762,
+      "y": 196,
+      "w": 150,
+      "h": 69,
+      "options": {
+        "data": "Gpu_Load",
+        "size": 48,
+        "color": "#cbd5e1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 886,
+      "y": 232,
+      "w": 150,
+      "h": 28,
+      "options": {
+        "text": "\u0437\u0430\u0433\u0440\u0443\u0437\u043a\u0430",
+        "size": 18,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "text",
+      "x": 540,
+      "y": 288,
+      "w": 150,
+      "h": 25,
+      "options": {
+        "text": "\u0427\u0410\u0421\u0422\u041e\u0422\u0410, \u041c\u0413\u0446",
+        "size": 15,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 538,
+      "y": 291,
+      "w": 150,
+      "h": 49,
+      "options": {
+        "data": "Gpu_Clock",
+        "size": 34,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 700,
+      "y": 288,
+      "w": 150,
+      "h": 25,
+      "options": {
+        "text": "\u041c\u041e\u0429\u041d\u041e\u0421\u0422\u042c, \u0412\u0442",
+        "size": 15,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 698,
+      "y": 291,
+      "w": 150,
+      "h": 49,
+      "options": {
+        "data": "Gpu_Power",
+        "size": 34,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 860,
+      "y": 288,
+      "w": 150,
+      "h": 25,
+      "options": {
+        "text": "\u0412\u0415\u041d\u0422\u0418\u041b\u042f\u0422\u041e\u0420",
+        "size": 15,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 858,
+      "y": 291,
+      "w": 150,
+      "h": 49,
+      "options": {
+        "data": "Gpu_Fan",
+        "size": 34,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 540,
+      "y": 354,
+      "w": 150,
+      "h": 25,
+      "options": {
+        "text": "\u0412\u0418\u0414\u0415\u041e\u041f\u0410\u041c\u042f\u0422\u042c",
+        "size": 15,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 538,
+      "y": 357,
+      "w": 150,
+      "h": 49,
+      "options": {
+        "data": "Vram_Used",
+        "size": 34,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 700,
+      "y": 354,
+      "w": 150,
+      "h": 25,
+      "options": {
+        "text": "\u041f\u0410\u041c\u042f\u0422\u042c, \u041c\u0413\u0446",
+        "size": 15,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 698,
+      "y": 357,
+      "w": 150,
+      "h": 49,
+      "options": {
+        "data": "Gpu_Mem_Clock",
+        "size": 34,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 860,
+      "y": 354,
+      "w": 150,
+      "h": 25,
+      "options": {
+        "text": "\u0422\u0415\u041c\u041f. \u041f\u0410\u041c\u042f\u0422\u0418",
+        "size": 15,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 858,
+      "y": 357,
+      "w": 150,
+      "h": 49,
+      "options": {
+        "data": "Gpu_Mem_Temp",
+        "size": 34,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "glowbar",
+      "x": 540,
+      "y": 420,
+      "w": 450,
+      "h": 10,
+      "options": {
+        "data": "Gpu_Load",
+        "source": "gpu.temp"
+      }
+    },
+    {
+      "type": "panel",
+      "x": 12,
+      "y": 450,
+      "w": 244,
+      "h": 138,
+      "options": {
+        "label": "\u041f\u0410\u041c\u042f\u0422\u042c",
+        "color": "#f4f6ff",
+        "shade": 38
+      }
+    },
+    {
+      "type": "panel",
+      "x": 268,
+      "y": 450,
+      "w": 230,
+      "h": 138,
+      "options": {
+        "label": "\u0414\u0418\u0421\u041a\u0418",
+        "color": "#f4f6ff",
+        "shade": 38
+      }
+    },
+    {
+      "type": "panel",
+      "x": 510,
+      "y": 450,
+      "w": 232,
+      "h": 138,
+      "options": {
+        "label": "\u0421\u0415\u0422\u042c, \u041c\u0411/\u0441",
+        "color": "#f4f6ff",
+        "shade": 38
+      }
+    },
+    {
+      "type": "panel",
+      "x": 754,
+      "y": 450,
+      "w": 258,
+      "h": 138,
+      "options": {
+        "label": "",
+        "color": "#f4f6ff",
+        "shade": 38
+      }
+    },
+    {
+      "type": "value",
+      "x": 26,
+      "y": 484,
+      "w": 150,
+      "h": 66,
+      "options": {
+        "data": "Memory_Used",
+        "size": 44,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "value",
+      "x": 188,
+      "y": 510,
+      "w": 70,
+      "h": 34,
+      "options": {
+        "data": "Memory_Load",
+        "size": 22,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "glowbar",
+      "x": 32,
+      "y": 564,
+      "w": 204,
+      "h": 10,
+      "options": {
+        "data": "Memory_Load",
+        "source": "max"
+      }
+    },
+    {
+      "type": "text",
+      "x": 288,
+      "y": 505,
+      "w": 150,
+      "h": 34,
+      "options": {
+        "text": "C:",
+        "size": 24,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 326,
+      "y": 486,
+      "w": 150,
+      "h": 46,
+      "options": {
+        "data": "Disk_C",
+        "size": 32,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 288,
+      "y": 543,
+      "w": 150,
+      "h": 34,
+      "options": {
+        "text": "D:",
+        "size": 24,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 326,
+      "y": 524,
+      "w": 150,
+      "h": 46,
+      "options": {
+        "data": "Disk_D",
+        "size": 32,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 530,
+      "y": 504,
+      "w": 150,
+      "h": 36,
+      "options": {
+        "text": "\u2193",
+        "size": 26,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 556,
+      "y": 484,
+      "w": 150,
+      "h": 49,
+      "options": {
+        "data": "Net_Down",
+        "size": 34,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "text",
+      "x": 530,
+      "y": 542,
+      "w": 150,
+      "h": 36,
+      "options": {
+        "text": "\u2191",
+        "size": 26,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 556,
+      "y": 522,
+      "w": 150,
+      "h": 49,
+      "options": {
+        "data": "Net_Up",
+        "size": 34,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "value",
+      "x": 774,
+      "y": 456,
+      "w": 230,
+      "h": 78,
+      "options": {
+        "data": "time",
+        "size": 50,
+        "color": "#f4f6ff"
+      }
+    },
+    {
+      "type": "value",
+      "x": 776,
+      "y": 536,
+      "w": 150,
+      "h": 37,
+      "options": {
+        "data": "date",
+        "size": 20,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "text",
+      "x": 910,
+      "y": 540,
+      "w": 150,
+      "h": 25,
+      "options": {
+        "text": "FPS",
+        "size": 15,
+        "color": "#aeb6cc"
+      }
+    },
+    {
+      "type": "value",
+      "x": 944,
+      "y": 524,
+      "w": 64,
+      "h": 49,
+      "options": {
+        "data": "Fps",
+        "size": 32,
+        "color": "#f4f6ff"
+      }
+    }
+  ]
+}

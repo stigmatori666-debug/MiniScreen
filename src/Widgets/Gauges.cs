@@ -17,6 +17,17 @@ internal static class Percent
     });
 
     /// <summary>Значение 0..1 для предпросмотра.</summary>
+    /// <summary>Доля без округления до процента: для плавного движения.</summary>
+    public static float Exact(WidgetConfig c, Frame frame)
+    {
+        float? Read(string key) => frame.Data.TryGetValue(key, out var v) && v is float f ? f : null;
+        var exact = c.Str("data", "Cpu_Freq") switch
+        {
+            "Cpu_Freq" => Read("cpu.load"), "Gpu_Load" => Read("gpu.load"), "Memory_Load" => Read("ram.load"), _ => null,
+        };
+        return exact is { } value ? Math.Clamp(value / 100, 0, 1) : Of(c, frame);
+    }
+
     public static float Of(WidgetConfig c, Frame frame)
     {
         var item = DataCatalog.Items.FirstOrDefault(i => i.Key == c.Str("data", "Cpu_Freq"));

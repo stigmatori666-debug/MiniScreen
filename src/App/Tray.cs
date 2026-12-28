@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -10,7 +11,7 @@ namespace MiniScreen.App;
 /// <summary>Действия программы, доступные из значка у часов.</summary>
 public sealed record TrayActions(
     string Url, string UserData, Func<bool> Connected, Action ToggleScreen, Action NextTheme,
-    Func<bool> StartInTray, Action<bool> SetStartInTray, Action Exit);
+    Func<bool> StartInTray, Action<bool> SetStartInTray, Action Exit, Action Ending);
 
 public sealed class Tray : IDisposable
 {
@@ -28,6 +29,17 @@ public sealed class Tray : IDisposable
 
     /// <summary>Открывает окно программы; можно звать из любого потока.</summary>
     public void Open() => _ui?.Post(_ => _open?.Invoke(), null);
+
+    private Hotkeys? _hotkeys;
+
+    /// <summary>Назначает клавиши нампада; возвращает занятые другой программой. Можно звать из любого потока.</summary>
+    public IReadOnlyList<string> SetHotkeys(IReadOnlyDictionary<string, string> keys, Action<string> run)
+    {
+        IReadOnlyList<string> busy = Array.Empty<string>();
+        // Горячие клавиши принадлежат потоку, который их назначил: это поток значка с очередью сообщений.
+        _ui?.Send(_ => busy = (_hotkeys ??= new Hotkeys(run)).Set(keys), null);
+        return busy;
+    }
 
     public Tray(string root, TrayActions actions)
     {
@@ -66,8 +78,10 @@ public sealed class Tray : IDisposable
 
         _ui = new WindowsFormsSynchronizationContext();
         _context = new ApplicationContext();
+        var watch = new ShutdownWatch(actions.Ending);
         _ready.Set();
         Application.Run(_context);
+        watch.DestroyHandle();
         notify.Visible = false; // иначе значок висит, пока на него не навести мышь
     }
 
