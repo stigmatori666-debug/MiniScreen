@@ -197,6 +197,7 @@
     $('heroTheme').hidden = item.kind !== 'theme'; $('heroScene').hidden = item.kind !== 'scene';
     $('heroDelete').hidden = item.id === 'main';
     $('carouselIn').checked = !skipped.includes(item.id);
+    $('carouselIn').closest('label').hidden = !Number($('carouselSeconds').value); // карусель выключена: галочка ни на что не влияет
     if (same) return;
     const mine = ++watching;
     $('heroImage').classList.toggle('dark', item.kind === 'none');
@@ -225,7 +226,7 @@
 
   async function themes() {
     gallery = await (await send('api/gallery')).json();
-    const list = items(), few = look !== 0 && list.length <= 6, perPage = few ? 6 : 12;
+    const list = items(), perPage = 6; // крупные карточки: тему должно быть видно без щелчка
     const cells = look === 0 ? list.length + 1 : list.length, pages = Math.max(1, Math.ceil(cells / perPage));
     themePage = Math.min(themePage, pages - 1);
     [...$('lookTabs').querySelectorAll('button')].forEach((b, n) => {
@@ -252,7 +253,6 @@
       onclick: async () => {
         try { await openTheme(await (await send('api/layouts?from=' + current, {method: 'POST'})).json()); open('editor'); } catch (e) { fail(e); }
       }}, make('span', {textContent: '+'}), make('b', {textContent: 'Своя тема'})));
-    $('themeGrid').classList.toggle('few', few);
     $('themeGrid').replaceChildren(...cards.slice(themePage * perPage, (themePage + 1) * perPage));
     cascade($('themeGrid').children);
     pager($('themePager'), themePage, pages, p => { themePage = p; themes().catch(fail); });

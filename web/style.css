@@ -95,17 +95,17 @@ aside { width:320px; flex:none; overflow:hidden; }
 /* темы */
 .pager { display:inline-flex; gap:6px; align-items:center; color:var(--dim); }
 .pager button { padding:2px 11px; }
-#look { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0, 46fr) minmax(0, 54fr); gap:14px; }
+#look { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0, 40fr) minmax(0, 60fr); gap:14px; }
 #hero { gap:10px; align-self:start; }
 #heroScreen { position:relative; aspect-ratio:1024 / 600; border-radius:12px; overflow:hidden; background:#000; box-shadow:0 14px 50px #000a, 0 0 0 1px #ffffff14, 0 0 50px #7c5ce033; }
 #heroImage { width:100%; height:100%; display:block; object-fit:cover; }
 #heroImage.dark { visibility:hidden; }
 #heroBadge { padding:4px 11px; font-size:12px; border-radius:20px; background:#0f766ee0; border:1px solid #2dd4bf; animation:pop .2s; }
-#themeGrid { min-height:0; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); grid-template-rows:repeat(4, minmax(0, 1fr)); gap:10px; }
-#themeGrid.few { grid-template-columns:repeat(2, minmax(0, 1fr)); grid-template-rows:repeat(3, minmax(0, 1fr)); }
+#themeGrid { min-height:0; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); grid-template-rows:repeat(3, minmax(0, 1fr)); gap:12px; }
 .theme { background:linear-gradient(160deg, #1b2030e6, #141822e6); border:1px solid var(--line); border-radius:12px; padding:8px; display:flex; flex-direction:column; gap:6px; min-height:0; align-items:stretch; transition:transform .15s, border-color .15s, box-shadow .15s; }
 .theme:hover:not(:disabled) { transform:translateY(-3px); }
-.theme b { font-weight:500; font-size:13px; overflow:hidden; text-overflow:ellipsis; text-align:left; }
+#heroAbout { font-size:16px; line-height:1.45; color:var(--text, #e8eaf0); }
+.theme b { flex:none; font-weight:600; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:left; }
 .theme.shown { border-color:var(--accent); }
 .theme.shown b::before { content:'●'; color:#2dd4bf; margin-right:6px; }
 .shot { flex:1; min-height:0; border-radius:8px; overflow:hidden; background:#000; }
