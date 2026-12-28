@@ -44,7 +44,7 @@ public sealed class VoiceControl : IDisposable
     private readonly object _lock = new();
     private CancellationTokenSource? _stop;
     private Thread? _thread;
-    private Vosk.Model? _model;
+    private SpeechModel? _model;
     private VoiceSetup? _setup;
     private int _downloading;
 
@@ -82,7 +82,7 @@ public sealed class VoiceControl : IDisposable
         try
         {
             OneThread();
-            _model ??= new Vosk.Model(ModelFolder);
+            _model ??= new SpeechModel(ModelFolder);
             using var sound = new BlockingCollection<byte[]>(100);
             var gate = new VoiceGate();
             bool Down() => GetAsyncKeyState(setup.Key) < 0;
