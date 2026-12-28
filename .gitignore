@@ -9,3 +9,4 @@ data/
 out/
 tools/animtest/anim
 tools/animtest/layers
+!android/assets/

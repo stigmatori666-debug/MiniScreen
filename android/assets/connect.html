@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 50% at 50% 0,#221c3a 0,#0e1016 70%);color:#eceef5;font:15px system-ui,sans-serif;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:30px;text-align:center}
+.screen{width:150px;height:88px;margin:0 auto 6px;border:3px solid #a78bfa;border-radius:14px;box-shadow:0 0 34px #7c5ce088;display:grid;place-items:center;font-size:30px;font-weight:700}
+p{color:#939cb2;margin:0}
+h1{font-size:24px;margin:0}
+button,input{font:inherit;color:inherit;border-radius:14px;padding:14px;border:1px solid #272e3d;background:#171b25;width:100%}
+button.on{background:linear-gradient(135deg,#8b6cf0,#6a4bd0);border-color:#b9a4ff}
+input{text-align:center}
+#found{display:flex;flex-direction:column;gap:10px}
+</style>
+</head>
+<body>
+<div class="screen">43°</div>
+<h1>Мини-экран</h1>
+<p id="note">Телефон и компьютер должны быть в одной сети Wi-Fi. На компьютере: «Настройки» → «Пульт с телефона».</p>
+<button id="find" class="on">Найти компьютер</button>
+<div id="found"></div>
+<p>или введите адрес, который показывает программа</p>
+<input id="host" inputmode="decimal" placeholder="192.168.…">
+<button id="open">Подключиться</button>
+<script>
+const $ = id => document.getElementById(id);
+const open = host => location.href = 'miniscreen://open?host=' + encodeURIComponent(host.trim());
+const last = new URLSearchParams(location.search).get('lost');
+if (last) { $('note').textContent = 'Компьютер не отвечает. Он включён, программа запущена, Wi-Fi домашний?'; $('host').value = last; }
+$('open').onclick = () => open($('host').value);
+$('find').onclick = () => { $('find').textContent = 'Ищу…'; $('found').replaceChildren(); location.href = 'miniscreen://find'; };
+function found(list) {
+  $('find').textContent = 'Найти ещё раз';
+  if (!list.length) $('note').textContent = 'Не нашёл. Проверьте, что пульт включён и Windows разрешил программе домашнюю сеть, или введите адрес.';
+  $('found').replaceChildren(...list.map(host => Object.assign(document.createElement('button'), {textContent: 'Компьютер ' + host, onclick: () => open(host)})));
+}
+</script>
+</body>
+</html>
