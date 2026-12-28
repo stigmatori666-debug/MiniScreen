@@ -21,6 +21,8 @@ public abstract class Effect
     /// <summary>После конца оставить последний кадр (компьютер выключается), а не возвращать тему.</summary>
     public bool Hold { get; init; }
     public abstract double Seconds { get; }
+    /// <summary>С этой секунды тема под сценкой снова живая и рисуется каждый кадр; до неё это неподвижный снимок.</summary>
+    public virtual double LiveFrom => double.MaxValue;
 
     /// <summary>Идёт с первого показанного кадра.</summary>
     public double Elapsed { get { _clock.Start(); return _clock.Elapsed.TotalSeconds; } }
@@ -50,6 +52,8 @@ public interface IScene
     string About { get; }
     /// <summary>true — прощание при выключении (выбирают одно), false — сценка по команде.</summary>
     bool Farewell { get; }
+    /// <summary>true — заставка темы: её называет поле intro в файле темы, в списке сценок её нет.</summary>
+    bool Intro => false;
     /// <summary>Самый красивый момент: по нему рисуется карточка.</summary>
     double Poster { get; }
     /// <param name="text">Надпись пользователя.</param>
@@ -186,7 +190,7 @@ public sealed class Mask
         a = _a[at] * p + _a[at + 1] * q + _a[at + W] * r + _a[at + W + 1] * s;
         b = _b[at] * p + _b[at + 1] * q + _b[at + W] * r + _b[at + W + 1] * s;
         c = _c[at] * p + _c[at + 1] * q + _c[at + W] * r + _c[at + W + 1] * s;
-        return a > 0.002f || b > 0.002f;
+        return a > 0.002f || b > 0.002f || c > 0.002f;
     }
 
     /// <summary>Уменьшенная вдвое копия: мелкие сердечки из большой картинки рябили бы.</summary>

@@ -99,6 +99,7 @@ public sealed unsafe class ThemePicture : ILayered
         else if (_age.ElapsedMilliseconds < 25) return false;
         _age.Restart();
         var time = effect.Elapsed;
+        if (time >= effect.LiveFrom) Render(id, _old, turned: false);
         effect.Draw(_old, output, Math.Min(time, effect.Seconds));
         // Сценки нарисованы для лежачего экрана: вверх ногами переворачиваем их целиком.
         if (_rotation() == 180) System.Runtime.InteropServices.MemoryMarshal.Cast<byte, int>(output.AsSpan()).Reverse();

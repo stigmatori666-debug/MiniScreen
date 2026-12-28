@@ -478,6 +478,21 @@ public static class SelfTest
             return stages.Count > 0 && stages.Select(s => s.Id).Distinct().Count() == stages.Count
                    && stages.Any(s => s.Farewell && s.Id == new App.Settings().Farewell) && stages.Any(s => !s.Farewell && s.Id == new App.Settings().SecretScene);
         });
+        Check("заставки тем существуют, начинаются с темноты и кончаются темой", () =>
+        {
+            var stages = Modules.Load<IScene>();
+            var named = engine.Layouts.All.Select(l => l.Layout.Intro).Where(i => i.Length > 0).ToList();
+            var under = Enumerable.Repeat((byte)90, FrameCodec.Width * FrameCodec.Height * 4).ToArray();
+            var output = new byte[under.Length];
+            return named.All(i => stages.Any(s => s.Id == i && s.Intro)) && stages.Where(s => s.Intro).All(s =>
+            {
+                var intro = s.Make("", new SceneFonts(""), false);
+                intro.Draw(under, output, 0);
+                var dark = output[0] == 0;
+                intro.Draw(under, output, intro.Seconds);
+                return dark && output.SequenceEqual(under);
+            });
+        });
         Check("рамка часов идёт по цифрам, а не по всему элементу", () =>
         {
             var clock = new WidgetConfig { Type = "value", X = 11, Y = 0, W = 546, H = 228 };

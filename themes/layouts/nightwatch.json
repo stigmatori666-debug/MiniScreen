@@ -1,0 +1,153 @@
+{
+  "title": "Ночной страж",
+  "about": "Сторож с фонарём над старым городом, в тучах горит сова; от нагрева свет краснеет",
+  "intro": "nightwatch",
+  "backgroundTop": "#05040d",
+  "backgroundBottom": "#0d0a20",
+  "widgets": [
+    {
+      "type": "watch",
+      "x": 0,
+      "y": 0,
+      "w": 1024,
+      "h": 600,
+      "options": {
+        "world": "night",
+        "source": "max",
+        "green": 45,
+        "red": 80,
+        "shade": 45
+      }
+    },
+    {
+      "type": "metric",
+      "x": 42,
+      "y": 28,
+      "w": 320,
+      "h": 45,
+      "options": {
+        "data": "Cpu_Name",
+        "label": "",
+        "size": 24,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 36,
+      "y": 52,
+      "w": 290,
+      "h": 170,
+      "options": {
+        "data": "Cpu_Temp",
+        "label": "",
+        "size": 150,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 300,
+      "y": 90,
+      "w": 130,
+      "h": 87,
+      "options": {
+        "data": "Cpu_Freq",
+        "label": "Загрузка",
+        "size": 46,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 42,
+      "y": 250,
+      "w": 340,
+      "h": 45,
+      "options": {
+        "data": "Gpu_Name",
+        "label": "",
+        "size": 24,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 36,
+      "y": 274,
+      "w": 290,
+      "h": 170,
+      "options": {
+        "data": "GPU_Temp",
+        "label": "",
+        "size": 150,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 300,
+      "y": 312,
+      "w": 130,
+      "h": 87,
+      "options": {
+        "data": "Gpu_Load",
+        "label": "Загрузка",
+        "size": 46,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 42,
+      "y": 505,
+      "w": 150,
+      "h": 79,
+      "options": {
+        "data": "time",
+        "label": "Время",
+        "size": 42,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 190,
+      "y": 505,
+      "w": 150,
+      "h": 79,
+      "options": {
+        "data": "Memory_Load",
+        "label": "Память",
+        "size": 42,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 330,
+      "y": 505,
+      "w": 150,
+      "h": 79,
+      "options": {
+        "data": "Gpu_Power",
+        "label": "Видеокарта",
+        "size": 42,
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 500,
+      "y": 505,
+      "w": 150,
+      "h": 79,
+      "options": {
+        "data": "Fps",
+        "label": "Кадры в игре",
+        "size": 42,
+        "color": "#ffffff"
+      }
+    }
+  ]
+}

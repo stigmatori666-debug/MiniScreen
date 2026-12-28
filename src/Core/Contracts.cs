@@ -99,6 +99,8 @@ public sealed class Layout
     public string Title { get; set; } = "Без названия";
     /// <summary>Одна строка для карточки в разделе «Оформление».</summary>
     public string About { get; set; } = "";
+    /// <summary>Заставка (IScene.Id), которая идёт, когда тему выбрали; пусто — без неё.</summary>
+    public string Intro { get; set; } = "";
     public AutoRule Auto { get; set; } = new();
     public int Width { get; set; } = 1024;
     public int Height { get; set; } = 600;

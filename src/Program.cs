@@ -154,6 +154,9 @@ string OnScreen()
     if (settings.SteamAuto && now.ContainsKey("steam.state") && Has("steam")) return "steam";
     return switcher.Shown;
 }
+// Сценки, прощания и заставки тем.
+var fonts = new SceneFonts(Path.Combine(root, "web", "fonts"));
+var stages = Modules.Load<IScene>();
 screen.Pictures = source => source == ThemePicture.Source
     ? new ThemePicture(engine, OnScreen, () => settings.Slide, () => settings.Animate, () => settings.GameFrames, () => settings.Rotation)
     : new DesktopCapture(source);
@@ -323,6 +326,7 @@ void ScreenDo(ScreenAction body)
             {
                 engine.Layouts.Get(id); // неизвестная тема даст ошибку
                 switcher.Show(id);
+                Introduce(id);
                 if (screen.Live is { Source: not ThemePicture.Source }) { screen.StopLive(); player.Close(); themesRetry = DateTime.MinValue; }
                 Themes();
                 break;
@@ -500,15 +504,21 @@ app.MapPost("/api/update", async (HttpRequest request) =>
 app.MapGet("/api/health", () => Results.Json(watchdog.Current, Engine.Json));
 
 // Сценки поверх темы идут, только когда темы рисует компьютер.
-var fonts = new SceneFonts(Path.Combine(root, "web", "fonts"));
 bool Perform(Func<Effect> make)
 {
     if (screen.Live is not { Source: ThemePicture.Source }) return false;
     if (engine.Effect is null) engine.Effect = make();
     return true;
 }
-var stages = Modules.Load<IScene>();
 IScene? Stage(string id) => stages.FirstOrDefault(s => s.Id == id);
+// Тему выбрали: идёт её заставка (поле intro в файле темы). Карусель и правила меняют темы без заставок.
+void Introduce(string id)
+{
+    if (engine.Effect is not (null or WatchIntro)) return; // прощание и сценки не перебиваем
+    engine.Effect = settings.PcThemes && settings.Animate && !engine.Data.ContainsKey("game.fps")
+        && Stage(engine.Layouts.Get(id).Intro) is { Intro: true } intro ? intro.Make("", fonts, hold: false) : null;
+}
+if (OnScreen() == switcher.Shown) Introduce(switcher.Shown); // и один раз при запуске: начнётся с первым кадром на экране
 // Компьютер выключается: прощаемся и гасим экран. Дольше пяти секунд Windows ждать не станет.
 Effect? farewell = null;
 void Ending()
@@ -546,7 +556,7 @@ app.MapGet("/api/gallery", () =>
     {
         switcher.Shown, settings.Farewell, settings.SecretScene,
         Themes = engine.Layouts.All.Select(l => new { l.Id, l.Layout.Title, l.Layout.About }),
-        Scenes = stages.Select(s => new { s.Id, s.Title, s.About, s.Farewell, s.Poster }),
+        Scenes = stages.Where(s => !s.Intro).Select(s => new { s.Id, s.Title, s.About, s.Farewell, s.Poster }),
     }, Engine.Json);
 });
 void GalleryDo(ScreenAction body)
@@ -559,7 +569,7 @@ void GalleryDo(ScreenAction body)
             settings.Farewell = id; settings.Save();
             break;
         case "secret": // какая сценка идёт по секретному слову
-            if (Stage(id) is not { Farewell: false }) throw new ArgumentException("Нет такой сценки");
+            if (Stage(id) is not { Farewell: false, Intro: false }) throw new ArgumentException("Нет такой сценки");
             settings.SecretScene = id; settings.Save();
             break;
         case "play": // показать сценку на экране
@@ -639,7 +649,7 @@ object PhoneState()
             Ram = Read("ram.load"), Fps = Read("game.fps"), Game = Read("game.title"), Cpu = Read("cpu.name"), Gpu = Read("gpu.name"),
         },
         Themes = engine.Layouts.All.Select(l => new { l.Id, l.Layout.Title, l.Layout.About }),
-        Scenes = stages.Select(s => new { s.Id, s.Title, s.About, s.Farewell, s.Poster }),
+        Scenes = stages.Where(s => !s.Intro).Select(s => new { s.Id, s.Title, s.About, s.Farewell, s.Poster }),
         settings.Farewell, settings.SecretScene, settings.Brightness, settings.CarouselSeconds, settings.CarouselSkip,
         settings.Rotation, settings.Animate, settings.Slide, settings.GameMode, settings.GameFrames, settings.ClaudeAuto, settings.SteamAuto,
         settings.CpuAlert, settings.GpuAlert,
@@ -692,13 +702,13 @@ void Act(string action)
         }
         else if (action == "secret")
         {
-            if (!Perform(() => (Stage(settings.SecretScene) ?? stages.First(s => !s.Farewell)).Make(settings.SecretText, fonts, hold: false))) engine.SetMessage(settings.SecretText);
+            if (!Perform(() => (Stage(settings.SecretScene) ?? stages.First(s => s is { Farewell: false, Intro: false })).Make(settings.SecretText, fonts, hold: false))) engine.SetMessage(settings.SecretText);
         }
         else if (action.StartsWith("theme:"))
         {
             var id = action[6..];
             engine.Layouts.Get(id);
-            if (settings.PcThemes) switcher.Show(id);
+            if (settings.PcThemes) { switcher.Show(id); Introduce(id); }
             else if (screen.Themes.FirstOrDefault(t => t.EndsWith($"/{ScreenLink.Slot(LayoutStore.ScreenName(id))}.Theme")) is { } path)
             { screen.SelectTheme(path); switcher.Chosen(path); }
         }
