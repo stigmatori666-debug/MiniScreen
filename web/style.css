@@ -5,7 +5,8 @@ body { margin:0; background:var(--bg); color:var(--text); font:14px "Segoe UI",s
 h1 { font-size:20px; margin:0; font-weight:600; }
 h2 { font-size:14px; margin:0; font-weight:600; }
 p { margin:0; }
-button, select, input { background:#212736; color:inherit; border:1px solid var(--line); border-radius:8px; padding:7px 12px; font:inherit; transition:background .15s, border-color .15s, transform .1s; min-width:0; }
+button, select, input, textarea { background:#212736; color:inherit; border:1px solid var(--line); border-radius:8px; padding:7px 12px; font:inherit; transition:background .15s, border-color .15s, transform .1s; min-width:0; }
+textarea { resize:none; }
 input[type=checkbox], input[type=range] { padding:0; accent-color:var(--accent2); }
 button { cursor:pointer; white-space:nowrap; }
 button:hover:not(:disabled) { border-color:var(--accent); }

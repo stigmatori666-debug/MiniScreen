@@ -86,6 +86,14 @@ public sealed class Settings
     /// <summary>Секретное слово и что по нему показать; задаются только у пользователя, не в коде.</summary>
     public string SecretWord { get; set; } = "";
     public string SecretText { get; set; } = "";
+    /// <summary>Часть названия телевизора в Windows: команды «на телевизор» и «на монитор».</summary>
+    public string TvName { get; set; } = "SONY";
+    /// <summary>Откуда переключились на телевизор: туда же возвращаем экран и звук.</summary>
+    public string MainMonitor { get; set; } = "";
+    public string MainSound { get; set; } = "";
+
+    /// <summary>Что можно открыть голосом: строки «название = путь или ссылка».</summary>
+    public string VoicePrograms { get; set; } = "";
     /// <summary>Какая сценка идёт по секретному слову.</summary>
     public string SecretScene { get; set; } = "hearts";
 

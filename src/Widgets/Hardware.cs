@@ -40,7 +40,7 @@ public sealed class Hardware : IWidget, IAnimated
         {
             scene.Read(frame.Data, c.Num("green", 45), c.Num("red", 80), c.Str("speed", "cpu.fan"));
             scene.Advance(frame.Time);
-            using var picture = scene.Draw(frame.Time);
+            var picture = scene.Draw(frame.Time);
             var state = g.Save();
             if ((c.W, c.H) == (HardwareScene.W, HardwareScene.H))
             {
@@ -48,6 +48,7 @@ public sealed class Hardware : IWidget, IAnimated
                 g.PixelOffsetMode = PixelOffsetMode.Half;
             }
             else g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+            g.CompositingMode = CompositingMode.SourceCopy; // кадр непрозрачный: смешивать не с чем
             g.DrawImage(picture, new Rectangle(c.X, c.Y, c.W, c.H), 0, 0, HardwareScene.W, HardwareScene.H, GraphicsUnit.Pixel);
             g.Restore(state);
         }
@@ -76,6 +77,7 @@ internal sealed class HardwareScene
     private readonly double[] _angles = new double[2];
     private readonly Stopwatch _still = new();
     private bool _ready;
+    private Bitmap? _picture;
     private double _time;
 
     // Показания: температура приведена к шкале, где 45 — конец зелёного, 80 — начало красного.
@@ -237,7 +239,8 @@ internal sealed class HardwareScene
         Threads();
         _cpuDigits.Draw(_frame, Colour(_cpu), Part(_cpu, 40, 85));
         _gpuDigits.Draw(_frame, Colour(_gpu), Part(_gpu, 40, 85));
-        var bitmap = new Bitmap(W, H, PixelFormat.Format32bppRgb);
+        // Один и тот же кадр на все разы: новый на 2,4 МБ тридцать раз в секунду стоил лишние миллисекунды.
+        var bitmap = _picture ??= new Bitmap(W, H, PixelFormat.Format32bppRgb);
         var data = bitmap.LockBits(new Rectangle(0, 0, W, H), ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
         Marshal.Copy(_frame, 0, data.Scan0, _frame.Length);
         bitmap.UnlockBits(data);

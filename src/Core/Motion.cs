@@ -59,16 +59,64 @@ public static class Motion
         }
     }
 
-    /// <summary>Растягивает маленькую картинку без тёмной каймы по краям.</summary>
-    public static void Stretch(Graphics g, Bitmap small, Rectangle to)
+    /// <summary>
+    /// Растягивает маленькую картинку (пламя, свет) на весь элемент. Растягиваем сами, а GDI+ отдаём уже готовый
+    /// размер: его собственное растяжение на полный экран занимало 8 мс из 23 на кадр, это — в несколько раз меньше.
+    /// </summary>
+    public static unsafe void Stretch(Graphics g, Bitmap small, Rectangle to)
     {
+        if (to.Width <= 0 || to.Height <= 0) return;
+        var big = _big is { } kept && kept.Width == to.Width && kept.Height == to.Height
+            ? kept : new Bitmap(to.Width, to.Height, PixelFormat.Format32bppPArgb);
+        if (!ReferenceEquals(big, _big)) { _big?.Dispose(); _big = big; }
+        var opaque = Enlarge(small, big);
         var state = g.Save();
-        g.InterpolationMode = InterpolationMode.Bilinear;
-        using var edges = new ImageAttributes();
-        edges.SetWrapMode(WrapMode.TileFlipXY);
-        g.DrawImage(small, to, 0, 0, small.Width, small.Height, GraphicsUnit.Pixel, edges);
+        g.InterpolationMode = InterpolationMode.NearestNeighbor;
+        g.PixelOffsetMode = PixelOffsetMode.Half;
+        if (opaque) g.CompositingMode = CompositingMode.SourceCopy; // непрозрачное незачем смешивать с тем, что под ним
+        g.DrawImage(big, to, 0, 0, to.Width, to.Height, GraphicsUnit.Pixel);
         g.Restore(state);
     }
+
+    [ThreadStatic] private static Bitmap? _big;
+
+    /// <summary>Билинейное растяжение целыми числами: по два канала в одном умножении.</summary>
+    /// <returns>Вся картинка непрозрачна.</returns>
+    private static unsafe bool Enlarge(Bitmap small, Bitmap big)
+    {
+        var from = small.LockBits(new Rectangle(0, 0, small.Width, small.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+        var into = big.LockBits(new Rectangle(0, 0, big.Width, big.Height), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
+        try
+        {
+            int sw = small.Width, sh = small.Height, w = big.Width, h = big.Height;
+            var all = 0xFFFFFFFF;
+            for (var y = 0; y < sh; y++)
+                for (var x = 0; x < sw; x++) all &= *((uint*)((byte*)from.Scan0 + y * from.Stride) + x);
+            var line = stackalloc uint[sw + 1];
+            var columns = new int[w]; // в старших битах номер точки, в младшем байте доля соседней
+            for (var x = 0; x < w; x++) columns[x] = (int)(Math.Clamp((x + 0.5) * sw / w - 0.5, 0, sw - 1) * 256);
+            for (var y = 0; y < h; y++)
+            {
+                var at = (int)(Math.Clamp((y + 0.5) * sh / h - 0.5, 0, sh - 1) * 256);
+                var top = (uint*)((byte*)from.Scan0 + (at >> 8) * from.Stride);
+                var low = (uint*)((byte*)from.Scan0 + Math.Min(sh - 1, (at >> 8) + 1) * from.Stride);
+                for (var x = 0; x < sw; x++) line[x] = Mix(top[x], low[x], (uint)at & 255);
+                line[sw] = line[sw - 1];
+                var target = (uint*)((byte*)into.Scan0 + y * into.Stride);
+                for (var x = 0; x < w; x++)
+                {
+                    var c = columns[x];
+                    target[x] = Mix(line[c >> 8], line[(c >> 8) + 1], (uint)c & 255);
+                }
+            }
+            return all >> 24 == 255;
+        }
+        finally { small.UnlockBits(from); big.UnlockBits(into); }
+    }
+
+    private static uint Mix(uint a, uint b, uint f) =>
+        ((a & 0x00FF00FF) * (256 - f) + (b & 0x00FF00FF) * f >> 8 & 0x00FF00FF) |
+        ((a >> 8 & 0x00FF00FF) * (256 - f) + (b >> 8 & 0x00FF00FF) * f & 0xFF00FF00);
 
     /// <summary>Цвет темы: метка первой карточки или первого элемента с цветом.</summary>
     public static Color Accent(Layout layout)

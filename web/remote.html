@@ -98,6 +98,7 @@ nav button.on i{background:#3a2d6b}
       <input id="light" type="range" min="5" max="100" step="5">
       <div class="row"><button id="off">Выключить подсветку</button><button id="on">Включить</button></div>
     </div>
+    <div class="card row"><button id="toTv">На телевизор</button><button id="toMonitor">На монитор</button></div>
     <div class="card row"><input id="message" type="text" maxlength="120" placeholder="Сообщение на экран"><button id="send" class="on" style="flex:none">➤</button></div>
   </section>
 
@@ -251,6 +252,8 @@ for (const b of document.querySelectorAll('nav button')) b.onclick = () => {
   scrollTo(0, 0);
 };
 $('next').onclick = () => act('next').then(live);
+$('toTv').onclick = () => act('tv').then(ok => ok && toast('Переключаю на телевизор'));
+$('toMonitor').onclick = () => act('monitor').then(ok => ok && toast('Переключаю на монитор'));
 $('connect').onclick = () => act('connect');
 $('light').oninput = e => $('lightText').textContent = e.target.value + '%';
 $('light').onchange = e => { e.target.blur(); act('light', e.target.value); };

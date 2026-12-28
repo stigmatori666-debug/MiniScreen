@@ -473,6 +473,17 @@ public static class SelfTest
                    && VoiceCommands.Parse("ну абракадабра", themes, "абракадабра") == "secret"
                    && VoiceCommands.Parse("привет", themes) is null;
         });
+        Check("голосовые команды компьютеру: только полные фразы и программы из списка", () =>
+        {
+            var themes = new[] { ("main", "Основная") };
+            var programs = App.PcControl.Programs("Блокнот = C:\\Windows\\notepad.exe\nмусор без знака\n");
+            string? Say(string phrase) => VoiceCommands.Parse(phrase, themes, programs: programs.Keys);
+            return programs.Count == 1 && Say("открой блокнот") == "open:блокнот" && Say("открой калькулятор") is null && Say("блокнот") is null
+                   && Say("сделай тише") == "vol:down" && Say("выключи звук") == "vol:mute"
+                   && Say("выключи компьютер через пятнадцать минут") == "off:15" && Say("выключи компьютер") is null
+                   && Say("отмени выключение") == "off:cancel" && Say("выключи подсветку") == "light"
+                   && Say("переключи на телевизор") == "tv" && Say("экран на монитор") == "monitor";
+        });
         Check("в «Оформлении» у каждой сценки своё имя, а прощание и сценка по умолчанию существуют", () =>
         {
             var stages = Modules.Load<IScene>();

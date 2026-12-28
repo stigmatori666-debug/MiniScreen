@@ -26,6 +26,34 @@ var folders = Folders.Find();
 var (root, home) = (folders.Code, folders.Data);
 Directory.SetCurrentDirectory(home);
 if (args.Contains("--selftest")) return SelfTest.Run(home);
+// Сколько миллисекунд уходит на один кадр темы у компьютера (без экрана и окон): --bench heat,claude
+if (Array.IndexOf(args, "--bench") is var bench and >= 0 && bench + 1 < args.Length)
+{
+    using var measured = new Engine(root, poll: false);
+    foreach (var id in args[bench + 1].Split(','))
+    {
+        var layout = measured.Layouts.Get(id);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var cpu = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
+        for (var i = 0; i < 60; i++) measured.Render(layout, true, null, 1 + i / 21.0).Dispose();
+        var used = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - cpu;
+        Console.WriteLine($"{id}: {clock.Elapsed.TotalMilliseconds / 60:0.0} мс, ядер {used.TotalMilliseconds / 60:0.0} мс, {layout.Width}x{layout.Height}");
+        foreach (var widget in layout.Widgets)
+        {
+            var alone = new Layout { Width = layout.Width, Height = layout.Height, Widgets = new() { widget } };
+            clock.Restart();
+            for (var i = 0; i < 30; i++) measured.Render(alone, true, null, 1 + i / 21.0, overlay: true).Dispose();
+            Console.WriteLine($"   {widget.Type}: {clock.Elapsed.TotalMilliseconds / 30:0.0} мс");
+        }
+    }
+    return 0;
+}
+// Что видит Windows и получится ли переключить на телевизор и обратно; ничего не меняет.
+if (args.Contains("--displays"))
+{
+    Console.WriteLine(Displays.Report(Settings.Load(home)));
+    return 0;
+}
 // При удалении программы: убрать из настроек Claude Code то, что дописали сами.
 if (args.Contains("--claude-disconnect"))
 {
@@ -657,11 +685,13 @@ object PhoneState()
     };
 }
 // Только этот список: автозапуск, сам пульт, файлы и второй монитор с телефона не трогаются.
+var darkened = false;
 void PhoneDo(string action, string value)
 {
     switch (action)
     {
         case "next": switcher.Skip(); break;
+        case "tv" or "monitor": Act(action); break;
         case "theme":
             // Когда темы хранит сам экран, выбор пишет на его карту: с телефона этого не делаем.
             if (!settings.PcThemes) throw new ArgumentException("Сначала включите «Темы рисует компьютер»");
@@ -693,12 +723,17 @@ using var remoteServer = remote;
 ApplyRemote();
 
 // Клавиши нампада и голосовые команды: действия у них общие.
-var darkened = false;
 void Act(string action)
 {
     try
     {
-        if (action == "next") switcher.Skip();
+        if (action is "tv" or "monitor")
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                try { engine.SetMessage(Displays.Switch(action == "tv", settings, settings.Save)); }
+                catch (InvalidOperationException e) { engine.SetMessage(e.Message); }
+            });
+        else if (action == "next") switcher.Skip();
         else if (action == "light")
         {
             darkened = !darkened;
@@ -728,7 +763,18 @@ void ApplyKeys() => busyKeys = icon?.SetHotkeys(settings.KeysOn ? settings.Keys 
 {
     var themes = engine.Layouts.All.Where(l => l.Id is not ("gamemode" or "steam" or "claude" or "vertical"))
         .Select(l => (l.Id, l.Layout.Title)).ToList();
-    var action = VoiceCommands.Parse(phrase, themes, settings.SecretWord, settings.Keys);
+    var programs = PcControl.Programs(settings.VoicePrograms);
+    var action = VoiceCommands.Parse(phrase, themes, settings.SecretWord, settings.Keys, programs.Keys);
+    if (action is "tv" or "monitor")
+    {
+        Act(action);
+        return (action, action == "tv" ? "экран на телевизор" : "экран на монитор");
+    }
+    if (action is not null && PcControl.Do(action, programs) is { } told)
+    {
+        engine.SetMessage(told);
+        return (action, told);
+    }
     var understood = action switch
     {
         null => "",
@@ -761,12 +807,13 @@ void ApplyKeys() => busyKeys = icon?.SetHotkeys(settings.KeysOn ? settings.Keys 
 }
 using var voice = new VoiceControl(Path.Combine(home, "data", "voice"), phrase => Say(phrase));
 void ApplyVoice() => voice.Apply(new VoiceSetup(settings.VoiceMode, settings.VoiceKey switch { "ScrollLock" => 0x91, "Pause" => 0x13, "Num0" => 0x60, _ => 0xA3 },
-    settings.WakeWord, VoiceCommands.Phrases(engine.Layouts.All.Select(l => l.Layout.Title), settings.WakeWord, settings.SecretWord)));
+    settings.WakeWord, VoiceCommands.Phrases(engine.Layouts.All.Select(l => l.Layout.Title), settings.WakeWord, settings.SecretWord,
+        PcControl.Programs(settings.VoicePrograms).Keys)));
 
 var voiceKeys = new[] { ("RightCtrl", "Правый Ctrl"), ("ScrollLock", "Scroll Lock"), ("Pause", "Pause"), ("Num0", "Нампад 0") };
 object ControlState() => new
 {
-    settings.KeysOn, settings.Keys, settings.VoiceMode, settings.VoiceKey, settings.SecretWord, settings.SecretText, settings.WakeWord, Busy = busyKeys,
+    settings.KeysOn, settings.Keys, settings.VoiceMode, settings.VoiceKey, settings.SecretWord, settings.SecretText, settings.WakeWord, settings.VoicePrograms, Busy = busyKeys,
     VoiceModel = voice.HasModel, VoiceState = voice.State, VoiceLast = voice.Last,
     VoiceKeys = voiceKeys.Select(k => new { Value = k.Item1, Title = k.Item2 }),
 };
@@ -786,12 +833,13 @@ app.MapPost("/api/control", async (HttpRequest request) =>
     if (body.VoiceKey is { } key)
         settings.VoiceKey = voiceKeys.Any(k => k.Item1 == key) ? key : throw new ArgumentException("Нет такой клавиши");
     if (body.SecretWord is { Length: <= 40 } word) settings.SecretWord = word.Trim();
+    if (body.VoicePrograms is { Length: <= 4000 } list) settings.VoicePrograms = list;
     if (body.WakeWord is { } wake)
         settings.WakeWord = wake.Trim() is { Length: > 1 and <= 30 } name ? name : throw new ArgumentException("Слово-обращение: от 2 до 30 букв");
     if (body.SecretText is { Length: <= 80 } text) settings.SecretText = text.Trim();
     settings.Save();
     if (body.Keys is not null || body.KeysOn is not null) ApplyKeys();
-    if (body.VoiceMode is not null || body.VoiceKey is not null || body.WakeWord is not null || body.SecretWord is not null) ApplyVoice();
+    if (body.VoiceMode is not null || body.VoiceKey is not null || body.WakeWord is not null || body.SecretWord is not null || body.VoicePrograms is not null) ApplyVoice();
     return Results.Json(ControlState(), Engine.Json);
 });
 // Проверка команды текстом, тем же путём, что и услышанная.
@@ -828,5 +876,5 @@ return 0;
 
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
-internal sealed record ControlChange(bool? KeysOn, Dictionary<string, string>? Keys, string? VoiceMode, string? VoiceKey, string? SecretWord, string? SecretText, string? WakeWord);
+internal sealed record ControlChange(bool? KeysOn, Dictionary<string, string>? Keys, string? VoiceMode, string? VoiceKey, string? SecretWord, string? SecretText, string? WakeWord, string? VoicePrograms);
 internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, int? GameFrames, bool? GameMode, bool? ClaudeAuto, bool? SteamAuto, int? Rotation);

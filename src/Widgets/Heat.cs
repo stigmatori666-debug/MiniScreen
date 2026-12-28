@@ -224,6 +224,28 @@ public sealed class Fan : IWidget, IAnimated
     public static float Speed(string key, IReadOnlyDictionary<string, object> data) =>
         data.TryGetValue(key, out var v) && v is float f ? Math.Clamp(f / (key == "gpu.fan" ? 100 : 2000), 0, 1) : 0;
 
+    // Готовые слои в цвет нагрева. Рисовать их каждый кадр по отдельности и перекрашивать на ходу — это 4–5 мс на вентилятор.
+    private static readonly Dictionary<(string Part, int Size, int Color, int Extra), Bitmap> Layers = new();
+
+    private static Bitmap Layer(string part, int size, Color color, int extra, int side, Action<Graphics> paint)
+    {
+        var key = (part, size, color.ToArgb(), extra);
+        if (!Layers.TryGetValue(key, out var bitmap))
+        {
+            if (Layers.Count > 80) { foreach (var old in Layers.Values) old.Dispose(); Layers.Clear(); }
+            Layers[key] = bitmap = new Bitmap(side, side, PixelFormat.Format32bppPArgb);
+            using var canvas = Graphics.FromImage(bitmap);
+            canvas.InterpolationMode = InterpolationMode.HighQualityBilinear;
+            canvas.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            canvas.TranslateTransform(side / 2f, side / 2f);
+            paint(canvas);
+        }
+        return bitmap;
+    }
+
+    /// <summary>Соседние оттенки неотличимы: берём один, чтобы не перекрашивать слои на каждой десятой градуса.</summary>
+    private static Color Rounded(Color c) => Color.FromArgb(c.R & 0xF8 | 4, c.G & 0xF8 | 4, c.B & 0xF8 | 4);
+
     private static Bitmap Cached(string part, int size, int blur, Func<Bitmap> make)
     {
         if (!Ready.TryGetValue((part, size, blur), out var bitmap))
@@ -270,7 +292,8 @@ public sealed class Fan : IWidget, IAnimated
     {
         var target = Speed(c.Str("speed", "gpu.fan"), frame.Data);
         var part = HeatColor.Part(c, frame);
-        var color = HeatColor.For(c, frame);
+        var color = Rounded(HeatColor.For(c, frame));
+        part = MathF.Round(part * 20) / 20;
         var size = Math.Clamp(Math.Min(c.W, c.H), 24, 800);
         double angle, lights, degrees;
         lock (Ready)
@@ -296,70 +319,83 @@ public sealed class Fan : IWidget, IAnimated
             var half = size / 2f;
             var box = new RectangleF(-half, -half, size, size);
 
-            // Свет от кольца на всё вокруг и тёмная чаша.
-            Sprites.Tinted(g, Cached("halo", 128, 0, () => Sprites.Make(128, 128, (x, y) =>
-            {
-                var r = Math.Sqrt(x * x + y * y);
-                return (1, 0.75 * Sprites.Bell(r - 0.64, 0.115) * Sprites.Smooth(1, 0.85, r));
-            })), new RectangleF(-half * 1.4f, -half * 1.4f, size * 1.4f, size * 1.4f), color, 0.55 + 0.45 * part);
-            g.DrawImage(Cached("bowl", size, 0, () => Sprites.Make(size, size, (x, y) =>
-            {
-                var r = Math.Sqrt(x * x + y * y);
-                return (0.035 + 0.05 * r * r, 0.94 * Sprites.Smooth(RingAt + 0.045, RingAt + 0.045 - 3.0 / size, r));
-            })), box);
-            // Свет кольца изнутри ложится на чашу и на концы лопастей.
-            var spill = Cached("spill", size, 0, () => Sprites.Make(size, size, (x, y) =>
+            var wide = (int)Math.Ceiling(size * 1.4f) + 2;
+            g.InterpolationMode = InterpolationMode.Bilinear;
+            void Put(Bitmap layer) => g.DrawImage(layer, new RectangleF(-layer.Width / 2f, -layer.Height / 2f, layer.Width, layer.Height));
+            Bitmap Spill() => Cached("spill", size, 0, () => Sprites.Make(size, size, (x, y) =>
             {
                 var r = Math.Sqrt(x * x + y * y);
                 return (1, 0.75 * Math.Pow(Math.Clamp((r - 0.35) / (RingAt - 0.35), 0, 1), 3) * Sprites.Smooth(RingAt + 0.01, RingAt - 0.02, r));
             }));
-            Sprites.Tinted(g, spill, box, color, 0.6);
+
+            // Свет от кольца на всё вокруг, тёмная чаша и свет на ней.
+            Put(Layer("under", size, color, (int)(part * 20), wide, under =>
+            {
+                Sprites.Tinted(under, Cached("halo", 128, 0, () => Sprites.Make(128, 128, (x, y) =>
+                {
+                    var r = Math.Sqrt(x * x + y * y);
+                    return (1, 0.75 * Sprites.Bell(r - 0.64, 0.115) * Sprites.Smooth(1, 0.85, r));
+                })), new RectangleF(-half * 1.4f, -half * 1.4f, size * 1.4f, size * 1.4f), color, 0.55 + 0.45 * part);
+                under.DrawImage(Cached("bowl", size, 0, () => Sprites.Make(size, size, (x, y) =>
+                {
+                    var r = Math.Sqrt(x * x + y * y);
+                    return (0.035 + 0.05 * r * r, 0.94 * Sprites.Smooth(RingAt + 0.045, RingAt + 0.045 - 3.0 / size, r));
+                })), box);
+                Sprites.Tinted(under, Spill(), box, color, 0.6);
+            }));
 
             var level = (int)Math.Round(degrees / BlurStep);
-            var rotor = Cached("rotor", size, level, () => Rotor(size, level * BlurStep));
+            var blades = Paint.Parse(c.Str("color", "#f4f6ff"));
             var turned = g.Save();
             g.RotateTransform((float)angle);
-            Sprites.Tinted(g, rotor, box, Paint.Parse(c.Str("color", "#f4f6ff")));
+            Put(Layer("rotor", size, blades, level, size, canvas =>
+                Sprites.Tinted(canvas, Cached("rotor", size, level, () => Rotor(size, level * BlurStep)), box, blades)));
             g.Restore(turned);
-            Sprites.Tinted(g, spill, box, color, 0.5);
-            // Блик и тень стоят на месте, пока лопасти бегут под ними: отсюда объём.
-            g.DrawImage(Cached("gloss", size, 0, () => Sprites.Make(size, size, (x, y) =>
-            {
-                var r = Math.Sqrt(x * x + y * y);
-                if (r > Tip) return (0, 0);
-                var side = (-x * 0.5 - y * 0.86) * Sprites.Smooth(0.15, 0.7, r);
-                return side > 0 ? (1, 0.16 * side) : (0, -0.42 * side);
-            })), box);
 
-            // Кольцо: ровная светящаяся трубка и два бегущих огня с длинным хвостом.
-            Sprites.Tinted(g, Cached("ring", size, 0, () => Sprites.Make(size, size, (x, y) =>
+            // Всё неподвижное сверху одним слоем: свет на лопастях, блик, кольцо и ступица.
+            Put(Layer("over", size, color, 0, size, over =>
             {
-                var d = Math.Sqrt(x * x + y * y) - RingAt;
-                return (1, 0.85 * Sprites.Bell(d, 0.014) + 0.4 * Sprites.Bell(d, 0.036));
-            })), box, color, 0.95);
+                Sprites.Tinted(over, Spill(), box, color, 0.5);
+                // Блик и тень стоят на месте, пока лопасти бегут под ними: отсюда объём.
+                over.DrawImage(Cached("gloss", size, 0, () => Sprites.Make(size, size, (x, y) =>
+                {
+                    var r = Math.Sqrt(x * x + y * y);
+                    if (r > Tip) return (0, 0);
+                    var side = (-x * 0.5 - y * 0.86) * Sprites.Smooth(0.15, 0.7, r);
+                    return side > 0 ? (1, 0.16 * side) : (0, -0.42 * side);
+                })), box);
+                // Кольцо: ровная светящаяся трубка.
+                Sprites.Tinted(over, Cached("ring", size, 0, () => Sprites.Make(size, size, (x, y) =>
+                {
+                    var d = Math.Sqrt(x * x + y * y) - RingAt;
+                    return (1, 0.85 * Sprites.Bell(d, 0.014) + 0.4 * Sprites.Bell(d, 0.036));
+                })), box, color, 0.95);
+                // Ступица: тёмный металл и ободок в цвет.
+                over.DrawImage(Cached("hub", size, 0, () => Sprites.Make(size, size, (x, y) =>
+                {
+                    var r = Math.Sqrt(x * x + y * y);
+                    var tone = 0.11 - 0.09 * (y / Hub) - 0.05 * (x / Hub) + 0.1 * Sprites.Bell(r - Hub * 0.72, 0.01);
+                    return (tone, Sprites.Smooth(Hub + 0.01, Hub + 0.01 - 3.0 / size, r));
+                })), box);
+                Sprites.Tinted(over, Cached("rim", size, 0, () => Sprites.Make(size, size, (x, y) =>
+                {
+                    var r = Math.Sqrt(x * x + y * y);
+                    return (1, 0.9 * Sprites.Bell(r - Hub, 0.011) + 0.35 * Sprites.Bell(r - Hub, 0.035) + 0.8 * Sprites.Bell(r, 0.035) + 0.25 * Sprites.Bell(r, 0.1));
+                })), box, color);
+            }));
+
+            // Два бегущих огня с длинным хвостом.
             turned = g.Save();
             g.RotateTransform((float)lights);
-            Sprites.Tinted(g, Cached("lights", size, 0, () => Sprites.Make(size, size, (x, y) =>
-            {
-                var d = Math.Sqrt(x * x + y * y) - RingAt;
-                var back = -Math.Atan2(y, x) / Math.PI; back -= Math.Floor(back); // 0 у огня, 1 в конце хвоста
-                var tail = Math.Pow(1 - back, 3.2) * Sprites.Smooth(0, 0.012, back);
-                return (1, tail * (Sprites.Bell(d, 0.013) + 0.35 * Sprites.Bell(d, 0.034)));
-            })), box, HeatColor.Mix(color, Color.White, 0.8));
+            Put(Layer("lights", size, color, 0, size, canvas =>
+                Sprites.Tinted(canvas, Cached("lights", size, 0, () => Sprites.Make(size, size, (x, y) =>
+                {
+                    var d = Math.Sqrt(x * x + y * y) - RingAt;
+                    var back = -Math.Atan2(y, x) / Math.PI; back -= Math.Floor(back); // 0 у огня, 1 в конце хвоста
+                    var tail = Math.Pow(1 - back, 3.2) * Sprites.Smooth(0, 0.012, back);
+                    return (1, tail * (Sprites.Bell(d, 0.013) + 0.35 * Sprites.Bell(d, 0.034)));
+                })), box, HeatColor.Mix(color, Color.White, 0.8))));
             g.Restore(turned);
-
-            // Ступица: тёмный металл и ободок в цвет.
-            g.DrawImage(Cached("hub", size, 0, () => Sprites.Make(size, size, (x, y) =>
-            {
-                var r = Math.Sqrt(x * x + y * y);
-                var tone = 0.11 - 0.09 * (y / Hub) - 0.05 * (x / Hub) + 0.1 * Sprites.Bell(r - Hub * 0.72, 0.01);
-                return (tone, Sprites.Smooth(Hub + 0.01, Hub + 0.01 - 3.0 / size, r));
-            })), box);
-            Sprites.Tinted(g, Cached("rim", size, 0, () => Sprites.Make(size, size, (x, y) =>
-            {
-                var r = Math.Sqrt(x * x + y * y);
-                return (1, 0.9 * Sprites.Bell(r - Hub, 0.011) + 0.35 * Sprites.Bell(r - Hub, 0.035) + 0.8 * Sprites.Bell(r, 0.035) + 0.25 * Sprites.Bell(r, 0.1));
-            })), box, color);
             g.Restore(state);
         }
     }

@@ -7,12 +7,16 @@ namespace MiniScreen.Core;
 /// <summary>
 /// Разбор голосовой фразы в действие. Само распознавание речи сюда не входит: ему достаточно
 /// отдать услышанный текст. Действия: next, light, secret, theme:имя (как у клавиш),
-/// steam, claude и left («сколько осталось»).
+/// steam, claude, left («сколько осталось») и команды компьютеру: vol:up, vol:down, vol:mute, off:минуты,
+/// off:cancel, open:название, tv и monitor — экран на телевизор и обратно (их выполняет App/PcControl).
 /// </summary>
 public static class VoiceCommands
 {
     private static readonly string[] Numbers = { "один", "два", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять" };
     private static readonly string[] Ordinals = { "первый", "второй", "третий", "четвертый", "пятый", "шестой", "седьмой", "восьмой", "девятый" };
+
+    private static readonly (string Words, int Minutes)[] Delays =
+        { ("минуту", 1), ("пять минут", 5), ("десять минут", 10), ("пятнадцать минут", 15), ("двадцать минут", 20), ("тридцать минут", 30), ("сорок минут", 40), ("час", 60) };
 
     public static string[] Words(string text) => text.ToLowerInvariant().Replace('ё', 'е')
         .Split(new[] { ' ', ',', '.', '!', '?', '(', ')', '«', '»', ':', '-' }, StringSplitOptions.RemoveEmptyEntries);
@@ -21,11 +25,12 @@ public static class VoiceCommands
     /// <param name="keys">Клавиши нампада: «экран два» делает то же, что клавиша 2, если ей назначена тема.</param>
     /// <returns>Действие или null, если фраза не команда.</returns>
     public static string? Parse(string phrase, IReadOnlyList<(string Id, string Title)> themes, string secret = "",
-        IReadOnlyDictionary<string, string>? keys = null)
+        IReadOnlyDictionary<string, string>? keys = null, IEnumerable<string>? programs = null)
     {
         var said = Words(phrase);
         if (said.Length == 0) return null;
         if (secret.Split(',').Select(Words).Any(hidden => hidden.Length > 0 && hidden.All(said.Contains))) return "secret";
+        if (Computer(said, programs) is { } command) return command;
         if (said.Any(w => w.StartsWith("следующ") || w == "дальше")) return "next";
         if (said.Any(w => w is "подсветка" or "подсветку" or "свет")) return "light";
         if (said.Any(w => w is "клод" or "клода" or "клоду" or "клодом" or "клоде")) return "claude";
@@ -48,8 +53,24 @@ public static class VoiceCommands
         return number >= 1 && number <= themes.Count ? "theme:" + themes[number - 1].Id : null;
     }
 
+    private static string? Computer(string[] said, IEnumerable<string>? programs)
+    {
+        var line = $" {string.Join(' ', said)} ";
+        if (said.Any(w => w.StartsWith("отмен")) && said.Any(w => w.StartsWith("выключени"))) return "off:cancel";
+        // Выключаем только по полной фразе со сроком: случайное слово компьютер не тронет.
+        if (said.Contains("компьютер") && said.Any(w => w is "выключи" or "выключить") && said.Contains("через"))
+            return Delays.FirstOrDefault(d => line.EndsWith($" через {d.Words} ")) is { Minutes: > 0 } delay ? "off:" + delay.Minutes : null;
+        if (said.Any(w => w is "телевизор" or "телевизоре" or "телек")) return "tv";
+        if (said.Any(w => w is "монитор" or "мониторе")) return "monitor";
+        if (said.Contains("тише")) return "vol:down";
+        if (said.Contains("громче")) return "vol:up";
+        if (said.Contains("звук")) return "vol:mute";
+        if (!said.Any(w => w is "открой" or "запусти") || programs is null) return null;
+        return programs.Where(n => line.Contains($" {n} ")).OrderByDescending(n => n.Length).Select(n => "open:" + n).FirstOrDefault();
+    }
+
     /// <summary>Слова и фразы, которые должен уметь услышать распознаватель: ничего другого он не ищет.</summary>
-    public static IReadOnlyList<string> Phrases(IEnumerable<string> titles, string wake, string secret)
+    public static IReadOnlyList<string> Phrases(IEnumerable<string> titles, string wake, string secret, IEnumerable<string>? programs = null)
     {
         var list = new List<string>
         {
@@ -57,6 +78,10 @@ public static class VoiceCommands
             "что там у клода", "что там по клоду", "покажи клод", "клод", "сколько осталось", "сколько осталось до конца загрузки",
             "покажи загрузку", "что качается", "загрузка", "экран", "тема", "номер", "покажи", "включи",
         };
+        list.AddRange(new[] { "экран на телевизор", "переключи на телевизор", "на телевизор", "телевизор", "экран на монитор", "переключи на монитор", "на монитор", "монитор" });
+        list.AddRange(new[] { "тише", "громче", "сделай тише", "сделай громче", "выключи звук", "включи звук", "отмени выключение" });
+        list.AddRange(Delays.Select(d => "выключи компьютер через " + d.Words));
+        list.AddRange((programs ?? Array.Empty<string>()).SelectMany(n => new[] { "открой " + n, "запусти " + n }));
         list.AddRange(Numbers);
         list.AddRange(Ordinals);
         list.AddRange(titles.Select(t => string.Join(' ', Words(t))));
