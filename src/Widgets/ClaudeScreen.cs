@@ -11,9 +11,8 @@ using MiniScreen.Core;
 namespace MiniScreen.Widgets;
 
 /// <summary>
-/// Экран Claude, чтобы читалось с дивана. Кольцо из живых линий во весь экран показывает настроение: работает, ждёт «Да»,
-/// закончил, отдыхает. Внутри кольца одно крупное слово и подпись под ним, внизу расход лимитов.
-/// Мелких надписей не делать: всё, что меньше 28, с дивана не читается.
+/// Экран Claude, чтобы читалось с дивана. Кольцо из живых линий показывает настроение: работает, ждёт «Да», закончил,
+/// отдыхает. Рядом крупно дело и шаги, внизу расход лимитов.
 /// </summary>
 public sealed class ClaudeScreen : IWidget, IAnimated
 {
@@ -50,7 +49,7 @@ internal sealed class ClaudeScene
     private readonly float[] _weight = new float[4];
     private readonly Dictionary<string, object> _last = new(); // чем был занят режим: пока он гаснет, текст не пропадает
     private double _time, _spin;
-    private float _step;
+    private float _step, _drop;
 
     public void Draw(Graphics g, Frame frame, Color work, Color ask, Color done)
     {
@@ -65,7 +64,11 @@ internal sealed class ClaudeScene
         _step += (Number(1, "claude.step") - _step) * k;
         _spin += still ? 0 : delta * (0.25 + 0.75 * _weight[1] + 1.1 * _weight[2]);
 
+        // Лимиты Claude приносит не всегда: без них всё стоит по центру, а не в верхних двух третях.
+        _drop = frame.Data.ContainsKey("claude.limit5") || frame.Data.ContainsKey("claude.limit7") ? 0 : 70 * (1 - _weight[2]);
         Light(g, new[] { Rest, work, ask, done });
+        var lowered = g.Save();
+        g.TranslateTransform(0, _drop);
         // Пока одна сцена уходит, другая ещё не вошла: надписи не смешиваются.
         for (var i = 0; i < 4; i++)
         {
@@ -76,6 +79,7 @@ internal sealed class ClaudeScene
             if (i == 3) Done(g, show, done);
             if (i == 0) Idle(g, show);
         }
+        g.Restore(lowered);
         Limits(g, frame.Data, 1 - (float)Sprites.Smooth(0.2, 0.6, _weight[2]));
     }
 
@@ -93,18 +97,18 @@ internal sealed class ClaudeScene
     private readonly float[] _radius = new float[Strands * Angles], _run = new float[Strands * Angles];
     private readonly float[] _radial = new float[4096], _ember = new float[W], _distance = new float[W * H];
     private readonly int[] _angle = new int[W * H], _pixels = new int[W * H];
-    private (float X, float Y, float Stretch) _shape = (float.NaN, 0, 0);
+    private (float X, float Y, float Wait) _shape = (float.NaN, 0, 0);
 
-    /// <summary>Расстояние и угол каждой точки до центра кольца; меняются только при переходе к вопросу и обратно.</summary>
-    private void Shape(float cx, float cy, float stretch)
+    /// <summary>Расстояние и угол каждой точки до центра кольца; меняются только при смене настроения.</summary>
+    private void Shape(float cx, float cy, float wait)
     {
-        if (MathF.Abs(cx - _shape.X) < 0.05f && MathF.Abs(cy - _shape.Y) < 0.05f && MathF.Abs(stretch - _shape.Stretch) < 0.001f) return;
-        _shape = (cx, cy, stretch);
+        if (MathF.Abs(cx - _shape.X) < 0.05f && MathF.Abs(cy - _shape.Y) < 0.05f && MathF.Abs(wait - _shape.Wait) < 0.001f) return;
+        _shape = (cx, cy, wait);
         Parallel.For(0, H, y =>
         {
             for (var x = 0; x < W; x++)
             {
-                float dx = (x - cx) / (1 + stretch), dy = y - cy;
+                float dx = (x - cx) / (1 + 0.75f * wait), dy = y - cy;
                 _distance[y * W + x] = MathF.Sqrt(dx * dx + dy * dy);
                 _angle[y * W + x] = (int)((MathF.Atan2(dy, dx) + MathF.PI) / MathF.Tau * Angles) & (Angles - 1);
             }
@@ -119,15 +123,15 @@ internal sealed class ClaudeScene
         (r, gr, b) = (r * r, gr * gr, b * b); // складываем свет, поэтому линейно
         var wait = _weight[2] / sum;
         var rest = _weight[0] / sum;
-        // Кольцо всегда по центру и большое; у вопроса оно ещё шире: лимитов под ним нет.
-        var cy = 110 + 36 * wait;
-        var size = 104 + 22 * wait;
+        // У вопроса кольцо во весь экран, в остальных случаях слева.
+        var cx = 108 + 148 * wait; var cy = 110 + 7 * wait - 4 * rest + _drop / 2;
+        var size = 68 + 26 * wait;
         var t = (float)_spin;
         var beat = wait * (0.5f + 0.5f * MathF.Sin((float)_time * 3.2f));
         var rough = 0.045f + 0.075f * _weight[1] / sum + 0.05f * wait - 0.02f * rest;
         // Всё, что зависит только от угла или только от расстояния, считаем один раз на кадр в таблицы:
         // по формуле на каждую точку этот экран занимал больше целого ядра.
-        Shape(256, cy, 0.9f);
+        Shape(cx, cy, wait);
         for (var n = 0; n < Strands; n++)
             for (var i = 0; i < Angles; i++)
             {
@@ -185,18 +189,24 @@ internal sealed class ClaudeScene
     private void Working(Graphics g, float show, Color color)
     {
         var (step, total) = (Number(1, "claude.step"), Number(1, "claude.total"));
-        var task = Word(1, "claude.task");
-        var soft = HeatColor.Mix(color, Color.White, 0.45);
-        Text(g, task.Length > 0 ? "Работает" : "Думает", "Bold", 180, 512, 218, show, Color.White, centre: true);
-        var lines = Wrap(task, "Bold", 60, 880, 2);
-        for (var i = 0; i < lines.Count; i++) Text(g, lines[i], "Bold", 60, 512, 312 + i * 68, show, soft, centre: true);
-        if (lines.Count == 0)
-            for (var i = 0; i < 3; i++) // дела не назвали: три крупные дышащие точки
-                Dot(g, 444 + i * 68, 300, 19, soft, show * (0.35f + 0.65f * MathF.Pow(0.5f + 0.5f * MathF.Sin((float)_time * 4 - i * 0.9f), 2)));
+        if (total > 0)
+        {
+            Text(g, $"{step:0}", "Bold", 124, 216, 258, show, Color.White, centre: true);
+            Text(g, $"из {total:0}", "SemiBold", 36, 216, 306, show * 0.85f, Color.White, centre: true);
+        }
+        else
+            for (var i = 0; i < 3; i++) // шагов нет: просто три дышащие точки
+                Dot(g, 178 + i * 38, 220, 11, Color.White, show * (0.35f + 0.65f * MathF.Pow(0.5f + 0.5f * MathF.Sin((float)_time * 4 - i * 0.9f), 2)));
         var since = Number(1, "claude.since");
-        var passed = since >= 60 ? Span(since / 60) : "";
-        var under = total > 0 ? $"шаг {step:0} из {total:0}" + (passed.Length > 0 ? " · " + passed : "") : passed;
-        if (lines.Count < 2 || total <= 0) Text(g, under, "SemiBold", 46, 512, lines.Count < 2 ? 390 : 446, show, Color.White, centre: true);
+        var task = Word(1, "claude.task");
+        var lines = Wrap(task.Length > 0 ? task : "Думает", "Bold", 70, 590, 2);
+        var detail = Wrap(Word(1, "claude.detail"), "Medium", 38, 590, 1);
+        // Надписи стоят вровень с серединой кольца, сколько бы строк в них ни было.
+        var bottom = detail.Count > 0 ? 182 + lines.Count * 80 - 14 : 182 + (lines.Count - 1) * 80 + 16;
+        var shift = Math.Max(0, 220 - (62 + bottom) / 2);
+        Text(g, "Claude работает" + (since >= 60 ? $" · {Span(since / 60)}" : ""), "SemiBold", 40, 410, 90 + shift, show, HeatColor.Mix(color, Color.White, 0.25));
+        for (var i = 0; i < lines.Count; i++) Text(g, lines[i], "Bold", 70, 408, 182 + i * 80 + shift, show, Color.White);
+        if (detail.Count > 0) Text(g, detail[0], "Medium", 38, 410, 182 + lines.Count * 80 - 14 + shift, show, Color.FromArgb(214, 204, 216));
         if (total > 0) Steps(g, show, color, total);
     }
 
@@ -204,7 +214,7 @@ internal sealed class ClaudeScene
     private void Steps(Graphics g, float show, Color color, float total)
     {
         var count = (int)Math.Min(total, 24);
-        const float left = 60, wide = 904, y = 420, tall = 30;
+        const float left = 60, wide = 904, y = 408, tall = 26;
         var gap = count > 12 ? 5 : 10;
         var one = (wide - gap * (count - 1)) / count;
         for (var i = 0; i < count; i++)
@@ -223,50 +233,46 @@ internal sealed class ClaudeScene
     private void Waiting(Graphics g, float show, Color color)
     {
         var breath = 1 + 0.018f * MathF.Sin((float)_time * 3.2f);
-        Text(g, "Нужно ваше", "Bold", 96, 512, 162, show, Color.White, centre: true);
-        Text(g, "«Да»", "Bold", 240 * breath, 512, 376, show, HeatColor.Mix(color, Color.White, 0.55), centre: true);
-        var lines = Wrap(Word(2, "claude.task"), "Bold", 56, 940, 2);
-        for (var i = 0; i < lines.Count; i++) Text(g, lines[i], "Bold", 56, 512, 468 + i * 62, show, Color.White, centre: true);
+        Text(g, "Нужно ваше", "Bold", 80, 512, 158, show, Color.White, centre: true);
+        Text(g, "«Да»", "Bold", 198 * breath, 512, 338, show, HeatColor.Mix(color, Color.White, 0.55), centre: true);
+        var lines = Wrap(Word(2, "claude.task"), "SemiBold", 52, 930, 2);
+        for (var i = 0; i < lines.Count; i++) Text(g, lines[i], "SemiBold", 52, 512, (lines.Count > 1 ? 494 : 522) + i * 62, show, Color.White, centre: true);
         var since = Number(2, "claude.since");
-        if (since >= 60 && lines.Count < 2) Text(g, $"ждёт {Span(since / 60)}", "SemiBold", 44, 512, 546, show * 0.9f, HeatColor.Mix(color, Color.White, 0.3), centre: true);
+        if (since >= 60 && lines.Count < 2) Text(g, $"ждёт {Span(since / 60)}", "SemiBold", 34, 512, 576, show * 0.9f, HeatColor.Mix(color, Color.White, 0.3), centre: true);
     }
 
     private void Done(Graphics g, float show, Color color)
     {
-        // Галочка и слово вместе по центру.
-        float word;
-        lock (Ready) word = Width("Готово", "Bold", 190);
-        var left = 512 - (word + 150) / 2;
-        using (var pen = new Pen(Color.FromArgb((int)(255 * show), color), 30) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
-            g.DrawLines(pen, new PointF[] { new(left, 172), new(left + 40, 212), new(left + 112, 122) });
-        Text(g, "Готово", "Bold", 190, left + 150, 236, show, Color.White);
-        var lines = Wrap(Word(3, "claude.task"), "Bold", 56, 900, 2);
-        for (var i = 0; i < lines.Count; i++) Text(g, lines[i], "Bold", 56, 512, 340 + i * 66, show, HeatColor.Mix(color, Color.White, 0.6), centre: true);
+        using (var pen = new Pen(Color.FromArgb((int)(255 * show), Color.White), 17) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            g.DrawLines(pen, new PointF[] { new(166, 222), new(202, 258), new(268, 184) });
+        Text(g, "Готово", "Bold", 156, 406, 222, show, Color.White);
+        var lines = Wrap(Word(3, "claude.task"), "SemiBold", 52, 590, 2);
+        for (var i = 0; i < lines.Count; i++) Text(g, lines[i], "SemiBold", 52, 410, 310 + i * 62, show, HeatColor.Mix(color, Color.White, 0.7));
     }
 
     private void Idle(Graphics g, float show)
     {
-        Text(g, DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture), "Bold", 290, 512, 300, show, Color.White, centre: true);
-        Text(g, "Claude отдыхает", "SemiBold", 62, 512, 404, show, Color.FromArgb(206, 196, 226), centre: true);
+        Text(g, DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture), "Bold", 224, 402, 270, show, Color.White);
+        Text(g, "Claude отдыхает", "SemiBold", 52, 410, 356, show, Color.FromArgb(206, 196, 226));
     }
 
     private void Limits(Graphics g, IReadOnlyDictionary<string, object> data, float show)
     {
         if (show <= 0.01f) return;
-        One("claude.limit5", "claude.reset5", "5 часов", 48);
-        One("claude.limit7", "claude.reset7", "Неделя", 544);
+        One("claude.limit5", "claude.reset5", "Лимит на 5 часов", 60);
+        One("claude.limit7", "claude.reset7", "Лимит на неделю", 532);
 
         void One(string key, string reset, string title, float x)
         {
             if (!data.TryGetValue(key, out var v) || v is not float used) return;
             const float wide = 432;
             var color = used < 70 ? Color.FromArgb(236, 230, 244) : used < 90 ? Color.FromArgb(255, 190, 70) : Color.FromArgb(255, 84, 74);
-            Text(g, title, "SemiBold", 36, x, 522, show, Color.FromArgb(214, 204, 224));
-            Text(g, $"{used:0}%", "Bold", 70, x + wide, 526, show, color, right: true);
-            Pill(g, x, 542, wide, 18, Color.FromArgb((int)(38 * show), 255, 255, 255));
-            if (used >= 1) Pill(g, x, 542, Math.Max(18, wide * used / 100), 18, Color.FromArgb((int)(255 * show), color));
+            Text(g, title, "Medium", 24, x, 492, show, Color.FromArgb(206, 196, 212));
+            Text(g, $"{used:0}%", "Bold", 46, x + wide, 496, show, color, right: true);
+            Pill(g, x, 512, wide, 12, Color.FromArgb((int)(38 * show), 255, 255, 255));
+            if (used >= 1) Pill(g, x, 512, Math.Max(12, wide * used / 100), 12, Color.FromArgb((int)(255 * show), color));
             if (data.TryGetValue(reset, out var r) && r is float minutes)
-                Text(g, "ещё " + Span(minutes), "Medium", 30, x, 592, show * 0.9f, Color.FromArgb(190, 180, 204));
+                Text(g, "обновится через " + Span(minutes), "Medium", 22, x, 556, show * 0.9f, Color.FromArgb(180, 170, 190));
         }
     }
 
