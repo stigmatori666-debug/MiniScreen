@@ -313,24 +313,38 @@ public static class SelfTest
         Check("название процессора сокращается", () =>
             Sensors.CpuNameSensor.Short("Intel(R) Core(TM) i5-14600KF") == "Core i5-14600KF"
             && Sensors.CpuNameSensor.Short("AMD Ryzen 7 7800X3D 8-Core Processor") == "Ryzen 7 7800X3D");
-        Check("пульт пускает только с ключом", () =>
+        Check("пульт: код одноразовый и сгорает после пяти промахов", () =>
         {
-            var key = App.Remote.NewKey();
-            return key.Length == 16 && App.Remote.KeyMatches(key, key) && !App.Remote.KeyMatches("", key)
-                   && !App.Remote.KeyMatches("", "") && !App.Remote.KeyMatches(key + "a", key);
+            var settings = new App.Settings();
+            var pairing = new App.Pairing(settings, () => { });
+            if (pairing.Pair("000000", "x") is not null) return false; // кода ещё нет
+            var code = pairing.NewCode();
+            var wrong = code == "111111" ? "222222" : "111111";
+            for (var i = 0; i < 5; i++) pairing.Pair(wrong, "x");
+            if (pairing.Pair(code, "x") is not null) return false;
+            var token = pairing.Pair(pairing.NewCode(), "Телефон");
+            if (token is null || !pairing.Allows(token) || pairing.Allows("") || pairing.Allows(token + "0")) return false;
+            pairing.Remove(settings.Phones[0].Id);
+            return !pairing.Allows(token);
         });
-        Check("пульт отвечает по ключу и выполняет команду", () =>
+        Check("пульт пускает только из домашней сети", () =>
+            new[] { "127.0.0.1", "192.168.1.5", "10.0.0.2", "172.20.1.1", "::ffff:192.168.0.2" }.All(a => App.Remote.IsHome(System.Net.IPAddress.Parse(a)))
+            && new[] { "8.8.8.8", "172.32.0.1", "100.64.0.1", "2001:4860::1" }.All(a => !App.Remote.IsHome(System.Net.IPAddress.Parse(a))));
+        Check("пульт отвечает привязанному телефону и выполняет команду", () =>
         {
             var pressed = 0;
-            using var remote = new App.Remote(new App.RemoteActions(() => new { shown = "main" }, () => pressed++, _ => { }, _ => { }, _ => { }));
-            remote.Start("secret", "127.0.0.1"); // только сам компьютер: брандмауэр не спрашивает
+            var pairing = new App.Pairing(new App.Settings(), () => { });
+            using var remote = new App.Remote(new App.RemoteActions(() => new { shown = "main" }, (action, _) => { if (action == "next") pressed++; },
+                (_, _, _) => null!, (_, _, _, _) => null!), pairing, "");
+            remote.Start("127.0.0.1"); // только сам компьютер: брандмауэр не спрашивает
             using var http = new System.Net.Http.HttpClient();
-            var url = $"http://127.0.0.1:{App.Remote.Port}/api";
-            System.Net.Http.StringContent Next() => new("{\"action\":\"next\"}", System.Text.Encoding.UTF8, "application/json");
-            var denied = http.PostAsync(url, Next()).Result.StatusCode == System.Net.HttpStatusCode.Forbidden;
-            var done = http.PostAsync(url + "?k=secret", Next()).Result.IsSuccessStatusCode;
-            var page = http.GetStringAsync($"http://127.0.0.1:{App.Remote.Port}/?k=secret").Result.Contains("Следующая страница");
-            return denied && done && page && pressed == 1;
+            var url = $"http://127.0.0.1:{App.Remote.Port}";
+            System.Net.Http.StringContent Json(string text) => new(text, System.Text.Encoding.UTF8, "application/json");
+            var denied = http.PostAsync(url + "/api", Json("{\"action\":\"next\"}")).Result.StatusCode == System.Net.HttpStatusCode.Unauthorized;
+            var reply = http.PostAsync(url + "/pair", Json($"{{\"code\":\"{pairing.NewCode()}\",\"name\":\"тест\"}}")).Result.Content.ReadAsStringAsync().Result;
+            http.DefaultRequestHeaders.Add("X-Token", System.Text.Json.JsonDocument.Parse(reply).RootElement.GetProperty("token").GetString());
+            var done = http.PostAsync(url + "/api", Json("{\"action\":\"next\"}")).Result.IsSuccessStatusCode;
+            return denied && done && pressed == 1;
         });
         Check("первый запуск кладёт темы и не затирает свои", () =>
         {

@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1016">
+<title>Мини-экран</title>
+<style>
+:root{--bg:#0e1016;--card:#171b25;--line:#272e3d;--text:#eceef5;--dim:#939cb2;--accent:#a78bfa;--accent2:#7c5ce0}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:radial-gradient(120% 50% at 50% 0,#221c3a 0,var(--bg) 70%) fixed;color:var(--text);font:15px system-ui,sans-serif;min-height:100vh;user-select:none}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 16px;transition:transform .12s,background .2s,border-color .2s}
+button:active{transform:scale(.96)}
+button.on{background:linear-gradient(135deg,#8b6cf0,#6a4bd0);border-color:#b9a4ff;color:#fff}
+header{display:flex;align-items:center;gap:10px;padding:16px 18px 6px}
+header h1{font-size:21px;flex:1}
+.dot{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:6px}
+.dot::before{content:"";width:9px;height:9px;border-radius:9px;background:#f87171}
+.dot.ok::before{background:#4ade80;box-shadow:0 0 10px #4ade80}
+main{padding:8px 14px 96px}
+section{display:none;flex-direction:column;gap:12px}
+section.on{display:flex;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:8px 4px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+.shot{width:100%;aspect-ratio:1024/600;border-radius:14px;background:#05060a;display:block;object-fit:contain}
+.now{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:10px}
+.now b{font-size:17px}
+.row{display:flex;gap:10px}
+.row>*{flex:1;min-width:0}
+.gauges{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.gauge{text-align:center;padding:12px 4px}
+.ring{--p:0;--c:var(--accent);width:84px;height:84px;margin:0 auto 6px;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),#2a3040 0);display:grid;place-items:center;position:relative}
+.ring::after{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--card)}
+.ring b{position:relative;z-index:1;font-size:22px}
+.gauge small{color:var(--dim);display:block}
+input[type=range]{width:100%;accent-color:var(--accent2);height:34px}
+input[type=text],input[type=number],select{background:#10131b;border:1px solid var(--line);border-radius:12px;padding:12px;width:100%;min-width:0}
+input:not([type=range]){user-select:text}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{padding:6px;text-align:left;border-radius:16px}
+.tile.on{background:#2b2250;border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 6px 24px #7c5ce055}
+.tile .shot{border-radius:11px}
+.tile span{display:block;padding:7px 4px 2px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scene{display:grid;grid-template-columns:42% 1fr;gap:12px;align-items:center;padding:8px}
+.scene p{color:var(--dim);font-size:12px;margin:3px 0 8px}
+.scene button{padding:8px 14px;border-radius:11px;font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{flex:1 0 auto;padding:10px 12px}
+label.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line)}
+label.sw:last-child{border:0}
+label.sw input{appearance:none;width:48px;height:28px;border-radius:20px;background:#2a3040;position:relative;flex:none;transition:background .2s}
+label.sw input::after{content:"";position:absolute;width:22px;height:22px;top:3px;left:3px;border-radius:50%;background:#fff;transition:left .2s}
+label.sw input:checked{background:var(--accent2)}
+label.sw input:checked::after{left:23px}
+.field{display:flex;flex-direction:column;gap:6px;color:var(--dim);font-size:13px;margin-top:10px}
+.field select,.field input{color:var(--text)}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);background:#141823f2;border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));backdrop-filter:blur(12px)}
+nav button{background:none;border:0;color:var(--dim);font-size:11px;padding:5px 0;display:flex;flex-direction:column;align-items:center;gap:3px}
+nav i{font-style:normal;font-size:20px;line-height:30px;width:54px;border-radius:16px;transition:background .25s}
+nav button.on{background:none;color:#fff}
+nav button.on i{background:#3a2d6b}
+#pair{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;justify-content:center;gap:14px;padding:30px;text-align:center;z-index:5}
+#pair.on{display:flex}
+#pair input{font-size:34px;letter-spacing:.3em;text-align:center}
+#pair p{color:var(--dim)}
+#toast{position:fixed;left:50%;bottom:92px;transform:translate(-50%,20px);background:#2b2250;border:1px solid var(--accent);border-radius:12px;padding:10px 16px;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;z-index:6}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div id="pair">
+  <h1>Привязать телефон</h1>
+  <p>На компьютере: программа мини-экрана → «Настройки» → «Привязать телефон». Введите код из 6 цифр.</p>
+  <input id="code" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••">
+  <button id="pairGo" class="on">Привязать</button>
+  <p id="pairNote"></p>
+  <button id="otherPc" hidden>Другой компьютер</button>
+</div>
+
+<header><h1>Мини-экран</h1><span class="dot" id="link">нет связи</span></header>
+<main>
+  <section class="on" id="p-home">
+    <div class="card">
+      <img class="shot" id="live" alt="">
+      <div class="now"><b id="nowTitle">…</b><button id="next">Дальше ›</button></div>
+    </div>
+    <button id="connect" hidden>Подключить экран к компьютеру</button>
+    <div class="gauges">
+      <div class="card gauge"><div class="ring" id="rCpu"><b>–</b></div>Процессор<small id="sCpu">&nbsp;</small></div>
+      <div class="card gauge"><div class="ring" id="rGpu"><b>–</b></div>Видеокарта<small id="sGpu">&nbsp;</small></div>
+      <div class="card gauge"><div class="ring" id="rRam"><b>–</b></div>Память<small>занято</small></div>
+    </div>
+    <div class="card" id="game" hidden></div>
+    <div class="card">
+      <div class="now" style="margin:0"><span>Яркость</span><b id="lightText"></b></div>
+      <input id="light" type="range" min="5" max="100" step="5">
+      <div class="row"><button id="off">Выключить подсветку</button><button id="on">Включить</button></div>
+    </div>
+    <div class="card row"><input id="message" type="text" maxlength="120" placeholder="Сообщение на экран"><button id="send" class="on" style="flex:none">➤</button></div>
+  </section>
+
+  <section id="p-themes"><h2>Нажмите, чтобы показать</h2><div class="grid" id="themes"></div></section>
+
+  <section id="p-scenes">
+    <h2>Сценки</h2><div id="shows" style="display:contents"></div>
+    <h2>Прощание при выключении ПК</h2><div id="farewells" style="display:contents"></div>
+    <button id="noFarewell">Без прощания, просто гаснуть</button>
+  </section>
+
+  <section id="p-carousel">
+    <h2>Менять темы по кругу</h2>
+    <div class="card chips" id="every"></div>
+    <h2>Какие темы в карусели</h2>
+    <div class="card" id="inCarousel"></div>
+  </section>
+
+  <section id="p-settings">
+    <h2>Как стоит экран</h2>
+    <div class="card chips" id="rotation"></div>
+    <h2>Картинка</h2>
+    <div class="card" id="flags"></div>
+    <h2>Анимации во время игры</h2>
+    <div class="card chips" id="frames"></div>
+    <h2>Тревога о перегреве, °C (0 — выключена)</h2>
+    <div class="card row">
+      <label class="field" style="margin:0">Процессор<input id="cpuAlert" type="number" min="0" max="120"></label>
+      <label class="field" style="margin:0">Видеокарта<input id="gpuAlert" type="number" min="0" max="120"></label>
+    </div>
+    <button id="forget">Отвязать этот телефон</button>
+  </section>
+</main>
+<nav>
+  <button class="on" data-p="home"><i>⌂</i>Главная</button>
+  <button data-p="themes"><i>▦</i>Темы</button>
+  <button data-p="scenes"><i>✦</i>Сценки</button>
+  <button data-p="carousel"><i>⟳</i>Карусель</button>
+  <button data-p="settings"><i>⚙</i>Настройки</button>
+</nav>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const inApp = navigator.userAgent.includes('MiniScreenApp');
+let token = localStorage.getItem('token') || '', s = null, page = 'home', built = '', toastTimer;
+
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+function toast(text) { $('toast').textContent = text; $('toast').classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('on'), 2500); }
+function needPair() { token = ''; localStorage.removeItem('token'); $('pair').classList.add('on'); }
+async function call(url, body) {
+  const r = await fetch(url, {
+    method: body ? 'POST' : 'GET', signal: AbortSignal.timeout(20000), cache: 'no-store',
+    headers: {'X-Token': token, ...(body && {'Content-Type': 'application/json'})}, body: body && JSON.stringify(body)
+  });
+  if (r.status === 401) needPair();
+  if (!r.ok) throw new Error(r.status === 400 ? await r.text() : 'Не получилось');
+  return r;
+}
+async function act(action, value = '') {
+  try { s = await (await call('api', {action, value: String(value)})).json(); render(); return true; }
+  catch (e) { toast(e.message); return false; }
+}
+
+// Картинки берём по одной, чтобы не грузить компьютер.
+let queue = Promise.resolve();
+function picture(img, url) {
+  queue = queue.then(async () => {
+    if (!token) return;
+    try {
+      const blob = await (await call(url)).blob(), old = img.src;
+      img.src = URL.createObjectURL(blob);
+      if (old.startsWith('blob:')) URL.revokeObjectURL(old);
+    } catch { /* не вышло: попробуем в следующий раз */ }
+  });
+  return queue;
+}
+const shot = url => { const i = el('img', {className: 'shot', alt: ''}); picture(i, url); return i; };
+
+function build() {
+  $('themes').replaceChildren(...s.themes.map(t => el('button', {className: 'tile', onclick: () => act('theme', t.id).then(ok => ok && toast('На экране: ' + t.title))},
+    shot(`preview.jpg?id=${t.id}&w=400`), el('span', {textContent: t.title}))));
+  const card = (sc, ...buttons) => el('div', {className: 'card scene'}, shot(`scene.jpg?id=${sc.id}&t=${sc.poster}&w=360`),
+    el('div', {}, el('b', {textContent: sc.title}), el('p', {textContent: sc.about}), ...buttons));
+  $('shows').replaceChildren(...s.scenes.filter(x => !x.farewell).map(sc => card(sc,
+    el('button', {textContent: '▶ Показать', onclick: () => act('play', sc.id)}), ' ',
+    el('button', {textContent: 'По слову', onclick: () => act('secret', sc.id)}))));
+  $('farewells').replaceChildren(...s.scenes.filter(x => x.farewell).map(sc => card(sc,
+    el('button', {textContent: 'Выбрать', onclick: () => act('farewell', sc.id)}), ' ',
+    el('button', {textContent: '▶', onclick: () => act('play', sc.id)}))));
+  $('inCarousel').replaceChildren(...s.themes.filter(t => !['gamemode', 'steam', 'vertical'].includes(t.id)).map(t =>
+    el('label', {className: 'sw'}, t.title, el('input', {type: 'checkbox', onchange: () => act('carouselSkip', t.id)}))));
+  [...$('inCarousel').querySelectorAll('input')].forEach((i, n) => i.dataset.id = s.themes.filter(t => !['gamemode', 'steam', 'vertical'].includes(t.id))[n].id);
+}
+
+const chips = (id, action, list) => $(id).replaceChildren(...list.map(([v, text]) => el('button', {textContent: text, onclick: () => act(action, v), value: v})));
+chips('every', 'carouselSeconds', [[0, 'Выкл'], [10, '10 с'], [30, '30 с'], [60, '1 мин'], [300, '5 мин']]);
+chips('rotation', 'rotation', [[0, 'Лежит'], [180, 'Вверх ногами'], [90, 'Стоя вправо'], [270, 'Стоя влево']]);
+chips('frames', 'gameFrames', [[15, 'Экономно'], [30, 'Полностью'], [0, 'Выкл']]);
+const flags = [['animate', 'Живой фон и плавные цифры'], ['slide', 'Перелистывать темы вбок'], ['gameMode', 'Игровой режим'], ['claudeAuto', 'Экран Claude во время работы'], ['steamAuto', 'Загрузка Steam']];
+$('flags').replaceChildren(...flags.map(([key, title]) => el('label', {className: 'sw'}, title,
+  el('input', {type: 'checkbox', id: 'f-' + key, onchange: e => act(key, e.target.checked)}))));
+
+const mark = (box, value) => [...$(box).children].forEach(b => b.classList.toggle('on', b.value === String(value)));
+function ring(id, value, max, unit, hot) {
+  const r = $(id), has = typeof value === 'number';
+  r.style.setProperty('--p', has ? Math.min(100, value / max * 100) : 0);
+  r.style.setProperty('--c', !has || !hot ? 'var(--accent)' : value >= 80 ? '#f87171' : value > 45 ? '#fbbf24' : '#4ade80');
+  r.firstChild.textContent = has ? Math.round(value) + unit : '–';
+}
+function render() {
+  if (!s) return;
+  const key = JSON.stringify([s.themes, s.scenes]);
+  if (key !== built) { built = key; build(); }
+  $('nowTitle').textContent = (s.themes.find(t => t.id === s.onScreen) || {}).title || s.onScreen;
+  $('connect').hidden = s.connected;
+  const pc = s.pc, load = v => typeof v === 'number' ? 'нагрузка ' + Math.round(v) + '%' : '\u00a0';
+  ring('rCpu', pc.cpuTemp, 100, '°', true); $('sCpu').textContent = load(pc.cpuLoad);
+  ring('rGpu', pc.gpuTemp, 100, '°', true); $('sGpu').textContent = load(pc.gpuLoad);
+  ring('rRam', pc.ram, 100, '%');
+  $('game').hidden = !pc.game && pc.fps == null;
+  $('game').textContent = [pc.game || 'Идёт игра', pc.fps != null ? Math.round(pc.fps) + ' FPS' : ''].filter(Boolean).join(' · ');
+  if (document.activeElement !== $('light')) { $('light').value = s.brightness; $('lightText').textContent = s.brightness + '%'; }
+  [...$('themes').children].forEach((b, i) => b.classList.toggle('on', s.themes[i].id === s.onScreen));
+  const marks = (box, list, chosen) => [...$(box).children].forEach((c, i) => c.querySelectorAll('button')[0].classList.toggle('on', list[i].id === chosen));
+  marks('farewells', s.scenes.filter(x => x.farewell), s.farewell);
+  [...$('shows').children].forEach((c, i) => c.querySelectorAll('button')[1].classList.toggle('on', s.scenes.filter(x => !x.farewell)[i].id === s.secretScene));
+  $('noFarewell').classList.toggle('on', !s.farewell);
+  mark('every', s.carouselSeconds); mark('rotation', s.rotation); mark('frames', s.gameFrames);
+  for (const i of $('inCarousel').querySelectorAll('input')) i.checked = !s.carouselSkip.includes(i.dataset.id);
+  for (const [k] of flags) $('f-' + k).checked = s[k];
+  for (const id of ['cpuAlert', 'gpuAlert']) if (document.activeElement !== $(id)) $(id).value = s[id];
+}
+
+async function poll() {
+  if (!token || document.hidden) return;
+  try { s = await (await call('api')).json(); render(); $('link').textContent = s.connected ? 'экран подключён' : 'экран отключён'; $('link').classList.toggle('ok', s.connected); }
+  catch { $('link').textContent = 'нет связи с ПК'; $('link').classList.remove('ok'); }
+}
+let livePending = false;
+function live() {
+  if (!token || !s || document.hidden || page !== 'home' || livePending) return;
+  livePending = true;
+  picture($('live'), `preview.jpg?id=${s.onScreen}&w=720`).finally(() => livePending = false);
+}
+
+for (const b of document.querySelectorAll('nav button')) b.onclick = () => {
+  page = b.dataset.p;
+  for (const x of document.querySelectorAll('nav button')) x.classList.toggle('on', x === b);
+  for (const x of document.querySelectorAll('section')) x.classList.toggle('on', x.id === 'p-' + page);
+  scrollTo(0, 0);
+};
+$('next').onclick = () => act('next').then(live);
+$('connect').onclick = () => act('connect');
+$('light').oninput = e => $('lightText').textContent = e.target.value + '%';
+$('light').onchange = e => { e.target.blur(); act('light', e.target.value); };
+$('off').onclick = () => act('light', 0);
+$('on').onclick = () => act('light', $('light').value);
+$('send').onclick = () => act('message', $('message').value).then(ok => ok && toast('Отправлено'));
+$('noFarewell').onclick = () => act('farewell', '');
+for (const id of ['cpuAlert', 'gpuAlert']) $(id).onchange = e => act(id, parseInt(e.target.value) || 0);
+
+$('otherPc').hidden = !inApp;
+$('otherPc').onclick = () => location.href = 'miniscreen://forget';
+$('forget').onclick = () => {
+  if (!confirm('Забыть привязку на этом телефоне? Чтобы убрать его и с компьютера, нажмите там «Отвязать».')) return;
+  needPair();
+};
+$('pairGo').onclick = async () => {
+  try {
+    const name = (navigator.userAgent.match(/Android [\d.]+; ([^;)]+)/) || [])[1];
+    const r = await fetch('pair', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({code: $('code').value.trim(), name: name && name !== 'K' ? name : 'Телефон'})});
+    if (!r.ok) { $('pairNote').textContent = 'Код не подошёл или устарел. Возьмите новый на компьютере.'; return; }
+    token = (await r.json()).token; localStorage.setItem('token', token);
+    $('pair').classList.remove('on'); $('code').value = ''; $('pairNote').textContent = ''; built = ''; poll().then(live);
+  } catch { $('pairNote').textContent = 'Компьютер не отвечает.'; }
+};
+if (token) poll().then(live); else needPair();
+setInterval(poll, 3000);
+setInterval(live, 3000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll().then(live); });
+</script>
+</body>
+</html>

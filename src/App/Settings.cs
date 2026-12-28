@@ -61,7 +61,8 @@ public sealed class Settings
 
     /// <summary>Пульт с телефона по домашней сети.</summary>
     public bool Remote { get; set; }
-    public string RemoteKey { get; set; } = "";
+    /// <summary>Телефоны, привязанные к пульту по коду.</summary>
+    public System.Collections.Generic.List<Phone> Phones { get; set; } = new();
 
     /// <summary>Мини-экран работает вторым монитором.</summary>
     public bool SecondScreen { get; set; }

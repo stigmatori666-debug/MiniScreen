@@ -6,6 +6,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -123,25 +124,15 @@ void Connect(bool on)
     if (on) screen.Connect(); else screen.Disconnect();
 }
 
-using var remote = new Remote(new RemoteActions(
-    () => new { shown = switcher.Shown, themes = engine.Layouts.All.Select(l => new { id = l.Id, title = l.Layout.Title }) },
-    switcher.Skip,
-    id => { engine.Layouts.Get(id); switcher.Show(id); },
-    value =>
-    {
-        var light = value <= 0 ? 0 : Math.Clamp(value, 5, 100);
-        screen.SetBrightness(light);
-        if (light > 0) { settings.Brightness = light; settings.Save(); }
-    },
-    text => engine.SetMessage(text)));
+// Пульт с телефона; сам сервер включается ниже, когда готово всё, чем он управляет.
+var pairing = new Pairing(settings, settings.Save);
+Remote? remote = null;
 void ApplyRemote()
 {
-    if (!settings.Remote) { remote.Stop(); return; }
-    if (settings.RemoteKey.Length == 0) { settings.RemoteKey = Remote.NewKey(); settings.Save(); }
-    try { remote.Start(settings.RemoteKey); }
+    if (remote is null) return;
+    try { if (settings.Remote) remote.Start(); else remote.Stop(); }
     catch (Exception e) { Console.Error.WriteLine($"Пульт: {e.Message}"); }
 }
-ApplyRemote();
 
 
 // Что рисовать сейчас: пока Claude занят, его экран; в игре не перебиваем (там своя картинка).
@@ -310,9 +301,8 @@ app.MapPost("/api/claude/link", async (HttpRequest request) =>
     return Results.Json(ClaudeLinked(limits), Engine.Json);
 });
 app.MapGet("/api/screen", () => Results.Json(ScreenState(), Engine.Json));
-app.MapPost("/api/screen", async (HttpRequest request) =>
+void ScreenDo(ScreenAction body)
 {
-    var body = await Body<ScreenAction>(request);
     switch (body.Action)
     {
         case "connect": Connect(true); break;
@@ -344,6 +334,10 @@ app.MapPost("/api/screen", async (HttpRequest request) =>
             break;
         default: throw new ArgumentException("Неизвестное действие");
     }
+}
+app.MapPost("/api/screen", async (HttpRequest request) =>
+{
+    ScreenDo(await Body<ScreenAction>(request));
     return Results.Json(ScreenState(), Engine.Json);
 });
 
@@ -406,12 +400,12 @@ object SettingsState() => new
 {
     Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect, settings.CarouselSeconds, settings.CarouselSkip, settings.LiveFps,
     settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness, settings.Remote, settings.City, settings.Animate, settings.GameFrames, settings.Rotation, settings.GameMode, settings.ClaudeAuto, settings.SteamAuto,
-    RemoteLink = settings.Remote ? Remote.Link(settings.RemoteKey) : "",
+    RemoteAddress = settings.Remote ? Remote.Address() : "", PairCode = settings.Remote ? pairing.Code : "",
+    Phones = settings.Phones.Select(p => new { p.Id, p.Name, p.Added }),
 };
 app.MapGet("/api/settings", () => Results.Json(SettingsState(), Engine.Json));
-app.MapPost("/api/settings", async (HttpRequest request) =>
+void Change(SettingsChange body)
 {
-    var body = await Body<SettingsChange>(request);
     if (body.Autostart is { } autostart) Autostart.Set(autostart);
     if (body.StartInTray is { } hidden) { settings.StartInTray = hidden; settings.Save(); }
     if (body.CarouselSeconds is { } seconds)
@@ -465,6 +459,21 @@ app.MapPost("/api/settings", async (HttpRequest request) =>
     {
         settings.CarouselSkip = skip.Where(id => engine.Layouts.All.Any(l => l.Id == id)).Distinct().ToList();
         settings.Save();
+    }
+}
+app.MapPost("/api/settings", async (HttpRequest request) =>
+{
+    Change(await Body<SettingsChange>(request));
+    return Results.Json(SettingsState(), Engine.Json);
+});
+app.MapPost("/api/phones", async (HttpRequest request) =>
+{
+    var body = await Body<ScreenAction>(request);
+    switch (body.Action)
+    {
+        case "code": pairing.NewCode(); break;
+        case "remove": pairing.Remove(body.Value ?? ""); break;
+        default: throw new ArgumentException("Неизвестное действие");
     }
     return Results.Json(SettingsState(), Engine.Json);
 });
@@ -540,9 +549,8 @@ app.MapGet("/api/gallery", () =>
         Scenes = stages.Select(s => new { s.Id, s.Title, s.About, s.Farewell, s.Poster }),
     }, Engine.Json);
 });
-app.MapPost("/api/gallery", async (HttpRequest request) =>
+void GalleryDo(ScreenAction body)
 {
-    var body = await Body<ScreenAction>(request);
     var id = body.Value ?? "";
     switch (body.Action)
     {
@@ -561,6 +569,10 @@ app.MapPost("/api/gallery", async (HttpRequest request) =>
             break;
         default: throw new ArgumentException("Неизвестное действие");
     }
+}
+app.MapPost("/api/gallery", async (HttpRequest request) =>
+{
+    GalleryDo(await Body<ScreenAction>(request));
     return Results.Ok();
 });
 
@@ -581,12 +593,13 @@ IResult Small(HttpContext context, Bitmap picture, int width)
     context.Response.Headers.CacheControl = "no-store";
     return Results.Bytes(stream.ToArray(), "image/jpeg");
 }
-app.MapGet("/preview.jpg", (HttpContext context, string id, int? w) =>
+IResult ThemeJpg(HttpContext context, string id, int? w)
 {
     using var bitmap = engine.Render(engine.PreviewCopy(id), time: previewClock.Elapsed.TotalSeconds + 1);
     return Small(context, bitmap, Math.Clamp(w ?? 480, 160, 1024));
-});
-app.MapGet("/scene.jpg", (HttpContext context, string id, double t, int? w) =>
+}
+app.MapGet("/preview.jpg", ThemeJpg);
+IResult SceneJpg(HttpContext context, string id, double t, int? w)
 {
     var stage = Stage(id) ?? throw new ArgumentException("Нет такой сценки");
     using var theme = engine.Render(engine.Layouts.Get(switcher.Shown));
@@ -609,7 +622,61 @@ app.MapGet("/scene.jpg", (HttpContext context, string id, double t, int? w) =>
     System.Runtime.InteropServices.Marshal.Copy(frame, 0, bits.Scan0, frame.Length);
     under.UnlockBits(bits);
     return Small(context, under, Math.Clamp(w ?? 480, 160, 1024));
-});
+}
+app.MapGet("/scene.jpg", SceneJpg);
+
+// ── пульт с телефона ──
+object PhoneState()
+{
+    var data = engine.Data;
+    object? Read(string key) => data.TryGetValue(key, out var v) ? v : null;
+    return new
+    {
+        switcher.Shown, OnScreen = OnScreen(), screen.Connected,
+        Pc = new
+        {
+            CpuTemp = Read("cpu.temp"), CpuLoad = Read("cpu.load"), GpuTemp = Read("gpu.temp"), GpuLoad = Read("gpu.load"),
+            Ram = Read("ram.load"), Fps = Read("game.fps"), Game = Read("game.title"), Cpu = Read("cpu.name"), Gpu = Read("gpu.name"),
+        },
+        Themes = engine.Layouts.All.Select(l => new { l.Id, l.Layout.Title, l.Layout.About }),
+        Scenes = stages.Select(s => new { s.Id, s.Title, s.About, s.Farewell, s.Poster }),
+        settings.Farewell, settings.SecretScene, settings.Brightness, settings.CarouselSeconds, settings.CarouselSkip,
+        settings.Rotation, settings.Animate, settings.Slide, settings.GameMode, settings.GameFrames, settings.ClaudeAuto, settings.SteamAuto,
+        settings.CpuAlert, settings.GpuAlert,
+    };
+}
+// Только этот список: автозапуск, сам пульт, файлы и второй монитор с телефона не трогаются.
+void PhoneDo(string action, string value)
+{
+    switch (action)
+    {
+        case "next": switcher.Skip(); break;
+        case "theme": ScreenDo(new ScreenAction("upload", value)); break;
+        case "light":
+            var light = int.Parse(value) is var asked && asked <= 0 ? 0 : Math.Clamp(asked, 5, 100);
+            screen.SetBrightness(light);
+            if (light > 0) { settings.Brightness = light; settings.Save(); }
+            break;
+        case "message": engine.SetMessage(value.Length > 120 ? value[..120] : value); break;
+        case "connect": Connect(true); break;
+        case "farewell" or "secret" or "play": GalleryDo(new ScreenAction(action, value)); break;
+        case "carouselSkip": // value: имя темы; повторно — вернуть в карусель
+            var skip = settings.CarouselSkip.Contains(value) ? settings.CarouselSkip.Where(id => id != value) : settings.CarouselSkip.Append(value);
+            Change(Field(action, new JsonArray(skip.Select(id => (JsonNode)id!).ToArray())));
+            break;
+        case "carouselSeconds" or "rotation" or "gameFrames" or "cpuAlert" or "gpuAlert":
+            Change(Field(action, int.Parse(value)));
+            break;
+        case "animate" or "slide" or "gameMode" or "claudeAuto" or "steamAuto":
+            Change(Field(action, value == "true"));
+            break;
+        default: throw new ArgumentException("Неизвестное действие");
+    }
+    SettingsChange Field(string name, JsonNode? node) => new JsonObject { [name] = node }.Deserialize<SettingsChange>(Engine.Json)!;
+}
+remote = new Remote(new RemoteActions(PhoneState, PhoneDo, ThemeJpg, SceneJpg), pairing, Path.Combine(root, "web", "remote.html"));
+using var remoteServer = remote;
+ApplyRemote();
 
 // Клавиши нампада и голосовые команды: действия у них общие.
 var darkened = false;

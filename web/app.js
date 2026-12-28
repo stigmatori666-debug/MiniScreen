@@ -442,7 +442,7 @@ async function programPoll() {
   skipped = s.carouselSkip; $('carouselSeconds').value = s.carouselSeconds;
   $('carouselNext').disabled = !connected;
   $('liveFps').value = s.liveFps; $('pcThemes').checked = s.pcThemes; $('slide').checked = s.slide; $('remote').checked = s.remote;
-  $('remoteLink').textContent = s.remoteLink ? 'Откройте на телефоне: ' + s.remoteLink + '. Ссылку никому не давайте.' : ''; await showScenes(s.scenes); $('cpuAlert').value = s.cpuAlert; $('gpuAlert').value = s.gpuAlert;
+  showPhones(s); await showScenes(s.scenes); $('cpuAlert').value = s.cpuAlert; $('gpuAlert').value = s.gpuAlert;
   const h = await (await send('api/health')).json();
   $('health').textContent = h.memoryMb ? `Расход: процессор ${h.cpu.toFixed(1)}%, память ${Math.round(h.memoryMb)} МБ. ${h.warning}` : '';
 }
@@ -474,6 +474,19 @@ $('slide').onchange = e => post('api/settings', {slide: e.target.checked}).catch
 for (const id of ['cpuAlert', 'gpuAlert'])
   $(id).onchange = e => post('api/settings', {[id]: Number(e.target.value)}).catch(fail);
 $('remote').onchange = e => post('api/settings', {remote: e.target.checked}).then(programPoll).catch(fail);
+function showPhones(s) {
+  $('pairPhone').hidden = !s.remote;
+  $('remoteLink').textContent = !s.remote ? ''
+    : (s.pairCode ? `Код для телефона: ${s.pairCode} (5 минут). ` : '') + `Адрес компьютера: ${s.remoteAddress || 'нет сети'}`;
+  $('phones').replaceChildren(...(s.phones || []).map(p => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = `✕ Отвязать «${p.name}»`;
+    b.onclick = () => phones('remove', p.id);
+    return b;
+  }));
+}
+const phones = (action, value) => post('api/phones', {action, value}).then(r => r.json()).then(showPhones).catch(fail);
+$('pairPhone').onclick = () => phones('code');
 $('liveFps').onchange = e => post('api/settings', {liveFps: Number(e.target.value)}).catch(fail);
 // ── сцены ──
 let scenes = [], sceneList = '';
