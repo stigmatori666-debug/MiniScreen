@@ -790,6 +790,8 @@ void Act(string action)
         {
             var id = action[6..];
             engine.Layouts.Get(id);
+            // Выбрали сами (клавиша, голос, телефон): это важнее самопоказа Claude, Steam и карусели на 20 секунд.
+            asked = (id, DateTime.UtcNow.AddSeconds(20));
             if (settings.PcThemes) switcher.Show(id);
             else if (screen.Themes.FirstOrDefault(t => t.EndsWith($"/{ScreenLink.Slot(LayoutStore.ScreenName(id))}.Theme")) is { } path)
             { screen.SelectTheme(path); switcher.Chosen(path); }
