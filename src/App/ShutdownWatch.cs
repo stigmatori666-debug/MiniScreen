@@ -20,7 +20,8 @@ public sealed class ShutdownWatch : NativeWindow
 
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == EndSession && m.WParam != IntPtr.Zero)
+        // Установщик тем же сообщением просит только закрыться (ENDSESSION_CLOSEAPP): тогда не прощаемся.
+        if (m.Msg == EndSession && m.WParam != IntPtr.Zero && (m.LParam.ToInt64() & 1) == 0)
         {
             try { _ending(); }
             catch (Exception e) { Console.Error.WriteLine($"Прощание: {e.Message}"); }

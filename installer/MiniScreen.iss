@@ -44,6 +44,7 @@ Filename: "{app}\MiniScreen.exe"; Parameters: "--tray --restarted"; Flags: nowai
 Filename: "{app}\MiniScreen.exe"; Description: "Запустить"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
+Filename: "{app}\MiniScreen.exe"; Parameters: "--claude-disconnect"; Flags: runhidden; RunOnceId: "claude"
 Filename: "{sys}\taskkill.exe"; Parameters: "/f /im MiniScreen.exe"; Flags: runhidden; RunOnceId: "stop"
 
 [Code]

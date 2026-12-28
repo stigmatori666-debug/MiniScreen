@@ -29,7 +29,7 @@ public sealed class SteamSensor : ISensor
             {
                 if (now >= _folders) (_libraries, _folders) = (SteamDownloads.Libraries(_steam).ToList(), now.AddMinutes(5));
                 var games = _libraries.Where(Directory.Exists).SelectMany(l => Directory.EnumerateFiles(l, "appmanifest_*.acf"))
-                    .Select(f => SteamDownloads.Parse(File.ReadAllText(f))).OfType<SteamDownloads.Game>().ToList();
+                    .Select(Manifest).OfType<SteamDownloads.Game>().ToList();
                 _downloads.Read(games, now, _values);
                 if (_values.TryGetValue("steam.id", out var id))
                 {
@@ -41,5 +41,17 @@ public sealed class SteamSensor : ISensor
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Console.Error.WriteLine($"Steam: {e.Message}"); }
         }
         foreach (var (key, value) in _values) data[key] = value;
+    }
+
+    // Занятый файл пропускаем по одному и не мешаем Steam его переписывать.
+    private static SteamDownloads.Game? Manifest(string path)
+    {
+        try
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var text = new StreamReader(file);
+            return SteamDownloads.Parse(text.ReadToEnd());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 }

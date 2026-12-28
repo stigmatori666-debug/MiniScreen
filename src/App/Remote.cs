@@ -9,6 +9,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -132,6 +133,8 @@ public sealed class Remote : IDisposable
         Stop();
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseSetting("urls", $"http://{host}:{Port}");
+        // Проверка ContentLength ниже не видит запросы «по частям», поэтому предел есть и у самого сервера.
+        builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 4096);
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         var app = builder.Build();
         app.Use(async (context, next) =>

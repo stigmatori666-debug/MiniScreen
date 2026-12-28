@@ -26,6 +26,12 @@ var folders = Folders.Find();
 var (root, home) = (folders.Code, folders.Data);
 Directory.SetCurrentDirectory(home);
 if (args.Contains("--selftest")) return SelfTest.Run(home);
+// При удалении программы: убрать из настроек Claude Code то, что дописали сами.
+if (args.Contains("--claude-disconnect"))
+{
+    try { ClaudeLink.Disconnect(ClaudeLink.File); return 0; }
+    catch (Exception e) { Console.Error.WriteLine($"Claude: {e.Message}"); return 1; }
+}
 
 // Второй запуск только открывает окно: экран и порт 5599 одни.
 using var instance = new Mutex(false, "MiniScreen-5599");
@@ -226,7 +232,12 @@ app.MapPost("/api/layout", async (HttpRequest request, string? id) =>
 app.MapGet("/api/layouts", () => Results.Json(
     engine.Layouts.All.Select(l => new { l.Id, l.Layout.Title }), Engine.Json));
 app.MapPost("/api/layouts", (string from) => Results.Json(engine.Layouts.Copy(from)));
-app.MapDelete("/api/layouts", (string id) => { engine.Layouts.Delete(id); return Results.Ok(); });
+app.MapDelete("/api/layouts", (string id) =>
+{
+    engine.Layouts.Delete(id);
+    if (switcher.Shown == id) switcher.Show(LayoutStore.Main); // удалённую тему показывать нечем
+    return Results.Ok();
+});
 app.MapGet("/api/widgets", () => Results.Json(engine.Widgets.Values.Select(w => new
 {
     w.Type, w.Title, Live = w is ILiveWidget, w.DefaultSize.W, w.DefaultSize.H, w.Fields,
@@ -527,7 +538,7 @@ void Ending()
 // ── игровой режим ──
 game.Started += (info, last) =>
 {
-    switcher.Override("gamemode");
+    if (engine.Layouts.All.Any(l => l.Id == "gamemode")) switcher.Override("gamemode");
     Perform(() => new GameIntro(info, last));
 };
 game.Ended += (info, stats, before, frames) =>
@@ -651,7 +662,10 @@ void PhoneDo(string action, string value)
     switch (action)
     {
         case "next": switcher.Skip(); break;
-        case "theme": ScreenDo(new ScreenAction("upload", value)); break;
+        case "theme":
+            // Когда темы хранит сам экран, выбор пишет на его карту: с телефона этого не делаем.
+            if (!settings.PcThemes) throw new ArgumentException("Сначала включите «Темы рисует компьютер»");
+            ScreenDo(new ScreenAction("upload", value)); break;
         case "light":
             var light = int.Parse(value) is var asked && asked <= 0 ? 0 : Math.Clamp(asked, 5, 100);
             screen.SetBrightness(light);
