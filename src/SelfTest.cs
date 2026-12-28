@@ -50,6 +50,19 @@ public static class SelfTest
         Check("все темы собираются, все элементы известны", () => engine.Layouts.All.All(l =>
             l.Layout.Widgets.All(w => engine.Widgets.ContainsKey(w.Type)) &&
             ScreenTheme.Build(engine, l.Layout, LayoutStore.ScreenName(l.Id), new byte[] { 1 }).Length > 1000));
+        Check("«железо»: горячее краснее холодного, все показатели подписываются", () =>
+        {
+            var hardware = engine.Layouts.Get("hardware");
+            double Red(float degrees)
+            {
+                var data = new Dictionary<string, object> { ["cpu.temp"] = degrees, ["gpu.temp"] = degrees, ["gpu.fan"] = 50f };
+                using var picture = engine.Render(new Layout { Widgets = new() { new WidgetConfig { Type = "hardware", W = 1024, H = 600 } } }, true, data, 1);
+                var p = picture.GetPixel(700, 268); // белая кромка видеокарты
+                return p.R - (p.G + p.B) / 2.0;
+            }
+            return hardware.Widgets.Any(w => w.Type == "metric") && Red(85) > 100 && Red(35) < 0 &&
+                DataCatalog.Items.All(i => Widgets.Metric.Text(i.Key, new Dictionary<string, object>()).Length > 0);
+        });
         Check("автосмена: программа важнее часов, ночь через полночь", () =>
         {
             var themes = new List<(string, Layout)>
