@@ -18,6 +18,9 @@
     <EmbeddedResource Remove="tools\**;helper\**;out\**" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="src\Widgets\Art\*.png;src\Widgets\Art\letters.txt" LogicalName="art/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
   </ItemGroup>
 </Project>
