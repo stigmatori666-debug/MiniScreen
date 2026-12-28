@@ -20,7 +20,7 @@ public sealed class SteamDownloads
     private readonly Dictionary<string, (long Done, DateTime Moved)> _seen = new();
     private readonly Queue<(DateTime At, long Done)> _trail = new();
     private string _current = "";
-    private Game? _finished;
+    private Game? _finished, _last;
     private DateTime _finishedAt;
 
     private static string Value(string text, string key) =>
@@ -67,7 +67,8 @@ public sealed class SteamDownloads
             // «Движется» — байты выросли недавно или Steam сам пишет, что качает.
             var moved = !_seen.TryGetValue(game.Id, out var old) ? DateTime.MinValue : game.Done > old.Done ? now : old.Moved;
             _seen[game.Id] = (game.Done, moved);
-            if (game.Id == _current && game.Total > 0 && game.Done >= game.Total) (_finished, _finishedAt, _current) = (game, now, "");
+            // Закончив, Steam может обнулить счётчики и оставить только «установлена» (4): берём прежний размер.
+            if (game.Id == _current && (game.Total > 0 && game.Done >= game.Total || game.Flags == 4)) (_finished, _finishedAt, _current) = (_last, now, "");
             if (game.Total <= 0 || game.Done >= game.Total || (game.Flags & Paused) != 0) continue;
             if ((game.Flags & Downloading) == 0 && now - moved > TimeSpan.FromMinutes(2)) continue;
             if (active is null || moved > best || moved == best && game.Id == _current) (active, best) = (game, moved);
@@ -82,6 +83,7 @@ public sealed class SteamDownloads
         }
         if (active.Id != _current) { _trail.Clear(); _current = active.Id; }
         _finished = null;
+        _last = active;
         if (_trail.Count == 0 || _trail.Last().Done != active.Done) _trail.Enqueue((now, active.Done));
         while (_trail.Count > 2 && now - _trail.Peek().At > TimeSpan.FromSeconds(30)) _trail.Dequeue();
         data["steam.state"] = "loading";

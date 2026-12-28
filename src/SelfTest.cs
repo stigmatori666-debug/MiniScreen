@@ -426,9 +426,13 @@ public static class SelfTest
             var going = At(12, first.Done + (600L << 20));
             var done = At(14, first.Total);
             var later = At(100, first.Total);
+            var reset = new Dictionary<string, object>();
+            steam.Read(new[] { first with { Id = "8" } }, now.AddSeconds(200), new Dictionary<string, object>());
+            steam.Read(new[] { first with { Id = "8", Done = first.Done + 5 } }, now.AddSeconds(202), new Dictionary<string, object>());
+            steam.Read(new[] { first with { Id = "8", Done = 0, Total = 0, Flags = 4 } }, now.AddSeconds(204), reset);
             return first is { Name: "Игра", Total: 10737418240 } && still.Count == 0 && going["steam.state"] is "loading"
                    && going["steam.speed"] is float v && Math.Abs(v - 50) < 0.1f && going.ContainsKey("steam.eta")
-                   && done["steam.state"] is "done" && later.Count == 0;
+                   && done["steam.state"] is "done" && later.Count == 0 && reset["steam.state"] is "done" && reset["steam.total"] is 10f;
         });
         Check("голосовые фразы превращаются в действия", () =>
         {
