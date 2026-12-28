@@ -482,7 +482,7 @@ public static class SelfTest
         {
             var clock = new WidgetConfig { Type = "value", X = 11, Y = 0, W = 546, H = 228 };
             clock.Options["data"] = JsonSerializer.SerializeToElement("time");
-            clock.Options["size"] = JsonSerializer.SerializeToElement(157);
+            clock.Options["size"] = JsonSerializer.SerializeToElement(120); // с настоящим шрифтом 157 уже шире самого элемента
             var box = engine.Ink(new Layout { Widgets = new() { clock } })[0];
             return box is { } r && r.Height < clock.H && r.Width < clock.W;
         });

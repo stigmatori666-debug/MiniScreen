@@ -48,7 +48,7 @@ internal static class Art
 
     /// <summary>Буквы Inter: ширина и контур, единица — тысячная доля размера.</summary>
     private static readonly Lazy<Dictionary<(string Weight, char Letter), (int Width, string[] Parts)>> Letters = new(() =>
-        Encoding.ASCII.GetString(Bytes("letters.txt")).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.Split('|'))
+        Encoding.ASCII.GetString(Bytes("letters.txt")).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(line => line.Split('|'))
             .ToDictionary(f => (f[0], (char)int.Parse(f[1])), f => (int.Parse(f[2]), f[3].Split(',', StringSplitOptions.RemoveEmptyEntries))));
 
     /// <summary>Контур надписи: x — левый край, y — линия, на которой стоят буквы.</summary>
