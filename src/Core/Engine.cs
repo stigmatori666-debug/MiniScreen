@@ -169,6 +169,48 @@ public sealed class Engine : IDisposable
         return bitmap;
     }
 
+    /// <summary>Где на самом деле виден текст элемента (цифры, надписи): по этому редактор рисует рамку.
+    /// null — у элемента рамка по его прямоугольнику.</summary>
+    public IReadOnlyList<Rectangle?> Ink(Layout layout)
+    {
+        var data = Data;
+        var history = _history.Snapshot();
+        return layout.Widgets.Select(config =>
+        {
+            if (config.Type is not ("value" or "text") || !Widgets.TryGetValue(config.Type, out var widget)) return null;
+            using var bitmap = new Bitmap(layout.Width, layout.Height, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(bitmap))
+            {
+                g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                try { widget.Draw(g, config, new Frame(data, Root, history, 0, false)); }
+                catch (Exception e) when (e is ArgumentException or FormatException) { return (Rectangle?)null; }
+            }
+            return Opaque(bitmap);
+        }).ToList();
+    }
+
+    private static Rectangle? Opaque(Bitmap bitmap)
+    {
+        var bits = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            var row = new int[bitmap.Width];
+            var (left, top, right, bottom) = (bitmap.Width, bitmap.Height, -1, -1);
+            for (var y = 0; y < bitmap.Height; y++)
+            {
+                System.Runtime.InteropServices.Marshal.Copy(bits.Scan0 + y * bits.Stride, row, 0, row.Length);
+                for (var x = 0; x < row.Length; x++)
+                {
+                    if ((uint)row[x] >> 24 < 24) continue;
+                    (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
+                }
+            }
+            // Небольшое поле, чтобы рамка не касалась букв.
+            return right < 0 ? null : Rectangle.FromLTRB(left - 4, top - 4, right + 5, bottom + 5);
+        }
+        finally { bitmap.UnlockBits(bits); }
+    }
+
     /// <summary>Полоски и графики темы, которые двигает сам экран. null — во время тревоги всё рисует компьютер:
     /// плашка должна лежать поверх.</summary>
     public IReadOnlyList<ScreenItem>? Moving(Layout layout)

@@ -221,6 +221,9 @@ app.MapGet("/api/widgets", () => Results.Json(engine.Widgets.Values.Select(w => 
 }), Engine.Json));
 app.MapGet("/api/data", () => Results.Json(engine.Data));
 
+app.MapGet("/api/bounds", (string? id) => Results.Json(engine.Ink(Get(id))
+    .Select(r => r is { } a ? new { a.X, a.Y, W = a.Width, H = a.Height } : null), Engine.Json));
+
 app.MapGet("/api/images", () => Results.Json(Directory.Exists(images)
     ? Directory.GetFiles(images).Select(Path.GetFileName).ToArray()
     : Array.Empty<string?>()));
@@ -423,12 +426,87 @@ app.MapPost("/api/update", async (HttpRequest request) =>
 });
 app.MapGet("/api/health", () => Results.Json(watchdog.Current, Engine.Json));
 
+// Клавиши нампада и голосовые команды: действия у них общие.
+var darkened = false;
+void Act(string action)
+{
+    try
+    {
+        if (action == "next") switcher.Skip();
+        else if (action == "light")
+        {
+            darkened = !darkened;
+            screen.SetBrightness(darkened ? 0 : settings.Brightness);
+        }
+        else if (action == "secret") engine.SetMessage(settings.SecretText);
+        else if (action.StartsWith("theme:"))
+        {
+            var id = action[6..];
+            engine.Layouts.Get(id);
+            if (settings.PcThemes) switcher.Show(id);
+            else if (screen.Themes.FirstOrDefault(t => t.EndsWith($"/{ScreenLink.Slot(LayoutStore.ScreenName(id))}.Theme")) is { } path)
+            { screen.SelectTheme(path); switcher.Chosen(path); }
+        }
+    }
+    catch (Exception e) { Console.Error.WriteLine($"Команда {action}: {e.Message}"); }
+}
+Tray? icon = null;
+IReadOnlyList<string> busyKeys = Array.Empty<string>();
+void ApplyKeys() => busyKeys = icon?.SetHotkeys(settings.KeysOn ? settings.Keys : new(), Act) ?? busyKeys;
+
+var voiceKeys = new[] { ("RightCtrl", "Правый Ctrl"), ("ScrollLock", "Scroll Lock"), ("Pause", "Pause"), ("Num0", "Нампад 0") };
+object ControlState() => new
+{
+    settings.KeysOn, settings.Keys, settings.VoiceMode, settings.VoiceKey, settings.SecretWord, settings.SecretText, Busy = busyKeys,
+    VoiceKeys = voiceKeys.Select(k => new { Value = k.Item1, Title = k.Item2 }),
+};
+app.MapGet("/api/control", () => Results.Json(ControlState(), Engine.Json));
+app.MapPost("/api/control", async (HttpRequest request) =>
+{
+    var body = await Body<ControlChange>(request);
+    if (body.Keys is { } keys)
+    {
+        if (keys.Any(k => !Hotkeys.Codes.ContainsKey(k.Key) || k.Value is null || k.Value.Length > 40))
+            throw new ArgumentException("Недопустимая клавиша");
+        settings.Keys = keys;
+    }
+    if (body.KeysOn is { } on) settings.KeysOn = on;
+    if (body.VoiceMode is { } mode)
+        settings.VoiceMode = mode is "off" or "key" or "always" ? mode : throw new ArgumentException("Нет такого режима");
+    if (body.VoiceKey is { } key)
+        settings.VoiceKey = voiceKeys.Any(k => k.Item1 == key) ? key : throw new ArgumentException("Нет такой клавиши");
+    if (body.SecretWord is { Length: <= 40 } word) settings.SecretWord = word.Trim();
+    if (body.SecretText is { Length: <= 80 } text) settings.SecretText = text.Trim();
+    settings.Save();
+    if (body.Keys is not null || body.KeysOn is not null) ApplyKeys();
+    return Results.Json(ControlState(), Engine.Json);
+});
+// Проверка команды текстом (позже сюда же придёт распознанная речь).
+app.MapPost("/api/voice", async (HttpRequest request) =>
+{
+    var body = await Body<MessageBody>(request);
+    var themes = engine.Layouts.All.Select(l => (l.Id, l.Layout.Title)).ToList();
+    var action = VoiceCommands.Parse(body.Text ?? "", themes, settings.SecretWord);
+    if (action is not null) Act(action);
+    var understood = action switch
+    {
+        null => "",
+        "next" => "следующая тема",
+        "light" => "подсветка вкл/выкл",
+        "secret" => "секретное слово",
+        _ => "тема «" + engine.Layouts.Get(action[6..]).Title + "»",
+    };
+    return Results.Json(new { understood }, Engine.Json);
+});
+
 app.Start(); // если порт занят, упадём здесь, до значка в трее
 using (var tray = new Tray(root, new TrayActions(
     Url, Path.Combine(home, "data", "window"), () => screen.Connected, () => Connect(!screen.Connected), switcher.Skip,
     () => settings.StartInTray, value => { settings.StartInTray = value; settings.Save(); },
     () => app.Lifetime.StopApplication())))
 {
+    icon = tray;
+    ApplyKeys();
     Console.WriteLine($"Мини-PC Монитор: {Url}");
     if (!args.Contains("--tray") && !args.Contains("--no-browser") && !settings.StartInTray) tray.Open();
     var waiting = ThreadPool.RegisterWaitForSingleObject(openSignal, (_, _) => tray.Open(), null, Timeout.Infinite, false);
@@ -442,4 +520,5 @@ return 0;
 
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
+internal sealed record ControlChange(bool? KeysOn, Dictionary<string, string>? Keys, string? VoiceMode, string? VoiceKey, string? SecretWord, string? SecretText);
 internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate);

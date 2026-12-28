@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -28,6 +29,17 @@ public sealed class Tray : IDisposable
 
     /// <summary>Открывает окно программы; можно звать из любого потока.</summary>
     public void Open() => _ui?.Post(_ => _open?.Invoke(), null);
+
+    private Hotkeys? _hotkeys;
+
+    /// <summary>Назначает клавиши нампада; возвращает занятые другой программой. Можно звать из любого потока.</summary>
+    public IReadOnlyList<string> SetHotkeys(IReadOnlyDictionary<string, string> keys, Action<string> run)
+    {
+        IReadOnlyList<string> busy = Array.Empty<string>();
+        // Горячие клавиши принадлежат потоку, который их назначил: это поток значка с очередью сообщений.
+        _ui?.Send(_ => busy = (_hotkeys ??= new Hotkeys(run)).Set(keys), null);
+        return busy;
+    }
 
     public Tray(string root, TrayActions actions)
     {

@@ -312,6 +312,25 @@ public static class SelfTest
                    && rate.Limit(0, 10, 6) == FrameRate.Busy && rate.Limit(0, 10, 17) == 0;
         });
 
+        Check("голосовые фразы превращаются в действия", () =>
+        {
+            var themes = new[] { ("main", "Основная"), ("cpu", "Процессор"), ("all", "Процессор и видеокарта") };
+            return VoiceCommands.Parse("Следующая тема", themes) == "next"
+                   && VoiceCommands.Parse("покажи процессор", themes) == "theme:cpu"
+                   && VoiceCommands.Parse("процессор и видеокарта", themes) == "theme:all"
+                   && VoiceCommands.Parse("выключи подсветку", themes) == "light"
+                   && VoiceCommands.Parse("ну абракадабра", themes, "абракадабра") == "secret"
+                   && VoiceCommands.Parse("привет", themes) is null;
+        });
+        Check("рамка часов идёт по цифрам, а не по всему элементу", () =>
+        {
+            var clock = new WidgetConfig { Type = "value", X = 11, Y = 0, W = 546, H = 228 };
+            clock.Options["data"] = JsonSerializer.SerializeToElement("time");
+            clock.Options["size"] = JsonSerializer.SerializeToElement(157);
+            var box = engine.Ink(new Layout { Widgets = new() { clock } })[0];
+            return box is { } r && r.Height < clock.H && r.Width < clock.W;
+        });
+
         Console.WriteLine(failed == 0 ? "Все проверки прошли" : $"Не прошло: {failed}");
         return failed == 0 ? 0 : 1;
     }

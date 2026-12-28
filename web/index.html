@@ -7,19 +7,112 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<nav id="nav">
+  <div class="logo" title="Мини-PC Монитор"></div>
+  <button data-page="editor" class="on"><i>▦</i>Экран</button>
+  <button data-page="themes"><i>◫</i>Темы</button>
+  <button data-page="show"><i>↻</i>Показ</button>
+  <button data-page="video"><i>▶</i>Видео</button>
+  <button data-page="control"><i>⌨</i>Клавиши и голос</button>
+  <button data-page="settings"><i>⚙</i>Настройки</button>
+</nav>
+
 <header>
-  <h1>Мини-PC Монитор</h1>
-  <span id="screenStatus" role="status"></span>
   <button id="connect">Подключить экран</button>
-  <select id="screenTheme" aria-label="Тема на экране" hidden></select>
-  <label id="lightRow" hidden>Яркость <input id="light" type="range" min="5" max="100" value="11"></label>
+  <span id="screenStatus" role="status"></span>
+  <span id="error" role="alert"></span>
+  <label id="lightRow" hidden>Яркость <input id="light" type="range" min="5" max="100" value="30"></label>
   <button id="upload" class="primary" hidden>Отправить на экран</button>
 </header>
+
 <main>
-  <section id="left">
-    <div id="stage"><img id="frame" alt="Предпросмотр экрана" draggable="false"></div>
-    <p class="hint">Тяните элемент, чтобы передвинуть (карточка едет со всем содержимым, с Alt — одна); точки по краям меняют размер. Края и середины прилипают друг к другу (Ctrl — без прилипания), Shift — строго по прямой, Esc — отмена. Стрелки двигают на 1 точку (с Shift на 10), Delete удаляет, Ctrl+Z отменяет.</p>
-    <section id="live" class="panel" hidden>
+  <section class="page on" id="page-editor">
+    <div class="work">
+      <div class="toolbar">
+        <select id="layoutSelect" aria-label="Тема"></select>
+        <input id="layoutTitle" maxlength="60" aria-label="Название темы">
+        <button id="layoutCopy">Копия</button>
+        <button id="layoutDelete">Удалить тему</button>
+        <button id="undo" disabled>↶ Отменить</button>
+      </div>
+      <div id="fit"><div id="stage"><img id="frame" alt="Предпросмотр экрана" draggable="false">
+        <div id="quick" hidden><button id="quickRemove" class="danger">🗑 Убрать</button></div>
+      </div></div>
+      <div id="onScreen">
+        <div class="head"><b>Сейчас на экране</b><span class="hint">✕ убирает с экрана</span>
+          <span class="pager" id="onPager"></span></div>
+        <div id="onList" class="chips"></div>
+      </div>
+    </div>
+    <aside class="card">
+      <div id="addPane">
+        <h2>Добавить на экран</h2>
+        <div class="tabs" id="addTabs"></div>
+        <div id="blocks"></div>
+        <div id="paletteLive" class="tiles" hidden></div>
+        <div id="paletteStatic" class="tiles" hidden></div>
+        <p class="hint">Щёлкните или перетащите на экран. Чтобы настроить или убрать элемент, щёлкните по нему.</p>
+      </div>
+      <div id="propsPane" hidden>
+        <div class="row between"><h2 id="propsTitle">Настройки</h2><button id="propsClose" title="Готово">✓ Готово</button></div>
+        <div id="props"></div>
+      </div>
+    </aside>
+  </section>
+
+  <section class="page" id="page-themes">
+    <div class="row between"><h1>Темы</h1><span class="pager" id="themePager"></span></div>
+    <div id="themeGrid"></div>
+    <div class="row">
+      <span class="hint">Щёлкните по картинке, чтобы редактировать. Галочка — тема участвует в карусели.</span>
+      <select id="screenTheme" aria-label="Тема самого экрана" hidden></select>
+    </div>
+    <input id="carouselIn" type="checkbox" hidden>
+  </section>
+
+  <section class="page" id="page-show">
+    <h1>Показ</h1>
+    <div class="cols">
+      <div class="card">
+        <h2>Карусель</h2>
+        <label class="field">Менять темы
+          <select id="carouselSeconds">
+            <option value="0">не менять</option>
+            <option value="5">каждые 5 секунд</option>
+            <option value="15">каждые 15 секунд</option>
+            <option value="30">каждые 30 секунд</option>
+            <option value="60">каждую минуту</option>
+            <option value="300">каждые 5 минут</option>
+          </select>
+        </label>
+        <button id="carouselNext" type="button">Следующая тема</button>
+        <p class="hint">Какие темы участвуют, отмечается на странице «Темы».</p>
+      </div>
+      <div class="card">
+        <h2>Эта тема по расписанию</h2>
+        <p class="hint" id="autoName"></p>
+        <div id="auto">
+          <label class="field">С <input id="autoFrom" type="time"></label>
+          <label class="field">До <input id="autoTo" type="time"></label>
+          <label class="field">Пока запущена программа <input id="autoApp" placeholder="например game.exe"></label>
+        </div>
+      </div>
+    </div>
+    <div class="row between">
+      <h2>Сцены</h2>
+      <div class="row">
+        <span class="pager" id="scenePager"></span>
+        <button id="sceneAdd" type="button">+ Сцена</button>
+        <button id="sceneNight" type="button">+ Ночь</button>
+        <button id="sceneGame" type="button">+ Игра</button>
+      </div>
+    </div>
+    <div id="scenes"></div>
+  </section>
+
+  <section class="page" id="page-video">
+    <h1>Видео и сообщения</h1>
+    <div class="card" id="live" hidden>
       <h2>Живая картинка <span id="liveStatus" class="hint" role="status"></span></h2>
       <form id="liveForm" class="row">
         <select id="liveSource" aria-label="Что показывать"></select>
@@ -28,7 +121,7 @@
         <button id="liveStart" class="primary">Показать</button>
         <button id="liveStop" type="button">Стоп</button>
         <button id="liveColor" type="button">Настроить цвет</button>
-        <label title="Меньше кадров — меньше нагрузка на компьютер. Одинаковые кадры не отправляются никогда.">Кадров в секунду
+        <label title="Меньше кадров — меньше нагрузка на компьютер">Кадров в секунду
           <select id="liveFps">
             <option value="0">авто</option>
             <option value="40">до 40</option>
@@ -41,93 +134,83 @@
         <p class="hint">Посмотрите на мини-экран с метра, прищурившись. Какой прямоугольник сливается с полосками?</p>
         <div class="row"></div>
       </div>
-    </section>
-    <form id="messageForm" class="row">
-      <input id="message" maxlength="120" placeholder="Сообщение на экран" aria-label="Сообщение на экран">
-      <button>Показать</button>
-    </form>
+    </div>
+    <p class="hint" id="liveOff">Живая картинка появится, когда экран подключён.</p>
+    <div class="card">
+      <h2>Сообщение на экран</h2>
+      <form id="messageForm" class="row">
+        <input id="message" maxlength="120" placeholder="Текст сообщения" aria-label="Сообщение на экран">
+        <button class="primary">Показать</button>
+      </form>
+    </div>
   </section>
-  <aside>
-    <details>
-      <summary>Программа</summary>
-      <label class="check"><input id="autostart" type="checkbox"> Запускать с Windows</label>
-      <label class="check"><input id="startInTray" type="checkbox"> Запускаться в трее, без окна</label>
-      <p class="hint">Закрытое окно браузера экрану не мешает: программа работает у часов.</p>
-      <label class="check"><input id="remote" type="checkbox"> Пульт с телефона (домашняя сеть Wi-Fi)</label>
-      <p id="remoteLink" class="hint"></p>
-      <label class="check">Город для погоды <input id="city" maxlength="60" placeholder="не показывать"></label>
-      <p id="health" class="hint" role="status"></p>
-      <p id="version" class="hint" role="status"></p>
-      <div class="row">
-        <button id="updateCheck" type="button">Проверить обновления</button>
-        <button id="updateInstall" type="button" class="primary" hidden>Обновить</button>
-        <button id="updateRollback" type="button" hidden>Вернуть прошлую версию</button>
+
+  <section class="page" id="page-control">
+    <h1>Клавиши и голос</h1>
+    <div class="cols">
+      <div class="card">
+        <div class="row between"><h2>Клавиши нампада</h2><label class="switch"><input id="keysOn" type="checkbox"><span></span></label></div>
+        <p class="hint">Щёлкните по клавише и выберите, что она делает. Работает при включённом NumLock.</p>
+        <div id="numpad"></div>
+        <label class="field" id="keyRow" hidden><span id="keyName"></span><select id="keyAction"></select></label>
       </div>
-    </details>
-    <details>
-      <summary>Карусель</summary>
-      <label class="check">Менять темы
-        <select id="carouselSeconds">
-          <option value="0">не менять</option>
-          <option value="5">каждые 5 секунд</option>
-          <option value="15">каждые 15 секунд</option>
-          <option value="30">каждые 30 секунд</option>
-          <option value="60">каждую минуту</option>
-          <option value="300">каждые 5 минут</option>
-        </select>
-      </label>
-      <label class="check"><input id="carouselIn" type="checkbox"> Выбранная тема участвует</label>
-      <div class="row"><button id="carouselNext" type="button">Следующая тема</button></div>
-      <label class="check"><input id="pcThemes" type="checkbox"> Темы рисует компьютер (переключаются без паузы)</label>
-      <label class="check"><input id="slide" type="checkbox"> Перелистывать темы вбок</label>
-      <label class="check"><input id="animate" type="checkbox"> Анимации: живой фон и плавные цифры</label>
-      <label>Тревога: процессор от <input id="cpuAlert" type="number" min="0" max="120"> °C</label>
-      <label>Тревога: видеокарта от <input id="gpuAlert" type="number" min="0" max="120"> °C (0 — выключить)</label>
-      <p class="hint">Без галочки тему показывает сам экран: компьютер отдыхает, но смена занимает 10–15 секунд, и крутятся только отправленные темы.</p>
-    </details>
-    <details>
-      <summary>Сцены и расписание</summary>
-      <p class="hint">Сцена включается по часам или пока запущена программа: листает выбранные темы и ставит яркость. Программа важнее часов.</p>
-      <div id="scenes"></div>
-      <div class="row">
-        <button id="sceneAdd" type="button">Добавить сцену</button>
-        <button id="sceneNight" type="button">Ночной режим</button>
-        <button id="sceneGame" type="button">Игра</button>
+      <div class="card">
+        <h2>Голосовое управление</h2>
+        <label class="field">Когда слушать
+          <select id="voiceMode">
+            <option value="off">выключено</option>
+            <option value="key">пока зажата клавиша</option>
+            <option value="always">постоянно</option>
+          </select>
+        </label>
+        <label class="field" id="voiceKeyRow">Клавиша <select id="voiceKey"></select></label>
+        <label class="field">Секретное слово <input id="secretWord" maxlength="40"></label>
+        <label class="field">Что показать <input id="secretText" maxlength="80"></label>
+        <label class="field">Проверить фразу <input id="voiceTry" maxlength="80" placeholder="например: следующая тема"></label>
+        <p class="hint" id="voiceHeard"></p>
+        <p class="hint">Распознавание речи ещё не подключено: оно ставится дома, с вашего согласия.</p>
       </div>
-    </details>
-    <h2>Тема</h2>
-    <div class="row">
-      <select id="layoutSelect" aria-label="Тема"></select>
-      <button id="layoutCopy">Копия</button>
-      <button id="layoutDelete">Удалить</button>
     </div>
-    <input id="layoutTitle" maxlength="60" aria-label="Название темы">
-    <details>
-      <summary>Показывать автоматически</summary>
-      <div id="auto">
-        <label><span>С</span><input id="autoFrom" type="time"></label>
-        <label><span>До</span><input id="autoTo" type="time"></label>
-        <label><span>Пока запущена программа</span><input id="autoApp" placeholder="например game.exe"></label>
+  </section>
+
+  <section class="page" id="page-settings">
+    <h1>Настройки</h1>
+    <div class="cols three">
+      <div class="card">
+        <h2>Программа</h2>
+        <label class="check"><input id="autostart" type="checkbox"> Запускать с Windows</label>
+        <label class="check"><input id="startInTray" type="checkbox"> Запускаться без окна</label>
+        <label class="check"><input id="remote" type="checkbox"> Пульт с телефона (Wi-Fi)</label>
+        <p id="remoteLink" class="hint"></p>
+        <label class="field">Город для погоды <input id="city" maxlength="60" placeholder="не показывать"></label>
       </div>
-      <p class="hint">Тему сначала отправьте на экран. Переключает программа, пока она запущена.</p>
-    </details>
-    <h2>Показатели</h2>
-    <p class="hint">Перетащите на экран или щёлкните. Потом «Отправить на экран».</p>
-    <div id="blocks"></div>
-    <h2>Добавить</h2>
-    <p class="hint">Обновляется на экране</p>
-    <div id="paletteLive" class="row"></div>
-    <p class="hint">Фон (рисуется один раз при отправке)</p>
-    <div id="paletteStatic" class="row"></div>
-    <h2 id="propsTitle">Настройки</h2>
-    <div id="props"><p class="hint">Щёлкните по элементу на экране.</p></div>
-    <div class="row">
-      <button id="undo" disabled>Отменить</button>
+      <div class="card">
+        <h2>Картинка</h2>
+        <label class="check"><input id="pcThemes" type="checkbox"> Темы рисует компьютер</label>
+        <p class="hint">Без галочки тему показывает сам экран: смена занимает 10–15 секунд.</p>
+        <label class="check"><input id="slide" type="checkbox"> Перелистывать темы вбок</label>
+        <label class="check"><input id="animate" type="checkbox"> Живой фон и плавные цифры</label>
+        <h2>Тревога о перегреве</h2>
+        <label class="field">Процессор от, °C <input id="cpuAlert" type="number" min="0" max="120"></label>
+        <label class="field">Видеокарта от, °C <input id="gpuAlert" type="number" min="0" max="120"></label>
+        <p class="hint">0 — выключить.</p>
+      </div>
+      <div class="card">
+        <h2>Обновления</h2>
+        <p id="version" class="hint" role="status"></p>
+        <div class="row">
+          <button id="updateCheck" type="button">Проверить</button>
+          <button id="updateInstall" type="button" class="primary" hidden>Обновить</button>
+          <button id="updateRollback" type="button" hidden>Вернуть прошлую</button>
+        </div>
+        <p id="health" class="hint" role="status"></p>
+      </div>
     </div>
-    <div id="error" role="alert"></div>
-  </aside>
+  </section>
 </main>
+<div id="toast" hidden></div>
 <script src="app.js"></script>
 <script src="blocks.js"></script>
+<script src="ui.js"></script>
 </body>
 </html>

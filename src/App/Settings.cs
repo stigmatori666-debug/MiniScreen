@@ -57,6 +57,18 @@ public sealed class Settings
     /// <summary>Когда сторож перезапускал программу в последний раз.</summary>
     public DateTime LastRestart { get; set; }
 
+    /// <summary>Клавиши нампада: имя клавиши → что сделать (next, light, theme:имя).</summary>
+    public bool KeysOn { get; set; }
+    public System.Collections.Generic.Dictionary<string, string> Keys { get; set; } = new();
+
+    /// <summary>Голос: off, key (пока зажата клавиша), always.</summary>
+    public string VoiceMode { get; set; } = "off";
+    public string VoiceKey { get; set; } = "RightCtrl";
+
+    /// <summary>Секретное слово и что по нему показать; задаются только у пользователя, не в коде.</summary>
+    public string SecretWord { get; set; } = "";
+    public string SecretText { get; set; } = "";
+
     private string _path = "";
     private readonly object _lock = new();
 
