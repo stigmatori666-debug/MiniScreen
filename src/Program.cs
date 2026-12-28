@@ -578,6 +578,9 @@ game.Ended += (info, stats, before, frames) =>
 engine.Enrich = game.Update;
 engine.Enriched = game.Flush;
 
+// Показ прогрева для глаз: POST /api/demo?seconds=90, seconds=0 останавливает.
+app.MapPost("/api/demo", (int seconds) => { engine.Demo(seconds); return Results.Ok(); });
+
 // ── раздел «Оформление» ──
 app.MapGet("/api/gallery", () =>
 {

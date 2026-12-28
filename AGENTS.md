@@ -41,6 +41,7 @@
 | `POST /api/layout?id=имя` | сохранить тему; тело как в файле темы |
 | `POST /api/claude` `{"session":"имя","state":"working","task":"Собираю программу","step":2,"total":5}` | показать на «Экране Claude», чем вы заняты; `state`: `working`, `waiting` (нужен ответ), `done`, `gone` |
 | `POST /api/claude/hook`, `/api/claude/status` | сюда сами пишут хуки и строка состояния Claude Code; подключаются кнопкой в «Настройках» (`src/App/ClaudeLink.cs`) |
+| `POST /api/demo?seconds=90` | показ прогрева: ненастоящие температуры растут с 34 до 84 °C, железо не нагружается; `seconds=0` останавливает (`Engine.Demo`) |
 | `GET /api/widgets`, `GET /api/data` | все элементы с настройками, текущие показания |
 
 ## Что добавлять

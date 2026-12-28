@@ -78,7 +78,42 @@ public sealed class Engine : IDisposable
 
     public T Output<T>() where T : IOutput => _outputs.OfType<T>().First();
 
-    public Dictionary<string, object> Data { get { lock (_lock) return new(_data); } }
+    public Dictionary<string, object> Data
+    {
+        get
+        {
+            Dictionary<string, object> data;
+            lock (_lock) data = new(_data);
+            if (_demo is { IsRunning: true } demo) Warm(data, demo.Elapsed.TotalSeconds);
+            return data;
+        }
+    }
+
+    // ── показ прогрева: ненастоящие температуры, чтобы посмотреть темы от холодной до горячей ──
+    private volatile System.Diagnostics.Stopwatch? _demo;
+    private double _demoSeconds;
+
+    /// <summary>Запускает показ на столько секунд; 0 останавливает. Железо не нагружается.</summary>
+    public void Demo(int seconds)
+    {
+        _demoSeconds = Math.Clamp(seconds, 0, 600);
+        _demo = seconds > 0 ? System.Diagnostics.Stopwatch.StartNew() : null;
+    }
+
+    // Начало холодное, потом ровный подъём и немного на самом горячем. Выше 84 градусов не идём:
+    // это ниже порога тревоги о перегреве.
+    private void Warm(Dictionary<string, object> data, double at)
+    {
+        if (at >= _demoSeconds) { _demo = null; return; }
+        var heat = (float)Math.Clamp((at / _demoSeconds - 0.1) / 0.7, 0, 1);
+        data["cpu.temp"] = 34 + 50 * heat;
+        data["gpu.temp"] = 32 + 50 * heat;
+        data["cpu.load"] = 4 + 94 * heat;
+        data["gpu.load"] = 3 + 96 * heat;
+        data["cpu.fan"] = 600 + 1300 * heat;
+        data["gpu.fan"] = 20 + 75 * heat;
+    }
+
 
     /// <summary>Текст для элементов «Сообщение» и «Строка Claude»; пустой убирает его.</summary>
     public void SetMessage(string text, bool claude = false)
