@@ -399,7 +399,8 @@ public static class SelfTest
             var helper = Tell("""{"hook_event_name":"PreToolUse","session_id":"h","agent_id":"a","tool_name":"Read","tool_input":{}}""");
             var gone = Tell("""{"hook_event_name":"SessionEnd","session_id":"h"}""");
             var (limits, line) = ClaudeHooks.Limits(System.Text.Json.JsonDocument.Parse("""{"rate_limits":{"five_hour":{"used_percentage":42,"resets_at":2000000000}}}""").RootElement);
-            return start is { State: "working", Task: "Почини кнопку" } && step is { Task: "Правлю", Step: 2, Total: 2 }
+            var service = Tell("""{"hook_event_name":"UserPromptSubmit","session_id":"w","prompt":"<wake reason=\"x\">служебное"}""");
+            return service is { Task: "" } && start is { State: "working", Task: "Почини кнопку" } && step is { Task: "Правлю", Step: 2, Total: 2 }
                    && ask is { State: "waiting", Task: "Разрешить: Собрать программу" } && after is { State: "working", Task: "Правлю" }
                    && end is { State: "done", Task: "Готово. Кнопка работает" } && helper is null && gone is { State: "gone" }
                    && limits is { Limit5: 42 } && line == "5 ч 42%";

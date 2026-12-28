@@ -59,7 +59,9 @@ public static class ClaudeHooks
             switch (kind)
             {
                 case "UserPromptSubmit":
-                    s.Task = Line(Get(e, "prompt"));
+                    // Служебная обёртка в угловых скобках вместо слов человека: показывать её незачем.
+                    var prompt = Get(e, "prompt").TrimStart();
+                    s.Task = prompt.StartsWith('<') ? "" : Line(prompt);
                     if (s.Steps.Values.All(x => x.Done)) s.Steps.Clear();
                     return Tell("working");
 
