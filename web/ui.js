@@ -18,6 +18,48 @@
   }
   window.pager = pager;
 
+  // ── оживление ──
+  // Волна от щелчка.
+  addEventListener('pointerdown', e => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    const r = b.getBoundingClientRect(), size = 2 * Math.max(r.width, r.height);
+    const wave = make('em', {className: 'wave'});
+    Object.assign(wave.style, {width: size + 'px', height: size + 'px', left: e.clientX - r.left - size/2 + 'px', top: e.clientY - r.top - size/2 + 'px'});
+    b.append(wave);
+    wave.onanimationend = () => wave.remove();
+  });
+  // Появление по очереди.
+  window.cascade = nodes => [...nodes].forEach((n, i) => n.animate(
+    [{opacity:0, transform:'translateY(14px) scale(.96)'}, {opacity:1, transform:'none'}],
+    {duration:320, delay:i*35, easing:'cubic-bezier(.2,.9,.3,1.2)', fill:'backwards'}));
+  // Убранный элемент растворяется на месте, и его можно вернуть одним щелчком.
+  let toastTimer;
+  window.onRemove = indexes => {
+    for (const n of indexes) {
+      const ghost = make('div', {className: 'ghost'});
+      place(ghost, shown(n));
+      $('stage').append(ghost);
+      ghost.onanimationend = () => ghost.remove();
+    }
+    const toast = $('toast');
+    $('toastText').textContent = 'Убрано с экрана';
+    toast.hidden = true; void toast.offsetWidth; toast.hidden = false; // полоска времени начинается заново
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.hidden = true, 5000);
+  };
+  $('toastUndo').onclick = () => { $('toast').hidden = true; undo(); };
+  window.done = button => {
+    button.classList.add('done');
+    setTimeout(() => button.classList.remove('done'), 1600);
+  };
+  function mark() {
+    const on = document.querySelector('#nav button.on');
+    Object.assign($('navMark').style, {top: on.offsetTop + 'px', height: on.offsetHeight + 'px'});
+  }
+  addEventListener('resize', mark);
+  mark();
+
   // ── разделы ──
   function open(name) {
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.page === name));
@@ -25,6 +67,8 @@
     if (name === 'themes') themes().catch(fail);
     if (name === 'control') control().catch(fail);
     if (name === 'editor') onScreen();
+    mark();
+    if (name !== 'themes') cascade(document.querySelectorAll(`#page-${name} .card`));
   }
   document.querySelectorAll('#nav button').forEach(b => b.onclick = () => open(b.dataset.page));
 
@@ -107,6 +151,7 @@
         onclick: () => openTheme(t.id).then(() => open('editor')).catch(fail)});
       return make('div', {className: 'theme' + (t.id === current ? ' shown' : '')}, img, make('label', {}, check, t.title));
     }));
+    cascade($('themeGrid').children);
     pager($('themePager'), themePage, pages, p => { themePage = p; themes().catch(fail); });
   }
 

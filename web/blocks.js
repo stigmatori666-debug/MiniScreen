@@ -50,13 +50,25 @@ function addBlock([label, data, bar], color, x, y) {
     panes.push([title === 'Память и диски' ? 'Память' : title, row]);
   }
   panes.push(['Фигуры', document.getElementById('paletteLive')], ['Фон', document.getElementById('paletteStatic')]);
-  const show = n => panes.forEach(([, pane], i) => { pane.hidden = i !== n; tabs.children[i].classList.toggle('on', i === n); });
+  const pill = document.createElement('span');
+  pill.className = 'pill';
+  const show = n => {
+    panes.forEach(([, pane], i) => { pane.hidden = i !== n; buttons[i].classList.toggle('on', i === n); });
+    // Подсветка переезжает на выбранную вкладку.
+    const b = buttons[n];
+    Object.assign(pill.style, {left: b.offsetLeft + 'px', top: b.offsetTop + 'px', width: b.offsetWidth + 'px', height: b.offsetHeight + 'px'});
+    cascade(panes[n][1].children);
+  };
+  const buttons = [];
   panes.forEach(([title], n) => {
     const tab = document.createElement('button');
     tab.type = 'button'; tab.textContent = title; tab.onclick = () => show(n);
     tabs.append(tab);
+    buttons.push(tab);
   });
-  show(0);
+  tabs.prepend(pill);
+  // ui.js подключается следом: первую вкладку открываем после него.
+  addEventListener('DOMContentLoaded', () => show(0));
   const stage = document.getElementById('stage');
   stage.ondragover = e => { if (dragged) e.preventDefault(); };
   stage.ondrop = e => {

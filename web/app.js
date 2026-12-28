@@ -338,6 +338,7 @@ function add(type) {
 }
 function remove() {
   if (selected < 0) return;
+  onRemove(company(selected));
   const group = layout.widgets[selected].options?.group;
   if (group) layout.widgets = layout.widgets.filter(w => w.options?.group !== group);
   else layout.widgets.splice(selected, 1);
@@ -372,6 +373,7 @@ document.addEventListener('keydown', e => {
 async function sendNow() {
   $('upload').disabled = true; $('screenStatus').textContent = 'Отправляю на экран…';
   await screenDo('upload', current);
+  if (!$('error').textContent) done($('upload'));
   $('upload').disabled = false;
 }
 
