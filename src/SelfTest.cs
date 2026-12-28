@@ -377,6 +377,27 @@ public static class SelfTest
             }
             finally { File.Delete(file); File.Delete(file + ".miniscreen-backup"); }
         });
+        Check("загрузка Steam: проценты, скорость, остаток и «Готово»", () =>
+        {
+            const string manifest = "\"AppState\" { \"appid\" \"7\" \"name\" \"Игра\" \"StateFlags\" \"1026\" \"BytesToDownload\" \"10737418240\" \"BytesDownloaded\" \"1073741824\" }";
+            var first = SteamDownloads.Parse(manifest)!;
+            var steam = new SteamDownloads();
+            var now = DateTime.UtcNow;
+            Dictionary<string, object> At(int second, long done)
+            {
+                var d = new Dictionary<string, object>();
+                steam.Read(new[] { first with { Done = done } }, now.AddSeconds(second), d);
+                return d;
+            }
+            var still = At(0, first.Done); // не растёт и Steam не говорит, что качает
+            At(2, first.Done + (100L << 20));
+            var going = At(12, first.Done + (600L << 20));
+            var done = At(14, first.Total);
+            var later = At(100, first.Total);
+            return first is { Name: "Игра", Total: 10737418240 } && still.Count == 0 && going["steam.state"] is "loading"
+                   && going["steam.speed"] is float v && Math.Abs(v - 50) < 0.1f && going.ContainsKey("steam.eta")
+                   && done["steam.state"] is "done" && later.Count == 0;
+        });
         Check("голосовые фразы превращаются в действия", () =>
         {
             var themes = new[] { ("main", "Основная"), ("cpu", "Процессор"), ("all", "Процессор и видеокарта") };

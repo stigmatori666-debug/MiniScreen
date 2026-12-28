@@ -162,7 +162,7 @@ public sealed class Engine : IDisposable
         // Как на экране: сначала весь фон, поверх него живые элементы.
         // Живой фон — поверх карточек (иначе их затемнение почти гасит его), но под цифрами.
         // У «пламени», «железа» и экрана Claude свой живой фон: пятна в цвет темы легли бы поверх него.
-        var moving = time > 0 && layout.Widgets.All(w => w.Type is not (MiniScreen.Widgets.Heat.Name or MiniScreen.Widgets.Hardware.Name or MiniScreen.Widgets.ClaudeScreen.Name));
+        var moving = time > 0 && layout.Widgets.All(w => w.Type is not (MiniScreen.Widgets.Heat.Name or MiniScreen.Widgets.Hardware.Name or MiniScreen.Widgets.ClaudeScreen.Name or MiniScreen.Widgets.SteamScreen.Name));
         foreach (var config in layout.Widgets.OrderBy(c => Widgets.GetValueOrDefault(c.Type) is ILiveWidget ? 1 : 0))
         {
             if (moving && Widgets.GetValueOrDefault(config.Type) is ILiveWidget) { Motion.Background(g, layout, time); moving = false; }

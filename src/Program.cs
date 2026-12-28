@@ -143,8 +143,15 @@ ApplyRemote();
 
 
 // Что рисовать сейчас: пока Claude занят, его экран; в игре не перебиваем (там своя картинка).
-string OnScreen() => settings.ClaudeAuto && engine.Data is var now && now.ContainsKey("claude.state") && !now.ContainsKey("game.fps")
-    && engine.Layouts.All.Any(l => l.Id == "claude") ? "claude" : switcher.Shown;
+string OnScreen()
+{
+    var now = engine.Data;
+    bool Has(string id) => engine.Layouts.All.Any(l => l.Id == id);
+    if (now.ContainsKey("game.fps")) return switcher.Shown;
+    if (settings.ClaudeAuto && now.ContainsKey("claude.state") && Has("claude")) return "claude";
+    if (settings.SteamAuto && now.ContainsKey("steam.state") && Has("steam")) return "steam";
+    return switcher.Shown;
+}
 screen.Pictures = source => source == ThemePicture.Source
     ? new ThemePicture(engine, OnScreen, () => settings.Slide, () => settings.Animate, () => settings.GameFrames)
     : new DesktopCapture(source);
@@ -387,7 +394,7 @@ app.MapPost("/api/live", async (HttpRequest request) =>
 object SettingsState() => new
 {
     Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect, settings.CarouselSeconds, settings.CarouselSkip, settings.LiveFps,
-    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness, settings.Remote, settings.City, settings.Animate, settings.GameFrames, settings.ClaudeAuto,
+    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness, settings.Remote, settings.City, settings.Animate, settings.GameFrames, settings.ClaudeAuto, settings.SteamAuto,
     RemoteLink = settings.Remote ? Remote.Link(settings.RemoteKey) : "",
 };
 app.MapGet("/api/settings", () => Results.Json(SettingsState(), Engine.Json));
@@ -417,6 +424,7 @@ app.MapPost("/api/settings", async (HttpRequest request) =>
     }
     if (body.Animate is { } animate) { settings.Animate = animate; settings.Save(); }
     if (body.ClaudeAuto is { } auto) { settings.ClaudeAuto = auto; settings.Save(); }
+    if (body.SteamAuto is { } steam) { settings.SteamAuto = steam; settings.Save(); }
     if (body.GameFrames is { } frames) { settings.GameFrames = frames is 0 or 30 ? frames : 15; settings.Save(); }
     if (body.Slide is { } slide) { settings.Slide = slide; settings.Save(); }
     if (body.CpuAlert is { } cpuAlert) { settings.CpuAlert = engine.CpuAlert = Math.Clamp(cpuAlert, 0, 120); settings.Save(); }
@@ -670,4 +678,4 @@ return 0;
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
 internal sealed record ControlChange(bool? KeysOn, Dictionary<string, string>? Keys, string? VoiceMode, string? VoiceKey, string? SecretWord, string? SecretText);
-internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, int? GameFrames, bool? ClaudeAuto);
+internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, int? GameFrames, bool? ClaudeAuto, bool? SteamAuto);
