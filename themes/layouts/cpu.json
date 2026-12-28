@@ -1,6 +1,6 @@
 {
-  "title": "\u041f\u0440\u043e\u0446\u0435\u0441\u0441\u043e\u0440",
-  "about": "\u041f\u0440\u043e\u0446\u0435\u0441\u0441\u043e\u0440 \u043a\u0440\u0443\u043f\u043d\u044b\u043c \u043f\u043b\u0430\u043d\u043e\u043c",
+  "title": "\u041F\u0440\u043E\u0446\u0435\u0441\u0441\u043E\u0440",
+  "about": "",
   "auto": {
     "from": "",
     "to": "",
@@ -18,19 +18,19 @@
       "w": 1008,
       "h": 584,
       "options": {
-        "label": "\u041f\u0420\u041e\u0426\u0415\u0421\u0421\u041e\u0420",
+        "label": "\u041F\u0420\u041E\u0426\u0415\u0421\u0421\u041E\u0420",
         "color": "#2dd4bf"
       }
     },
     {
       "type": "value",
-      "x": 40,
+      "x": 36,
       "y": 40,
-      "w": 520,
+      "w": 540,
       "h": 400,
       "options": {
         "data": "Cpu_Temp",
-        "size": 250,
+        "size": 260,
         "color": "#2dd4bf"
       }
     },
@@ -38,8 +38,8 @@
       "type": "bar",
       "x": 40,
       "y": 440,
-      "w": 520,
-      "h": 28,
+      "w": 540,
+      "h": 30,
       "options": {
         "data": "Cpu_Freq",
         "color": "#2dd4bf"
@@ -48,18 +48,30 @@
     {
       "type": "value",
       "x": 40,
-      "y": 478,
-      "w": 300,
-      "h": 128,
+      "y": 488,
+      "w": 200,
+      "h": 100,
       "options": {
         "data": "Cpu_Freq",
-        "size": 80,
+        "size": 68,
         "color": "#ffffff"
       }
     },
     {
+      "type": "graph",
+      "x": 236,
+      "y": 492,
+      "w": 344,
+      "h": 84,
+      "options": {
+        "data": "cpu.temp",
+        "color": "#2dd4bf",
+        "max": 100
+      }
+    },
+    {
       "type": "value",
-      "x": 720,
+      "x": 724,
       "y": 500,
       "w": 280,
       "h": 89,
@@ -71,120 +83,110 @@
     },
     {
       "type": "text",
-      "x": 600,
-      "y": 44,
-      "w": 380,
-      "h": 41,
+      "x": 610,
+      "y": 26,
+      "w": 390,
+      "h": 44,
       "options": {
-        "text": "\u0427\u0430\u0441\u0442\u043e\u0442\u0430, \u041c\u0413\u0446",
-        "size": 26,
-        "color": "#9fb3c0"
+        "text": "\u0427\u0430\u0441\u0442\u043E\u0442\u0430, \u041C\u0413\u0446",
+        "size": 28,
+        "color": "#2dd4bf"
       }
     },
     {
       "type": "value",
-      "x": 600,
-      "y": 56,
-      "w": 400,
+      "x": 610,
+      "y": 48,
+      "w": 390,
       "h": 100,
       "options": {
         "data": "Cpu_Clock",
-        "size": 62,
+        "size": 68,
         "color": "#ffffff"
       }
     },
     {
-      "type": "text",
-      "x": 600,
-      "y": 156,
-      "w": 380,
-      "h": 41,
+      "type": "value",
+      "x": 790,
+      "y": 72,
+      "w": 210,
+      "h": 64,
       "options": {
-        "text": "\u041c\u043e\u0449\u043d\u043e\u0441\u0442\u044c, \u0412\u0442",
-        "size": 26,
-        "color": "#9fb3c0"
+        "data": "Cpu_Boost",
+        "size": 40,
+        "color": "#2dd4bf"
+      }
+    },
+    {
+      "type": "text",
+      "x": 610,
+      "y": 146,
+      "w": 390,
+      "h": 44,
+      "options": {
+        "text": "\u041C\u043E\u0449\u043D\u043E\u0441\u0442\u044C, \u0412\u0442",
+        "size": 28,
+        "color": "#2dd4bf"
       }
     },
     {
       "type": "value",
-      "x": 600,
+      "x": 610,
       "y": 168,
-      "w": 400,
+      "w": 390,
       "h": 100,
       "options": {
         "data": "Cpu_Power",
-        "size": 62,
+        "size": 68,
         "color": "#ffffff"
       }
     },
     {
       "type": "text",
-      "x": 600,
-      "y": 268,
-      "w": 380,
-      "h": 41,
+      "x": 610,
+      "y": 266,
+      "w": 390,
+      "h": 44,
       "options": {
-        "text": "\u0412\u0435\u043d\u0442\u0438\u043b\u044f\u0442\u043e\u0440",
-        "size": 26,
-        "color": "#9fb3c0"
+        "text": "\u0412\u0435\u043D\u0442\u0438\u043B\u044F\u0442\u043E\u0440",
+        "size": 28,
+        "color": "#2dd4bf"
       }
     },
     {
       "type": "value",
-      "x": 600,
-      "y": 280,
-      "w": 400,
+      "x": 610,
+      "y": 288,
+      "w": 390,
       "h": 100,
       "options": {
         "data": "Cpu_Fan",
-        "size": 62,
+        "size": 68,
         "color": "#ffffff"
       }
     },
     {
       "type": "text",
-      "x": 600,
-      "y": 380,
-      "w": 380,
-      "h": 41,
+      "x": 610,
+      "y": 386,
+      "w": 390,
+      "h": 44,
       "options": {
-        "text": "\u0417\u0430\u043d\u044f\u0442\u043e \u044f\u0434\u0435\u0440",
-        "size": 26,
-        "color": "#9fb3c0"
+        "text": "\u0417\u0430\u043D\u044F\u0442\u043E \u044F\u0434\u0435\u0440",
+        "size": 28,
+        "color": "#2dd4bf"
       }
     },
     {
       "type": "value",
-      "x": 600,
-      "y": 392,
-      "w": 400,
+      "x": 610,
+      "y": 408,
+      "w": 390,
       "h": 100,
       "options": {
         "data": "Cores_Busy",
-        "size": 62,
+        "size": 68,
         "color": "#ffffff"
-      }
-    },
-    {
-      "type": "value",
-      "x": 40,
-      "y": 60,
-      "w": 520,
-      "h": 79,
-      "options": {
-        "data": "Cpu_Name",
-        "size": 44,
-        "color": "#e2e8f0"
-      }
-    },
-    {
-      "type": "badge",
-      "x": 470,
-      "y": 28,
-      "w": 100,
-      "h": 56,
-      "options": {
-        "data": "cpu"
       }
     }
   ]

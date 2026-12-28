@@ -30,11 +30,21 @@ public static class DataCatalog
         Enumerable.Range(0, Math.Min(Environment.ProcessorCount, 64)).Select(i =>
             new Item($"Core_{i}", $"Ядро {i + 1}", "50%", d => Number(d, $"core.{i}", "0", "%")))).ToList();
 
+    // Буст: частота заметно выше базовой. Нет частоты или базовой: не пишем ничего, чтобы не выдумывать.
+    private static string Boost(IReadOnlyDictionary<string, object> d, string what) =>
+        d.TryGetValue(what + ".clock", out var c) && d.TryGetValue(what + ".base", out var b)
+            ? (float)c > (float)b * 1.01f ? "БУСТ" : "без буста" : " ";
+
     private static Item[] Basic => new Item[]
     {
         new("Cores_Busy", "Занято ядер", "5/16", d =>
             d.TryGetValue("core.busy", out var b) && d.TryGetValue("core.count", out var n) ? $"{Convert.ToSingle(b):0}/{Convert.ToSingle(n):0}" : "--"),
         new("Vram_Used", "Занято видеопамяти", "4.2GB", d => Number(d, "gpu.vram.used", "0.0", "GB")),
+        new("Memory_Of", "Память: занято из всей", "11.0 / 32 ГБ", d =>
+            d.TryGetValue("ram.used", out var u) && d.TryGetValue("ram.total", out var t)
+                ? string.Create(CultureInfo.InvariantCulture, $"{(float)u:0.0} / {(float)t:0} ГБ") : "--"),
+        new("Cpu_Boost", "Процессор в бусте или нет", "БУСТ", d => Boost(d, "cpu")),
+        new("Gpu_Boost", "Видеокарта в бусте или нет", "БУСТ", d => Boost(d, "gpu")),
         new("Vram_Of", "Видеопамять: занято из всей", "4.2 / 16 ГБ", d =>
             d.TryGetValue("gpu.vram.used", out var u) && d.TryGetValue("gpu.vram.total", out var t)
                 ? string.Create(CultureInfo.InvariantCulture, $"{(float)u:0.0} / {(float)t:0} ГБ") : "--"),

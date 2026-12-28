@@ -42,9 +42,14 @@ public sealed class CpuNameSensor : ISensor
         return name.Trim();
     }
 
+    // Базовая частота из паспорта процессора: всё, что выше, это буст.
+    private readonly float _base = Microsoft.Win32.Registry.GetValue(
+        @"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "~MHz", null) is int mhz ? mhz : 0;
+
     public void Read(IDictionary<string, object> data)
     {
         if (_name.Length > 0) data["cpu.name"] = _name;
+        if (_base > 0) data["cpu.base"] = _base;
     }
 }
 

@@ -40,6 +40,13 @@ public sealed class NvidiaSensor : ISensor
         if (nvmlDeviceGetName(_device, text, (uint)text.Length) != 0) return "";
         return _name = System.Text.Encoding.UTF8.GetString(text).TrimEnd('\0').Replace("NVIDIA ", "").Replace("GeForce ", "");
     }
+    // Базовые частоты по паспорту, МГц. Драйвер игровых карт их не отдаёт: новую карту вписать сюда,
+    // иначе пометка про буст просто не появится.
+    private static readonly Dictionary<string, float> BaseClocks = new()
+    {
+        ["RTX 4070"] = 1920, ["RTX 4070 SUPER"] = 1980, ["RTX 4070 Ti"] = 2310, ["RTX 4070 Ti SUPER"] = 2340,
+        ["RTX 4080"] = 2205, ["RTX 4080 SUPER"] = 2295, ["RTX 4090"] = 2235,
+    };
     private DateTime _retry; // не открылась: пробуем снова раз в минуту
 
     public void Read(IDictionary<string, object> data)
@@ -50,6 +57,7 @@ public sealed class NvidiaSensor : ISensor
         bool Ok(int code) { if (code != 0) failed++; return code == 0; }
 
         if (Name() is { Length: > 0 } name) data["gpu.name"] = name;
+        if (BaseClocks.TryGetValue(_name ?? "", out var mhz)) data["gpu.base"] = mhz;
         if (Ok(nvmlDeviceGetUtilizationRates(_device, out var load))) data["gpu.load"] = (float)load.Gpu;
         if (Ok(nvmlDeviceGetTemperature(_device, 0, out var temp))) data["gpu.temp"] = (float)temp;
         if (Ok(nvmlDeviceGetMemoryInfo(_device, out var memory)))
