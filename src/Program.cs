@@ -383,7 +383,7 @@ app.MapPost("/api/screen", async (HttpRequest request) =>
 void Start(string source) => screen.StartLive(source, File.ReadAllBytes(Path.Combine(root, "device", "cast")));
 object LiveState() => new
 {
-    On = screen.Live is not null, screen.Live?.Source, screen.Live?.Video, screen.Live?.Fps, screen.Live?.CaptureMs, screen.Live?.WorstGapMs, screen.Status, screen.Color.Gamma,
+    On = screen.Live is not null, screen.Live?.Source, screen.Live?.Video, screen.Live?.Fps, screen.Live?.CaptureMs, screen.Live?.WorstGapMs, Device = screen.Live?.Screen, screen.Status, screen.Color.Gamma,
 };
 app.MapGet("/api/live", () => Results.Json(LiveState(), Engine.Json));
 app.MapGet("/api/live/windows", () => Results.Json(DesktopCapture.Windows()
@@ -580,6 +580,26 @@ engine.Enriched = game.Flush;
 
 // Показ прогрева для глаз: POST /api/demo?seconds=90, seconds=0 останавливает.
 app.MapPost("/api/demo", (int seconds) => { engine.Demo(seconds); return Results.Ok(); });
+
+// Счётчики для поиска утечек: что занимает память самой программы.
+app.MapGet("/api/memory", () =>
+{
+    using var me = Process.GetCurrentProcess();
+    var gc = GC.GetGCMemoryInfo();
+    return Results.Json(new
+    {
+        PrivateMb = me.PrivateMemorySize64 >> 20,
+        ManagedMb = GC.GetTotalMemory(false) >> 20,
+        CommittedMb = gc.TotalCommittedBytes >> 20,
+        FragmentedMb = gc.FragmentedBytes >> 20,
+        Gen0 = GC.CollectionCount(0), Gen2 = GC.CollectionCount(2),
+        Handles = me.HandleCount, Threads = me.Threads.Count,
+        Gdi = GuiResources(me.Handle, 0), User = GuiResources(me.Handle, 1),
+        Cpu = me.TotalProcessorTime.TotalSeconds,
+    }, Engine.Json);
+});
+[System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetGuiResources")]
+static extern int GuiResources(IntPtr process, int what);
 
 // ── раздел «Оформление» ──
 app.MapGet("/api/gallery", () =>

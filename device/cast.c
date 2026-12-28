@@ -78,6 +78,42 @@ static void copy_lines(const char *from, FILE *to) {
     if (f) fclose(f);
 }
 
+// Как себя чувствует экран: занятость каждого ядра, частота, температура, свободная память.
+// Только цифры между < и >, чтобы не спутать с ответами K, N и X.
+static long read_number(const char *path) {
+    long value = 0;
+    FILE *f = fopen(path, "r");
+    if (f) { if (fscanf(f, "%ld", &value) != 1) value = 0; fclose(f); }
+    return value;
+}
+
+static void send_state(int tty) {
+    static long long before[2][2];
+    int load[2] = {0, 0};
+    FILE *f = fopen("/proc/stat", "r");
+    char line[256];
+    while (f && fgets(line, sizeof line, f)) {
+        int core;
+        long long v[8] = {0}, total = 0;
+        if (sscanf(line, "cpu%d %lld %lld %lld %lld %lld %lld %lld %lld", &core, v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6, v + 7) < 5 || core < 0 || core > 1) continue;
+        for (int i = 0; i < 8; i++) total += v[i];
+        long long busy = total - v[3] - v[4], span = total - before[core][1];
+        load[core] = span > 0 ? (int)(100 * (busy - before[core][0]) / span) : 0;
+        before[core][0] = busy;
+        before[core][1] = total;
+    }
+    if (f) fclose(f);
+    long free_kb = 0;
+    f = fopen("/proc/meminfo", "r");
+    while (f && fgets(line, sizeof line, f)) if (sscanf(line, "MemAvailable: %ld", &free_kb) == 1) break;
+    if (f) fclose(f);
+    char text[96];
+    int n = snprintf(text, sizeof text, "<%d %d %ld %ld %ld>", load[0], load[1],
+                     read_number("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq"),
+                     read_number("/sys/class/thermal/thermal_zone0/temp"), free_kb);
+    if (write(tty, text, n) < 0) { /* компьютер отключился */ }
+}
+
 static void log_state(void) {
     // Последняя собранная картинка переднего слоя: по ней видно, что нарисовал сам экран.
     FILE *picture = items.composed ? fopen("/tmp/composed.raw", "w") : 0;
@@ -524,6 +560,7 @@ int main(int argc, char **argv) {
         if (!read_all(head, 8)) break;
         memcpy(&length, head + 4, 4);
         if (!memcmp(head, "MPCB", 4)) { backlight(length); continue; }
+        if (!memcmp(head, "MPST", 4)) { send_state(tty); continue; }
         if (!memcmp(head, "MPSC", 4)) {
             struct scene scene;
             if (length != sizeof scene || !read_all((uint8_t *)&scene, length)) { why = "bad scene"; break; }

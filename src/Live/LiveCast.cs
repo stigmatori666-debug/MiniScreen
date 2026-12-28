@@ -212,18 +212,40 @@ public sealed class LiveCast
         finally { video?.Dispose(); }
     }
 
+    /// <summary>Что сообщил о себе сам экран: занятость двух ядер (%), частота (МГц), температура (°C), свободная память (МБ).</summary>
+    public sealed record ScreenState(int Core0, int Core1, int Mhz, double Temp, int FreeMb);
+    public ScreenState? Screen { get; private set; }
+    private readonly System.Text.StringBuilder _state = new();
+
+    private void ReadState(char c)
+    {
+        if (c == '<') { _state.Clear().Append(c); return; }
+        if (_state.Length == 0) return;
+        if (c != '>') { if (_state.Length < 90) _state.Append(c); return; }
+        var p = _state.ToString(1, _state.Length - 1).Split(' ');
+        _state.Clear();
+        if (p.Length == 5 && int.TryParse(p[0], out var a) && int.TryParse(p[1], out var b) && int.TryParse(p[2], out var khz)
+            && int.TryParse(p[3], out var temp) && int.TryParse(p[4], out var free))
+            Screen = new(a, b, khz / 1000, temp > 1000 ? temp / 1000.0 : temp, free / 1024);
+    }
+
     private void SendLoop()
     {
         var answer = new byte[4096];
         var clock = Stopwatch.StartNew();
         int waiting = 0, shown = 0;
-        double since = 0, last = 0, worst = 0;
+        double since = 0, last = 0, worst = 0, asked = 0;
         try
         {
             while (!_stop)
             {
                 var light = Interlocked.Exchange(ref _light, -1);
                 if (light >= 0) _port.Write(new byte[] { (byte)'M', (byte)'P', (byte)'C', (byte)'B', (byte)light, 0, 0, 0 });
+                if (clock.Elapsed.TotalMilliseconds - asked >= 1000) // раз в секунду спрашиваем, как там экран
+                {
+                    asked = clock.Elapsed.TotalMilliseconds;
+                    _port.Write(new byte[] { (byte)'M', (byte)'P', (byte)'S', (byte)'T', 0, 0, 0, 0 });
+                }
                 if (waiting < 2)
                 {
                     lock (_lock)
@@ -243,6 +265,7 @@ public sealed class LiveCast
                 var now = clock.Elapsed.TotalMilliseconds;
                 for (var i = 0; i < count; i++)
                 {
+                    ReadState((char)answer[i]);
                     if (answer[i] == 'N') ThemePicture.NoLayers = true;
                     if (answer[i] == 'X') { _noVideo = true; waiting--; last = now; }
                     if (answer[i] == 'K') { waiting--; shown++; worst = Math.Max(worst, now - last); last = now; }
