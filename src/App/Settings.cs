@@ -90,6 +90,11 @@ public sealed class Settings
     public string SecretText { get; set; } = "";
     /// <summary>Часть названия телевизора в Windows: команды «на телевизор» и «на монитор».</summary>
     public string TvName { get; set; } = "SONY";
+    /// <summary>Телевизор Sony в сети: общий ключ (вписывает пользователь), найденные адрес и модель, вход HDMI с компьютером (0 — не менять).</summary>
+    public string TvKey { get; set; } = "";
+    public string TvHost { get; set; } = "";
+    public string TvModel { get; set; } = "";
+    public int TvHdmi { get; set; }
     /// <summary>Откуда переключились на телевизор: туда же возвращаем экран и звук.</summary>
     public string MainMonitor { get; set; } = "";
     public string MainSound { get; set; } = "";

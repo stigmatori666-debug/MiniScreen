@@ -325,6 +325,22 @@
   };
   for (const id of ['voiceMode', 'voiceKey', 'wakeWord', 'secretWord', 'secretText', 'voicePrograms'])
     $(id).onchange = e => change({[id]: e.target.value});
+  function tvShow(t) {
+    $('tvKey').value = ''; $('tvKey').placeholder = t.hasKey ? 'ключ сохранён' : '';
+    const known = t.inputs.map(i => new Option(i.title + (i.connected ? ' · подключён' : ''), i.port));
+    if (t.tvHdmi && !t.inputs.some(i => i.port === t.tvHdmi)) known.push(new Option('HDMI ' + t.tvHdmi, t.tvHdmi));
+    $('tvHdmi').replaceChildren(new Option('не менять', 0), ...known);
+    $('tvHdmi').value = t.tvHdmi;
+    $('tvState').textContent = t.error ? [t.model, t.error].filter(Boolean).join('. ')
+      : t.model + (t.power === 'active' ? ' включён' : ' в режиме ожидания') + '. Связь есть.';
+  }
+  const tv = async body => {
+    $('tvState').textContent = 'Спрашиваю телевизор…';
+    try { tvShow(await (await (body ? post('api/tv', body) : send('api/tv'))).json()); } catch (e) { fail(e); }
+  };
+  $('tvKey').onchange = e => tv({key: e.target.value});
+  $('tvHdmi').onchange = e => tv({hdmi: +e.target.value});
+  $('tvCheck').onclick = () => tv();
   $('voiceTry').onchange = async e => {
     try {
       const r = await (await post('api/voice', {text: e.target.value})).json();

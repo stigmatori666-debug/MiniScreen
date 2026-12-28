@@ -192,6 +192,14 @@
         <p class="hint" id="voiceHeard"></p>
         <p class="hint">Например: «экран два», «покажи загрузку», «что там у Клода», «сколько осталось». Звук никуда не отправляется.</p>
       </div>
+      <div class="card">
+        <h2>Телевизор Sony</h2>
+        <p class="hint">По команде «телевизор» программа включит его и откроет вход с компьютером. На телевизоре нужны «Управление по IP» с общим ключом и «Удалённый запуск».</p>
+        <label class="field">Общий ключ <input id="tvKey" type="password" maxlength="64" autocomplete="off"></label>
+        <label class="field">Вход с компьютером <select id="tvHdmi"><option value="0">не менять</option></select></label>
+        <button id="tvCheck" type="button">Проверить телевизор</button>
+        <p class="hint" id="tvState"></p>
+      </div>
     </div>
   </section>
 

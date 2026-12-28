@@ -754,7 +754,18 @@ void Act(string action)
         if (action is "tv" or "monitor")
             System.Threading.Tasks.Task.Run(() =>
             {
-                try { engine.SetMessage(Displays.Switch(action == "tv", settings, settings.Save)); }
+                try
+                {
+                    // Сначала будим телевизор и выбираем вход: потом Windows увидит его и переведёт картинку.
+                    var note = action == "tv" ? SonyTv.Wake(settings) : "";
+                    var switched = Displays.Switch(action == "tv", settings, settings.Save);
+                    for (var i = 0; action == "tv" && settings.TvKey.Length > 0 && note.Length == 0 && i < 10 && switched.StartsWith("Телевизор не найден"); i++)
+                    {
+                        System.Threading.Thread.Sleep(1000);
+                        switched = Displays.Switch(true, settings, settings.Save);
+                    }
+                    engine.SetMessage(note.Length > 0 && note.Length <= 110 ? note : switched);
+                }
                 catch (InvalidOperationException e) { engine.SetMessage(e.Message); }
             });
         else if (action == "next") switcher.Skip();
@@ -866,6 +877,17 @@ app.MapPost("/api/control", async (HttpRequest request) =>
     if (body.VoiceMode is not null || body.VoiceKey is not null || body.WakeWord is not null || body.SecretWord is not null || body.VoicePrograms is not null) ApplyVoice();
     return Results.Json(ControlState(), Engine.Json);
 });
+// Телевизор Sony: настройка из окна программы. Сам ключ обратно не отдаётся.
+object TvState(SonyTv.State tv) => new { tv.Model, tv.Power, tv.Inputs, tv.Error, settings.TvHdmi, HasKey = settings.TvKey.Length > 0 };
+app.MapGet("/api/tv", () => Results.Json(TvState(SonyTv.Check(settings)), Engine.Json));
+app.MapPost("/api/tv", async (HttpRequest request) =>
+{
+    var body = await Body<TvChange>(request);
+    if (body.Key is { Length: <= 64 } key) settings.TvKey = key.Trim();
+    if (body.Hdmi is >= 0 and <= 8) settings.TvHdmi = body.Hdmi.Value;
+    settings.Save();
+    return Results.Json(TvState(SonyTv.Check(settings)), Engine.Json);
+});
 // Проверка команды текстом, тем же путём, что и услышанная.
 app.MapPost("/api/voice", async (HttpRequest request) =>
 {
@@ -900,5 +922,6 @@ return 0;
 
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
+internal sealed record TvChange(string? Key, int? Hdmi);
 internal sealed record ControlChange(bool? KeysOn, Dictionary<string, string>? Keys, string? VoiceMode, string? VoiceKey, string? SecretWord, string? SecretText, string? WakeWord, string? VoicePrograms);
 internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, int? GameFrames, bool? GameMode, bool? ClaudeAuto, bool? SteamAuto, int? Rotation, bool? ScreenEffects);
