@@ -145,7 +145,8 @@ public sealed class LiveCast
                     // Описание фона (если сменилось) и изменившиеся куски слоя уходят одной посылкой.
                     var at = 0;
                     var full = scene is null;
-                    var turn = ((ILayered)desktop).TakeTurn() && !full;
+                    var turn = ((ILayered)desktop).TakeTurn();
+                    if (full) turn = 0;
                     if (newScene)
                     {
                         scene = Corrected(backdrop);

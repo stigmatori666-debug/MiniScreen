@@ -26,7 +26,7 @@ public interface ILayered : IPicture
     byte[]? Preview();
 
     /// <summary>Нужно ли перелистнуть к только что отданному слою. Спрашивать один раз.</summary>
-    bool TakeTurn();
+    int TakeTurn();
 }
 
 /// <summary>Передача переднего слоя: только изменившиеся куски, со сжатием повторов. См. device/layers.h.</summary>
@@ -39,7 +39,7 @@ public static class Overlay
 
     /// <summary>Пишет куски, которыми picture отличается от sent, и возвращает длину.</summary>
     /// <param name="full">Отдать кадр целиком: на экране ещё нет прошлого.</param>
-    public static int Pack(byte[] picture, byte[] sent, bool full, bool turn, byte[] output, int start)
+    public static int Pack(byte[] picture, byte[] sent, bool full, int turn, byte[] output, int start)
     {
         var now = MemoryMarshal.Cast<byte, uint>(picture.AsSpan(0, W * H * 4));
         var old = MemoryMarshal.Cast<byte, uint>(sent.AsSpan(0, W * H * 4));
@@ -65,7 +65,7 @@ public static class Overlay
             count++;
         }
         var head = start;
-        Put(output, ref head, turn ? 1 : 0);
+        Put(output, ref head, turn);
         Put(output, ref head, count);
         return at - start;
     }

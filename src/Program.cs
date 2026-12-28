@@ -757,6 +757,7 @@ void Step(int by)
     if (ids.Count == 0) return;
     var at = ids.IndexOf(switcher.Shown);
     var id = ids[at < 0 ? (by > 0 ? 0 : ids.Count - 1) : (at + by + ids.Count) % ids.Count];
+    engine.Back = by < 0;
     Act("theme:" + id);
     engine.SetMessage($"{ids.IndexOf(id) + 1} из {ids.Count}: {engine.Layouts.Get(id).Title}"); // чтобы тему можно было назвать
 }

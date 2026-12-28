@@ -39,7 +39,8 @@ public sealed unsafe class ThemePicture : ILayered
     /// <summary>Экран не умеет слои: до перезапуска программы шлём кадры целиком.</summary>
     public static volatile bool NoLayers;
 
-    private bool _turn;
+    private int _turn; // 0 — без перелистывания, 1 — вперёд, 2 — назад
+    private bool _back;
 
     public byte[]? Backdrop { get; private set; }
 
@@ -63,7 +64,7 @@ public sealed unsafe class ThemePicture : ILayered
     private readonly Func<bool> _screenDraws;
     private (string? Id, long Beat) _sent;
 
-    public bool TakeTurn() => (_turn, _turn = false).Item1;
+    public int TakeTurn() => (_turn, _turn = 0).Item1;
 
     /// <param name="slide">Перелистывать ли темы вбок при смене.</param>
     /// <param name="animate">Живой фон и плавные цифры.</param>
@@ -101,6 +102,8 @@ public sealed unsafe class ThemePicture : ILayered
         (_id, _beat) = (id, beat);
         _age.Restart();
         if (turn) (_old, _new) = (_new, _old);
+        // Кадры перевёрнутого экрана уже повёрнуты: сдвиг тоже разворачиваем.
+        if (turn) _back = _engine.TakeBack() ^ (_rotation() == 180);
         Render(id, _new);
         if (turn) { _moving.Restart(); return Slide(output); }
         _new.CopyTo(output, 0);
@@ -141,7 +144,7 @@ public sealed unsafe class ThemePicture : ILayered
         _moving.Reset();
         if (Backdrop is not null && (Effects is not null) == onScreen && _age.IsRunning && id == _id && beat == _beat &&
             _age.ElapsedMilliseconds < 1000) return false;
-        _turn |= _id is not null && id != _id && _slide();
+        if (_id is not null && id != _id && _slide()) _turn = _engine.TakeBack() ? 2 : 1;
         (_id, _beat) = (id, beat);
         _age.Restart();
         var layout = _engine.Layouts.Get(id);
@@ -191,7 +194,7 @@ public sealed unsafe class ThemePicture : ILayered
         finally { bitmap.UnlockBits(data); }
     }
 
-    /// <summary>Старая тема уезжает влево, новая въезжает справа.</summary>
+    /// <summary>Вперёд: старая тема уезжает влево, новая въезжает справа. Назад: наоборот.</summary>
     private bool Slide(byte[] output)
     {
         var t = Math.Min(1, _moving.Elapsed.TotalSeconds / SlideSeconds);
@@ -199,8 +202,16 @@ public sealed unsafe class ThemePicture : ILayered
         const int row = FrameCodec.Width * 4;
         for (var at = 0; at < output.Length; at += row)
         {
-            Buffer.BlockCopy(_old, at + shift, output, at, row - shift);
-            Buffer.BlockCopy(_new, at, output, at + row - shift, shift);
+            if (_back)
+            {
+                Buffer.BlockCopy(_new, at + row - shift, output, at, shift);
+                Buffer.BlockCopy(_old, at, output, at + shift, row - shift);
+            }
+            else
+            {
+                Buffer.BlockCopy(_old, at + shift, output, at, row - shift);
+                Buffer.BlockCopy(_new, at, output, at + row - shift, shift);
+            }
         }
         if (t >= 1) _moving.Reset();
         return true;

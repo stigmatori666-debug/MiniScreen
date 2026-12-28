@@ -115,6 +115,10 @@ public sealed class Engine : IDisposable
     }
 
 
+    /// <summary>Следующая смена темы — шаг назад: перелистывать в другую сторону.</summary>
+    public volatile bool Back;
+    public bool TakeBack() { var back = Back; Back = false; return back; }
+
     /// <summary>Текст для элементов «Сообщение» и «Строка Claude»; пустой убирает его.</summary>
     public void SetMessage(string text, bool claude = false)
     {

@@ -372,8 +372,8 @@ static void *items_thread(void *arg) {
     return arg;
 }
 
-// Старая картинка уезжает влево, новая въезжает справа; фон под ними уже новый.
-static void slide(void) {
+// Вперёд: старая картинка уезжает влево, новая въезжает справа. back: наоборот. Фон под ними уже новый.
+static void slide(int back) {
     double from = now();
     for (;;) {
         double t = (now() - from) / 0.6;
@@ -381,8 +381,13 @@ static void slide(void) {
         int shift = (int)(t * t * (3 - 2 * t) * W);
         uint8_t *out = fb + page * H * stride;
         for (int y = 0; y < H; y++) {
-            memcpy(out + y * stride, layers.before + (y * W + shift) * 4, (W - shift) * 4);
-            memcpy(out + y * stride + (W - shift) * 4, items.composed + y * W * 4, shift * 4);
+            if (back) {
+                memcpy(out + y * stride, items.composed + (y * W + W - shift) * 4, shift * 4);
+                memcpy(out + y * stride + shift * 4, layers.before + y * W * 4, (W - shift) * 4);
+            } else {
+                memcpy(out + y * stride, layers.before + (y * W + shift) * 4, (W - shift) * 4);
+                memcpy(out + y * stride + (W - shift) * 4, items.composed + y * W * 4, shift * 4);
+            }
         }
         pan(page);
         usleep(12000);
@@ -394,7 +399,7 @@ static void whole(int turn) {
     double time = now();
     compose(0, 0, W, H);
     for (int i = 0; i < items.count; i++) item_draw(&items.list[i], layers.front, time);
-    if (turn) slide();
+    if (turn) slide(turn == 2);
     uint8_t *out = fb + page * H * stride;
     for (int y = 0; y < H; y++) memcpy(out + y * stride, items.composed + y * W * 4, W * 4);
     pan(page);
