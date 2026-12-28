@@ -793,6 +793,14 @@ Tray? icon = null;
 IReadOnlyList<string> busyKeys = Array.Empty<string>();
 void ApplyKeys() => busyKeys = icon?.SetHotkeys(settings.KeysOn ? settings.Keys : new(), Act) ?? busyKeys;
 
+// Открыть окно программы на нужном месте: пока есть только «tv» (карточка телевизора).
+app.MapPost("/api/window", (string section) =>
+{
+    if (section is not "tv") throw new ArgumentException("Нет такого раздела");
+    icon?.Open(section);
+    return Results.Ok();
+});
+
 // Голос: распознанная фраза делает то же, что клавиши, плюс вопросы про Claude и загрузку.
 (string Action, string Understood) Say(string phrase)
 {

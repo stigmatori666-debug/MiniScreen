@@ -72,6 +72,17 @@
   }
   document.querySelectorAll('#nav button').forEach(b => b.onclick = () => open(b.dataset.page));
 
+  // Окно можно открыть сразу на нужном месте (POST /api/window?section=tv): раздел, прокрутка и курсор в поле.
+  const places = {tv: ['control', 'tvKey']};
+  function jump() {
+    const place = places[location.hash.slice(1)];
+    if (!place) return;
+    open(place[0]);
+    setTimeout(() => { const box = $(place[1]); box.closest('.card').scrollIntoView({block: 'center'}); box.focus(); }, 700);
+  }
+  addEventListener('hashchange', jump);
+  setTimeout(jump, 300);
+
   // ── «Сейчас на экране» ──
   let onPage = 0, seenSelected = -1;
   function entries() {

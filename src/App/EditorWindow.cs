@@ -39,12 +39,21 @@ public sealed class EditorWindow : Form
         {
             if (_open.WindowState == FormWindowState.Minimized) _open.WindowState = FormWindowState.Normal;
             _open.Raise();
+            _open.Show(url);
             return;
         }
         _open = new EditorWindow(icon);
         _open.Show();
         _open.Raise();
         _open.Load(url, userData);
+    }
+
+    // Уже открытое окно переводим на нужное место (адрес с «#»).
+    private void Show(string url)
+    {
+        if (!url.Contains('#') || _view.CoreWebView2 is null) return;
+        _view.Focus();
+        _view.CoreWebView2.Navigate(url);
     }
 
     // Windows не всегда даёт фоновой программе выйти вперёд: на мгновение делаем окно «поверх всех».
@@ -68,6 +77,7 @@ public sealed class EditorWindow : Form
                 Process.Start(new ProcessStartInfo(e.Uri) { UseShellExecute = true });
             };
             _view.CoreWebView2.Navigate(url);
+            _view.Focus();
         }
         catch (Exception e)
         {
