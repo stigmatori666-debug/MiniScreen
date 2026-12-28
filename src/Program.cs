@@ -142,8 +142,11 @@ void ApplyRemote()
 ApplyRemote();
 
 
+// Что рисовать сейчас: пока Claude занят, его экран; в игре не перебиваем (там своя картинка).
+string OnScreen() => settings.ClaudeAuto && engine.Data is var now && now.ContainsKey("claude.state") && !now.ContainsKey("game.fps")
+    && engine.Layouts.All.Any(l => l.Id == "claude") ? "claude" : switcher.Shown;
 screen.Pictures = source => source == ThemePicture.Source
-    ? new ThemePicture(engine, () => switcher.Shown, () => settings.Slide, () => settings.Animate, () => settings.GameFrames)
+    ? new ThemePicture(engine, OnScreen, () => settings.Slide, () => settings.Animate, () => settings.GameFrames)
     : new DesktopCapture(source);
 
 // Когда на экране не ролик и не монитор, рисуем туда тему. После неудачи ждём, чтобы не долбить экран.
@@ -260,6 +263,34 @@ app.MapPost("/api/claude", async (HttpRequest request) =>
     ClaudeState.Accept(await Body<ClaudeState.Report>(request), DateTime.UtcNow);
     return Results.Ok();
 });
+// Сигналы самого Claude Code. Ответ пустой: в разговор с Claude ничего не добавляется.
+app.MapPost("/api/claude/hook", async (HttpRequest request) =>
+{
+    if (ClaudeHooks.Translate(await Body<JsonElement>(request)) is { } report) ClaudeState.Accept(report, DateTime.UtcNow);
+    return Results.Ok();
+});
+app.MapPost("/api/claude/status", async (HttpRequest request) =>
+{
+    var (report, line) = ClaudeHooks.Limits(await Body<JsonElement>(request));
+    if (report is not null) ClaudeState.Accept(report, DateTime.UtcNow);
+    return Results.Text(line, "text/plain; charset=utf-8");
+});
+object ClaudeLinked(bool limits = true) => new { Connected = ClaudeLink.Connected(ClaudeLink.File), File = ClaudeLink.File, Limits = limits };
+app.MapGet("/api/claude/link", () => Results.Json(ClaudeLinked(), Engine.Json));
+app.MapPost("/api/claude/link", async (HttpRequest request) =>
+{
+    var body = await Body<ScreenAction>(request);
+    var limits = true;
+    try
+    {
+        if (body.Action == "connect") limits = ClaudeLink.Connect(ClaudeLink.File);
+        else if (body.Action == "disconnect") ClaudeLink.Disconnect(ClaudeLink.File);
+        else throw new ArgumentException("Неизвестное действие");
+    }
+    catch (JsonException) { throw new ArgumentException("Файл настроек Claude не читается, ничего не менял"); }
+    catch (UnauthorizedAccessException) { throw new ArgumentException("Нет доступа к настройкам Claude"); }
+    return Results.Json(ClaudeLinked(limits), Engine.Json);
+});
 app.MapGet("/api/screen", () => Results.Json(ScreenState(), Engine.Json));
 app.MapPost("/api/screen", async (HttpRequest request) =>
 {
@@ -356,7 +387,7 @@ app.MapPost("/api/live", async (HttpRequest request) =>
 object SettingsState() => new
 {
     Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect, settings.CarouselSeconds, settings.CarouselSkip, settings.LiveFps,
-    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness, settings.Remote, settings.City, settings.Animate, settings.GameFrames,
+    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness, settings.Remote, settings.City, settings.Animate, settings.GameFrames, settings.ClaudeAuto,
     RemoteLink = settings.Remote ? Remote.Link(settings.RemoteKey) : "",
 };
 app.MapGet("/api/settings", () => Results.Json(SettingsState(), Engine.Json));
@@ -385,6 +416,7 @@ app.MapPost("/api/settings", async (HttpRequest request) =>
         settings.Save();
     }
     if (body.Animate is { } animate) { settings.Animate = animate; settings.Save(); }
+    if (body.ClaudeAuto is { } auto) { settings.ClaudeAuto = auto; settings.Save(); }
     if (body.GameFrames is { } frames) { settings.GameFrames = frames is 0 or 30 ? frames : 15; settings.Save(); }
     if (body.Slide is { } slide) { settings.Slide = slide; settings.Save(); }
     if (body.CpuAlert is { } cpuAlert) { settings.CpuAlert = engine.CpuAlert = Math.Clamp(cpuAlert, 0, 120); settings.Save(); }
@@ -638,4 +670,4 @@ return 0;
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
 internal sealed record ControlChange(bool? KeysOn, Dictionary<string, string>? Keys, string? VoiceMode, string? VoiceKey, string? SecretWord, string? SecretText);
-internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, int? GameFrames);
+internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, int? GameFrames, bool? ClaudeAuto);

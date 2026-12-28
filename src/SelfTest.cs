@@ -340,6 +340,43 @@ public static class SelfTest
             return asks["claude.state"] is "waiting" && works["claude.task"] is "собираю" && works["claude.step"] is 3f && works["claude.total"] is 5f
                    && works["claude.limit5"] is 40f && !later.ContainsKey("claude.state") && !later.ContainsKey("claude.limit5");
         });
+        Check("сигналы Claude превращаются в «работаю», «нужно Да» и «готово»", () =>
+        {
+            static ClaudeState.Report? Tell(string json) => ClaudeHooks.Translate(System.Text.Json.JsonDocument.Parse(json).RootElement);
+            var start = Tell("""{"hook_event_name":"UserPromptSubmit","session_id":"h","prompt":"Почини кнопку\nподробности"}""");
+            Tell("""{"hook_event_name":"TaskCreated","session_id":"h","task_id":"1","task_subject":"Читаю код"}""");
+            Tell("""{"hook_event_name":"TaskCreated","session_id":"h","task_id":"2","task_subject":"Правлю"}""");
+            var step = Tell("""{"hook_event_name":"TaskCompleted","session_id":"h","task_id":"1","task_subject":"Читаю код"}""");
+            var ask = Tell("""{"hook_event_name":"PermissionRequest","session_id":"h","tool_name":"Bash","tool_input":{"command":"x","description":"Собрать программу"}}""");
+            var after = Tell("""{"hook_event_name":"PostToolUse","session_id":"h","tool_name":"Bash"}""");
+            var end = Tell("""{"hook_event_name":"Stop","session_id":"h","last_assistant_message":"**Готово.** Кнопка работает"}""");
+            var helper = Tell("""{"hook_event_name":"PreToolUse","session_id":"h","agent_id":"a","tool_name":"Read","tool_input":{}}""");
+            var gone = Tell("""{"hook_event_name":"SessionEnd","session_id":"h"}""");
+            var (limits, line) = ClaudeHooks.Limits(System.Text.Json.JsonDocument.Parse("""{"rate_limits":{"five_hour":{"used_percentage":42,"resets_at":2000000000}}}""").RootElement);
+            return start is { State: "working", Task: "Почини кнопку" } && step is { Task: "Правлю", Step: 2, Total: 2 }
+                   && ask is { State: "waiting", Task: "Разрешить: Собрать программу" } && after is { State: "working", Task: "Правлю" }
+                   && end is { State: "done", Task: "Готово. Кнопка работает" } && helper is null && gone is { State: "gone" }
+                   && limits is { Limit5: 42 } && line == "5 ч 42%";
+        });
+        Check("подключение Claude не трогает чужие настройки и снимается целиком", () =>
+        {
+            var file = Path.Combine(Path.GetTempPath(), "miniscreen-claude-" + Guid.NewGuid().ToString("N") + ".json");
+            const string own = """{ "model": "x", "hooks": { "Stop": [ { "hooks": [ { "type": "command", "command": "my" } ] } ] } }""";
+            try
+            {
+                File.WriteAllText(file, own);
+                var limits = App.ClaudeLink.Connect(file);
+                App.ClaudeLink.Connect(file); // повторно: без двойных записей
+                var on = File.ReadAllText(file);
+                var connected = App.ClaudeLink.Connected(file);
+                App.ClaudeLink.Disconnect(file);
+                var off = File.ReadAllText(file);
+                return limits && connected && !App.ClaudeLink.Connected(file) && on.Split("api/claude/hook").Length == 12
+                       && on.Contains("\"my\"") && off.Contains("\"my\"") && off.Contains("\"model\"") && !off.Contains("claude/")
+                       && File.ReadAllText(file + ".miniscreen-backup") == own;
+            }
+            finally { File.Delete(file); File.Delete(file + ".miniscreen-backup"); }
+        });
         Check("голосовые фразы превращаются в действия", () =>
         {
             var themes = new[] { ("main", "Основная"), ("cpu", "Процессор"), ("all", "Процессор и видеокарта") };

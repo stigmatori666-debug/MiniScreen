@@ -437,6 +437,7 @@ async function programPoll() {
   if (document.activeElement !== $('city')) $('city').value = s.city;
   $('animate').checked = s.animate;
   $('gameFrames').value = s.gameFrames;
+  $('claudeAuto').checked = s.claudeAuto; showClaude(await (await send('api/claude/link')).json());
   $('autostart').checked = s.autostart; $('startInTray').checked = s.startInTray;
   skipped = s.carouselSkip; $('carouselSeconds').value = s.carouselSeconds;
   $('carouselNext').disabled = !connected;
@@ -454,6 +455,16 @@ $('carouselNext').onclick = () => screenDo('next');
 $('city').onchange = e => post('api/settings', {city: e.target.value}).catch(fail);
 $('pcThemes').onchange = e => post('api/settings', {pcThemes: e.target.checked}).then(programPoll).catch(fail);
 $('animate').onchange = e => post('api/settings', {animate: e.target.checked}).catch(fail);
+function showClaude(c) {
+  $('claudeConnect').hidden = c.connected; $('claudeDisconnect').hidden = !c.connected;
+  $('claudeState').textContent = c.connected
+    ? 'Подключён.' + (c.limits ? '' : ' Лимиты не придут: строка состояния уже занята.') + ' Уже открытые сеансы Claude перезапустите.'
+    : 'Кнопка допишет в настройки Claude, куда сообщать о работе. Копия прежних настроек сохранится.';
+}
+const linkClaude = action => post('api/claude/link', {action}).then(r => r.json()).then(showClaude).catch(fail);
+$('claudeConnect').onclick = () => linkClaude('connect');
+$('claudeDisconnect').onclick = () => linkClaude('disconnect');
+$('claudeAuto').onchange = e => post('api/settings', {claudeAuto: e.target.checked}).catch(fail);
 $('gameFrames').onchange = e => post('api/settings', {gameFrames: +e.target.value}).catch(fail);
 $('heartsShow').onclick = () => post('api/gallery', {action: 'play', value: 'secret'}).then(() => done($('heartsShow'))).catch(fail);
 $('slide').onchange = e => post('api/settings', {slide: e.target.checked}).catch(fail);
