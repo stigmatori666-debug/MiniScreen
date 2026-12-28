@@ -198,7 +198,7 @@ const chips = (id, action, list) => $(id).replaceChildren(...list.map(([v, text]
 chips('every', 'carouselSeconds', [[0, 'Выкл'], [10, '10 с'], [30, '30 с'], [60, '1 мин'], [300, '5 мин']]);
 chips('rotation', 'rotation', [[0, 'Лежит'], [180, 'Вверх ногами'], [90, 'Стоя вправо'], [270, 'Стоя влево']]);
 chips('frames', 'gameFrames', [[15, 'Экономно'], [30, 'Полностью'], [0, 'Выкл']]);
-const flags = [['animate', 'Живой фон и плавные цифры'], ['slide', 'Перелистывать темы вбок'], ['gameMode', 'Игровой режим'], ['claudeAuto', 'Экран Claude во время работы'], ['steamAuto', 'Загрузка Steam']];
+const flags = [['animate', 'Живой фон и плавные цифры'], ['slide', 'Перелистывать темы вбок'], ['gameMode', 'Игровой режим'], ['claudeAuto', 'Экран Claude, когда нужно «Да»'], ['steamAuto', 'Загрузка Steam']];
 $('flags').replaceChildren(...flags.map(([key, title]) => el('label', {className: 'sw'}, title,
   el('input', {type: 'checkbox', id: 'f-' + key, onchange: e => act(key, e.target.checked)}))));
 

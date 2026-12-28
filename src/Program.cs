@@ -184,7 +184,8 @@ string OnScreen()
         return chosen.Height > chosen.Width ? switcher.Shown : "vertical";
     }
     if (now.ContainsKey("game.fps") || now.ContainsKey("game.title")) return switcher.Shown;
-    if (settings.ClaudeAuto && now.ContainsKey("claude.state") && Has("claude")) return "claude";
+    // Сам экран Claude всплывает, только когда нужен пользователь: ждут «Да» или всё готово. Пока идёт работа, хватает значка в углу.
+    if (settings.ClaudeAuto && now.GetValueOrDefault("claude.state") is "waiting" or "done" && Has("claude")) return "claude";
     if (settings.SteamAuto && now.ContainsKey("steam.state") && Has("steam")) return "steam";
     return switcher.Shown;
 }
@@ -752,7 +753,7 @@ ApplyRemote();
 void Step(int by)
 {
     var ids = engine.Layouts.All.Select(l => l.Id)
-        .Where(id => id is not ("gamemode" or "steam" or "claude" or "vertical") && !settings.HiddenThemes.Contains(id)).ToList();
+        .Where(id => id is not ("gamemode" or "steam" or "vertical") && !settings.HiddenThemes.Contains(id)).ToList();
     if (ids.Count == 0) return;
     var at = ids.IndexOf(switcher.Shown);
     var id = ids[at < 0 ? (by > 0 ? 0 : ids.Count - 1) : (at + by + ids.Count) % ids.Count];
