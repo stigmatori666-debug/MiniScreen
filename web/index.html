@@ -167,6 +167,7 @@
         <label class="field" id="voiceKeyRow">Клавиша <select id="voiceKey"></select></label>
         <label class="field">Секретное слово <input id="secretWord" maxlength="40"></label>
         <label class="field">Что показать <input id="secretText" maxlength="80"></label>
+        <button id="heartsShow" type="button">♥ Показать на экране</button>
         <label class="field">Проверить фразу <input id="voiceTry" maxlength="80" placeholder="например: следующая тема"></label>
         <p class="hint" id="voiceHeard"></p>
         <p class="hint">Распознавание речи ещё не подключено: оно ставится дома, с вашего согласия.</p>
@@ -191,6 +192,7 @@
         <p class="hint">Без галочки тему показывает сам экран: смена занимает 10–15 секунд.</p>
         <label class="check"><input id="slide" type="checkbox"> Перелистывать темы вбок</label>
         <label class="check"><input id="animate" type="checkbox"> Живой фон и плавные цифры</label>
+        <div class="row between"><label class="check"><input id="farewell" type="checkbox"> Прощание при выключении</label><button id="farewellShow" type="button">Показать</button></div>
         <h2>Тревога о перегреве</h2>
         <label class="field">Процессор от, °C <input id="cpuAlert" type="number" min="0" max="120"></label>
         <label class="field">Видеокарта от, °C <input id="gpuAlert" type="number" min="0" max="120"></label>

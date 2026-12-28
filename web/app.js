@@ -436,7 +436,7 @@ let skipped = [];
 async function programPoll() {
   const s = await (await send('api/settings')).json();
   if (document.activeElement !== $('city')) $('city').value = s.city;
-  $('animate').checked = s.animate;
+  $('animate').checked = s.animate; $('farewell').checked = s.farewell;
   $('autostart').checked = s.autostart; $('startInTray').checked = s.startInTray;
   skipped = s.carouselSkip; $('carouselSeconds').value = s.carouselSeconds; $('carouselIn').checked = !skipped.includes(current);
   $('carouselNext').disabled = !connected;
@@ -459,6 +459,9 @@ $('carouselNext').onclick = () => screenDo('next');
 $('city').onchange = e => post('api/settings', {city: e.target.value}).catch(fail);
 $('pcThemes').onchange = e => post('api/settings', {pcThemes: e.target.checked}).then(programPoll).catch(fail);
 $('animate').onchange = e => post('api/settings', {animate: e.target.checked}).catch(fail);
+$('farewell').onchange = e => post('api/settings', {farewell: e.target.checked}).catch(fail);
+for (const [id, action] of [['farewellShow', 'farewell'], ['heartsShow', 'hearts']])
+  $(id).onclick = () => post('api/effect', {action}).then(() => $('error').textContent = '').catch(fail);
 $('slide').onchange = e => post('api/settings', {slide: e.target.checked}).catch(fail);
 for (const id of ['cpuAlert', 'gpuAlert'])
   $(id).onchange = e => post('api/settings', {[id]: Number(e.target.value)}).catch(fail);

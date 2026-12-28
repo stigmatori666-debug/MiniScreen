@@ -49,6 +49,10 @@ public sealed class Engine : IDisposable
 
     public LayoutStore Layouts { get; }
 
+    /// <summary>Сценка поверх темы (сердечки, прощание); null — обычный показ.</summary>
+    public MiniScreen.Live.Effect? Effect { get => _effect; set => _effect = value; }
+    private volatile MiniScreen.Live.Effect? _effect;
+
     /// <summary>Растёт с каждым законченным опросом: по нему сторож видит, что программа жива.</summary>
     public long Beat => Interlocked.Read(ref _beat);
     private long _beat;

@@ -55,6 +55,7 @@ public sealed unsafe class ThemePicture : ILayered
     public bool Grab(byte[] output)
     {
         var (id, beat) = (_shown(), _engine.Beat);
+        if (_engine.Effect is { } effect) return Play(effect, id, output);
         // Вентиляторы крутятся только в полном кадре: слоями фон двигает экран, а цифры меняются раз в секунду.
         var spins = _engine.Layouts.Get(id).Widgets.Any(w => w.Type == "fan");
         if (_animate() && !NoLayers && !spins) return Layer(output, id, beat);
@@ -71,6 +72,31 @@ public sealed unsafe class ThemePicture : ILayered
         Render(id, _new);
         if (turn) { _moving.Restart(); return Slide(output); }
         _new.CopyTo(output, 0);
+        return true;
+    }
+
+    private Effect? _playing;
+
+    /// <summary>Сценка: берёт текущий кадр темы за основу и рисует поверх, пока не кончится.</summary>
+    private bool Play(Effect effect, string id, byte[] output)
+    {
+        Backdrop = null;
+        if (_playing != effect)
+        {
+            _playing = effect;
+            _moves = true;
+            Render(id, _old);
+        }
+        else if (_age.ElapsedMilliseconds < 25) return false;
+        _age.Restart();
+        var time = effect.Elapsed;
+        effect.Draw(_old, output, Math.Min(time, effect.Seconds));
+        if (time < effect.Seconds) return true;
+        effect.Finish();
+        if (effect.Hold) return true;
+        if (_engine.Effect == effect) _engine.Effect = null;
+        _playing = null;
+        _age.Reset(); // тему рисуем заново сразу
         return true;
     }
 

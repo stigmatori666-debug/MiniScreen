@@ -350,7 +350,7 @@ app.MapPost("/api/live", async (HttpRequest request) =>
 object SettingsState() => new
 {
     Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect, settings.CarouselSeconds, settings.CarouselSkip, settings.LiveFps,
-    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness, settings.Remote, settings.City, settings.Animate,
+    settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness, settings.Remote, settings.City, settings.Animate, settings.Farewell,
     RemoteLink = settings.Remote ? Remote.Link(settings.RemoteKey) : "",
 };
 app.MapGet("/api/settings", () => Results.Json(SettingsState(), Engine.Json));
@@ -378,6 +378,7 @@ app.MapPost("/api/settings", async (HttpRequest request) =>
         settings.City = MiniScreen.Sensors.WeatherSensor.City = city.Trim();
         settings.Save();
     }
+    if (body.Farewell is { } goodbye) { settings.Farewell = goodbye; settings.Save(); }
     if (body.Animate is { } animate) { settings.Animate = animate; settings.Save(); }
     if (body.Slide is { } slide) { settings.Slide = slide; settings.Save(); }
     if (body.CpuAlert is { } cpuAlert) { settings.CpuAlert = engine.CpuAlert = Math.Clamp(cpuAlert, 0, 120); settings.Save(); }
@@ -426,6 +427,41 @@ app.MapPost("/api/update", async (HttpRequest request) =>
 });
 app.MapGet("/api/health", () => Results.Json(watchdog.Current, Engine.Json));
 
+// Сценки поверх темы идут, только когда темы рисует компьютер.
+var fonts = Path.Combine(root, "web", "fonts");
+bool Perform(Func<Effect> make)
+{
+    if (screen.Live is not { Source: ThemePicture.Source }) return false;
+    if (engine.Effect is null) engine.Effect = make();
+    return true;
+}
+// Компьютер выключается: прощаемся и гасим экран. Дольше пяти секунд Windows ждать не станет.
+FarewellEffect? farewell = null;
+void Ending()
+{
+    if (!screen.Connected) return;
+    if (settings.Farewell && screen.Live is { Source: ThemePicture.Source })
+    {
+        farewell = new FarewellEffect(Mask.Script(fonts)) { Hold = true };
+        engine.Effect = farewell;
+        farewell.Wait(TimeSpan.FromSeconds(4.4));
+    }
+    screen.SetBrightness(0);
+    Thread.Sleep(150); // команда должна успеть уйти по кабелю
+}
+app.MapPost("/api/effect", async (HttpRequest request) =>
+{
+    var body = await Body<ScreenAction>(request);
+    var played = body.Action switch
+    {
+        "farewell" => Perform(() => new FarewellEffect(Mask.Script(fonts))),
+        "hearts" => Perform(() => new HeartsEffect(settings.SecretText, Mask.Script(fonts))),
+        _ => throw new ArgumentException("Нет такой сценки"),
+    };
+    if (!played) throw new ArgumentException("Сначала подключите экран и включите «Темы рисует компьютер»");
+    return Results.Ok();
+});
+
 // Клавиши нампада и голосовые команды: действия у них общие.
 var darkened = false;
 void Act(string action)
@@ -438,7 +474,10 @@ void Act(string action)
             darkened = !darkened;
             screen.SetBrightness(darkened ? 0 : settings.Brightness);
         }
-        else if (action == "secret") engine.SetMessage(settings.SecretText);
+        else if (action == "secret")
+        {
+            if (!Perform(() => new HeartsEffect(settings.SecretText, Mask.Script(fonts)))) engine.SetMessage(settings.SecretText);
+        }
         else if (action.StartsWith("theme:"))
         {
             var id = action[6..];
@@ -503,7 +542,7 @@ app.Start(); // если порт занят, упадём здесь, до зн
 using (var tray = new Tray(root, new TrayActions(
     Url, Path.Combine(home, "data", "window"), () => screen.Connected, () => Connect(!screen.Connected), switcher.Skip,
     () => settings.StartInTray, value => { settings.StartInTray = value; settings.Save(); },
-    () => app.Lifetime.StopApplication())))
+    () => app.Lifetime.StopApplication(), Ending)))
 {
     icon = tray;
     ApplyKeys();
@@ -513,7 +552,7 @@ using (var tray = new Tray(root, new TrayActions(
     app.WaitForShutdown();
     waiting.Unregister(null);
 }
-switcher.Restore();
+if (farewell is null) switcher.Restore(); // после прощания экран остаётся погашенным
 screen.Disconnect();
 if (settings.SecondScreen) VirtualMonitor.Detach(); // при следующем запуске включим снова
 return 0;
@@ -521,4 +560,4 @@ return 0;
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
 internal sealed record ControlChange(bool? KeysOn, Dictionary<string, string>? Keys, string? VoiceMode, string? VoiceKey, string? SecretWord, string? SecretText);
-internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate);
+internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, bool? Farewell);

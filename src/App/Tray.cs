@@ -11,7 +11,7 @@ namespace MiniScreen.App;
 /// <summary>Действия программы, доступные из значка у часов.</summary>
 public sealed record TrayActions(
     string Url, string UserData, Func<bool> Connected, Action ToggleScreen, Action NextTheme,
-    Func<bool> StartInTray, Action<bool> SetStartInTray, Action Exit);
+    Func<bool> StartInTray, Action<bool> SetStartInTray, Action Exit, Action Ending);
 
 public sealed class Tray : IDisposable
 {
@@ -78,8 +78,10 @@ public sealed class Tray : IDisposable
 
         _ui = new WindowsFormsSynchronizationContext();
         _context = new ApplicationContext();
+        var watch = new ShutdownWatch(actions.Ending);
         _ready.Set();
         Application.Run(_context);
+        watch.DestroyHandle();
         notify.Visible = false; // иначе значок висит, пока на него не навести мышь
     }
 
