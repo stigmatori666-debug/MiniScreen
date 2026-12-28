@@ -254,6 +254,12 @@ app.MapPost("/api/message", async (HttpRequest request) =>
 });
 
 object ScreenState() => new { screen.Connected, screen.Status, screen.Themes, settings.PcThemes };
+// Чем занят Claude: сеансы сообщают сами (ClaudeState.cs).
+app.MapPost("/api/claude", async (HttpRequest request) =>
+{
+    ClaudeState.Accept(await Body<ClaudeState.Report>(request), DateTime.UtcNow);
+    return Results.Ok();
+});
 app.MapGet("/api/screen", () => Results.Json(ScreenState(), Engine.Json));
 app.MapPost("/api/screen", async (HttpRequest request) =>
 {

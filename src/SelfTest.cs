@@ -326,6 +326,20 @@ public static class SelfTest
                    && rate.Limit(0, 10, 6) == FrameRate.Busy && rate.Limit(0, 10, 17) == 0;
         });
 
+        Check("экран Claude: вопрос важнее работы, а молчащий сеанс забывается", () =>
+        {
+            var now = DateTime.UtcNow;
+            Dictionary<string, object> At(DateTime when) { var d = new Dictionary<string, object>(); ClaudeState.Read(d, when); return d; }
+            ClaudeState.Accept(new("test1", "working", "собираю", null, 2, 5, 40, null, null, null), now);
+            ClaudeState.Accept(new("test2", "waiting", "ставить?", null, null, null, null, null, null, null), now);
+            ClaudeState.Accept(new("test1", "working", null, null, 3, null, null, null, null, null), now.AddSeconds(1));
+            var asks = At(now.AddSeconds(2));
+            ClaudeState.Accept(new("test2", "gone", null, null, null, null, null, null, null, null), now.AddSeconds(3));
+            var works = At(now.AddSeconds(4));
+            var later = At(now.AddHours(6));
+            return asks["claude.state"] is "waiting" && works["claude.task"] is "собираю" && works["claude.step"] is 3f && works["claude.total"] is 5f
+                   && works["claude.limit5"] is 40f && !later.ContainsKey("claude.state") && !later.ContainsKey("claude.limit5");
+        });
         Check("голосовые фразы превращаются в действия", () =>
         {
             var themes = new[] { ("main", "Основная"), ("cpu", "Процессор"), ("all", "Процессор и видеокарта") };
