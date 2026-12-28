@@ -280,7 +280,7 @@
   async function control() {
     const s = await (await send('api/control')).json();
     keys = {on: s.keysOn, map: s.keys ?? {}};
-    actions = [{value:'', title:'— ничего —'}, {value:'next', title:'Следующая тема'}, {value:'light', title:'Подсветка вкл/выкл'},
+    actions = [{value:'', title:'— ничего —'}, {value:'prev', title:'Предыдущая тема'}, {value:'next', title:'Следующая тема'}, {value:'light', title:'Подсветка вкл/выкл'},
       {value:'tv', title:'Экран и звук на телевизор'}, {value:'monitor', title:'Экран и звук на монитор'},
       ...(await (await send('api/layouts')).json()).map(t => ({value:'theme:' + t.id, title: t.title}))];
     $('keysOn').checked = keys.on;

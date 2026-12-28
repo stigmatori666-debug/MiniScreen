@@ -437,7 +437,7 @@ app.MapPost("/api/live", async (HttpRequest request) =>
 
 object SettingsState() => new
 {
-    Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect, settings.CarouselSeconds, settings.CarouselSkip, settings.LiveFps,
+    Autostart = Autostart.Enabled, settings.StartInTray, settings.AutoConnect, settings.CarouselSeconds, settings.CarouselSkip, settings.HiddenThemes, settings.LiveFps,
     settings.PcThemes, settings.Slide, settings.CpuAlert, settings.GpuAlert, settings.Scenes, settings.Brightness, settings.Remote, settings.City, settings.Animate, settings.ScreenEffects, settings.GameFrames, settings.Rotation, settings.GameMode, settings.ClaudeAuto, settings.SteamAuto,
     RemoteAddress = settings.Remote ? Remote.Address() : "", PairCode = settings.Remote ? pairing.Code : "",
     Phones = settings.Phones.Select(p => new { p.Id, p.Name, p.Added }),
@@ -495,6 +495,8 @@ void Change(SettingsChange body)
         settings.LiveFps = fps;
         settings.Save();
     }
+    if (body.HiddenThemes is { } removed)
+        settings.HiddenThemes = removed.Where(id => engine.Layouts.All.Any(l => l.Id == id)).Distinct().ToList();
     if (body.CarouselSkip is { } skip)
     {
         settings.CarouselSkip = skip.Where(id => engine.Layouts.All.Any(l => l.Id == id)).Distinct().ToList();
@@ -608,7 +610,7 @@ app.MapGet("/api/gallery", () =>
     return Results.Json(new
     {
         switcher.Shown, settings.Farewell, settings.SecretScene,
-        Themes = engine.Layouts.All.Select(l => new { l.Id, l.Layout.Title, l.Layout.About }),
+        Themes = engine.Layouts.All.Where(l => !settings.HiddenThemes.Contains(l.Id)).Select(l => new { l.Id, l.Layout.Title, l.Layout.About }),
         Scenes = stages.Select(s => new { s.Id, s.Title, s.About, s.Farewell, s.Poster }),
     }, Engine.Json);
 });
@@ -701,7 +703,7 @@ object PhoneState()
             CpuTemp = Read("cpu.temp"), CpuLoad = Read("cpu.load"), GpuTemp = Read("gpu.temp"), GpuLoad = Read("gpu.load"),
             Ram = Read("ram.load"), Fps = Read("game.fps"), Game = Read("game.title"), Cpu = Read("cpu.name"), Gpu = Read("gpu.name"),
         },
-        Themes = engine.Layouts.All.Select(l => new { l.Id, l.Layout.Title, l.Layout.About }),
+        Themes = engine.Layouts.All.Where(l => !settings.HiddenThemes.Contains(l.Id)).Select(l => new { l.Id, l.Layout.Title, l.Layout.About }),
         Scenes = stages.Select(s => new { s.Id, s.Title, s.About, s.Farewell, s.Poster }),
         settings.Farewell, settings.SecretScene, settings.Brightness, settings.CarouselSeconds, settings.CarouselSkip,
         settings.Rotation, settings.Animate, settings.Slide, settings.GameMode, settings.GameFrames, settings.ClaudeAuto, settings.SteamAuto,
@@ -714,7 +716,7 @@ void PhoneDo(string action, string value)
 {
     switch (action)
     {
-        case "next": switcher.Skip(); break;
+        case "next": Step(1); break;
         case "tv" or "monitor": Act(action); break;
         case "theme":
             // Когда темы хранит сам экран, выбор пишет на его карту: с телефона этого не делаем.
@@ -746,6 +748,18 @@ remote = new Remote(new RemoteActions(PhoneState, PhoneDo, ThemeJpg, SceneJpg), 
 using var remoteServer = remote;
 ApplyRemote();
 
+// Следующая или предыдущая тема по кругу. Служебные и убранные пользователем (HiddenThemes) пропускаются.
+void Step(int by)
+{
+    var ids = engine.Layouts.All.Select(l => l.Id)
+        .Where(id => id is not ("gamemode" or "steam" or "claude" or "vertical") && !settings.HiddenThemes.Contains(id)).ToList();
+    if (ids.Count == 0) return;
+    var at = ids.IndexOf(switcher.Shown);
+    var id = ids[at < 0 ? (by > 0 ? 0 : ids.Count - 1) : (at + by + ids.Count) % ids.Count];
+    Act("theme:" + id);
+    engine.SetMessage($"{ids.IndexOf(id) + 1} из {ids.Count}: {engine.Layouts.Get(id).Title}"); // чтобы тему можно было назвать
+}
+
 // Клавиши нампада и голосовые команды: действия у них общие.
 void Act(string action)
 {
@@ -776,7 +790,7 @@ void Act(string action)
                 }
                 catch (InvalidOperationException e) { engine.SetMessage(e.Message); }
             });
-        else if (action == "next") switcher.Skip();
+        else if (action is "next" or "prev") Step(action == "next" ? 1 : -1);
         else if (action == "light")
         {
             darkened = !darkened;
@@ -951,4 +965,4 @@ internal sealed record ScreenAction(string Action, string? Value, bool Sound = f
 internal sealed record MessageBody(string? Text, string? From);
 internal sealed record TvChange(string? Key, int? Hdmi, bool? Test, bool? Home);
 internal sealed record ControlChange(bool? KeysOn, Dictionary<string, string>? Keys, string? VoiceMode, string? VoiceKey, string? SecretWord, string? SecretText, string? WakeWord, string? VoicePrograms);
-internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, int? GameFrames, bool? GameMode, bool? ClaudeAuto, bool? SteamAuto, int? Rotation, bool? ScreenEffects);
+internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, string[]? HiddenThemes, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, int? GameFrames, bool? GameMode, bool? ClaudeAuto, bool? SteamAuto, int? Rotation, bool? ScreenEffects);
