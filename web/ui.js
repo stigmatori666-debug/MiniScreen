@@ -277,9 +277,24 @@
     $('voiceKey').value = s.voiceKey;
     $('secretWord').value = s.secretWord; $('secretText').value = s.secretText;
     $('voiceKeyRow').hidden = s.voiceMode !== 'key';
+    $('wakeRow').hidden = s.voiceMode !== 'always';
+    $('wakeWord').value = s.wakeWord;
+    voiceState(s);
     pad();
     if (s.busy?.length) fail(new Error('Эти клавиши заняты другой программой: ' + s.busy.join(', ')));
   }
+  // Пока голос включён или качается модель, строка состояния обновляется сама.
+  let voiceTimer;
+  function voiceState(s) {
+    $('voiceModel').hidden = s.voiceModel;
+    $('voiceState').textContent = [s.voiceState, s.voiceLast && 'Услышано: ' + s.voiceLast].filter(Boolean).join('. ');
+    clearTimeout(voiceTimer);
+    if (s.voiceMode !== 'off' || s.voiceState)
+      voiceTimer = setTimeout(async () => { try { voiceState(await (await send('api/control')).json()); } catch (e) { fail(e); } }, 2000);
+  }
+  $('voiceModel').onclick = async () => {
+    try { voiceState(await (await post('api/voice/model', {})).json()); } catch (e) { fail(e); }
+  };
   function pad() {
     $('numpad').replaceChildren(...PAD.map(([key, cap]) => {
       if (key === null) return make('span');
@@ -306,7 +321,7 @@
     if (e.target.value) map[chosen] = e.target.value; else delete map[chosen];
     change({keys: map});
   };
-  for (const id of ['voiceMode', 'voiceKey', 'secretWord', 'secretText'])
+  for (const id of ['voiceMode', 'voiceKey', 'wakeWord', 'secretWord', 'secretText'])
     $(id).onchange = e => change({[id]: e.target.value});
   $('voiceTry').onchange = async e => {
     try {

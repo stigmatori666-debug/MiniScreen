@@ -145,10 +145,13 @@ ApplyRemote();
 
 
 // Что рисовать сейчас: пока Claude занят, его экран; в игре не перебиваем (там своя картинка).
+(string Id, DateTime Until) asked = ("", default);
 string OnScreen()
 {
     var now = engine.Data;
     bool Has(string id) => engine.Layouts.All.Any(l => l.Id == id);
+    // Только что попросили голосом: пока не прошло время, это важнее самопоказа Claude, Steam и игры.
+    if (DateTime.UtcNow < asked.Until && settings.Rotation is not (90 or 270) && Has(asked.Id)) return asked.Id;
     // Экран стоит боком: годятся только макеты «стоя».
     if (settings.Rotation is 90 or 270 && Has("vertical"))
     {
@@ -639,10 +642,51 @@ Tray? icon = null;
 IReadOnlyList<string> busyKeys = Array.Empty<string>();
 void ApplyKeys() => busyKeys = icon?.SetHotkeys(settings.KeysOn ? settings.Keys : new(), Act) ?? busyKeys;
 
+// Голос: распознанная фраза делает то же, что клавиши, плюс вопросы про Claude и загрузку.
+(string Action, string Understood) Say(string phrase)
+{
+    var themes = engine.Layouts.All.Where(l => l.Id is not ("gamemode" or "steam" or "claude" or "vertical"))
+        .Select(l => (l.Id, l.Layout.Title)).ToList();
+    var action = VoiceCommands.Parse(phrase, themes, settings.SecretWord, settings.Keys);
+    var understood = action switch
+    {
+        null => "",
+        "next" => "следующая тема",
+        "light" => "подсветка вкл/выкл",
+        "secret" => "секретное слово",
+        "claude" => "экран Claude",
+        "steam" => "загрузка Steam",
+        "left" => "сколько осталось",
+        _ => "тема «" + engine.Layouts.Get(action[6..]).Title + "»",
+    };
+    void Show(string id) => asked = (id, DateTime.UtcNow.AddSeconds(20));
+    switch (action)
+    {
+        case null: break;
+        case "claude": Show("claude"); break;
+        case "steam": Show("steam"); break;
+        case "left":
+            if (engine.Data.ContainsKey("steam.state")) Show("steam");
+            else if (engine.Data.ContainsKey("claude.state")) Show("claude");
+            else engine.SetMessage("Сейчас ничего не качается");
+            break;
+        default:
+            if (action.StartsWith("theme:")) Show(action[6..]);
+            else if (action == "next") asked = default;
+            Act(action);
+            break;
+    }
+    return (action ?? "", understood);
+}
+using var voice = new VoiceControl(Path.Combine(home, "data", "voice"), phrase => Say(phrase));
+void ApplyVoice() => voice.Apply(new VoiceSetup(settings.VoiceMode, settings.VoiceKey switch { "ScrollLock" => 0x91, "Pause" => 0x13, "Num0" => 0x60, _ => 0xA3 },
+    settings.WakeWord, VoiceCommands.Phrases(engine.Layouts.All.Select(l => l.Layout.Title), settings.WakeWord, settings.SecretWord)));
+
 var voiceKeys = new[] { ("RightCtrl", "Правый Ctrl"), ("ScrollLock", "Scroll Lock"), ("Pause", "Pause"), ("Num0", "Нампад 0") };
 object ControlState() => new
 {
-    settings.KeysOn, settings.Keys, settings.VoiceMode, settings.VoiceKey, settings.SecretWord, settings.SecretText, Busy = busyKeys,
+    settings.KeysOn, settings.Keys, settings.VoiceMode, settings.VoiceKey, settings.SecretWord, settings.SecretText, settings.WakeWord, Busy = busyKeys,
+    VoiceModel = voice.HasModel, VoiceState = voice.State, VoiceLast = voice.Last,
     VoiceKeys = voiceKeys.Select(k => new { Value = k.Item1, Title = k.Item2 }),
 };
 app.MapGet("/api/control", () => Results.Json(ControlState(), Engine.Json));
@@ -661,27 +705,24 @@ app.MapPost("/api/control", async (HttpRequest request) =>
     if (body.VoiceKey is { } key)
         settings.VoiceKey = voiceKeys.Any(k => k.Item1 == key) ? key : throw new ArgumentException("Нет такой клавиши");
     if (body.SecretWord is { Length: <= 40 } word) settings.SecretWord = word.Trim();
+    if (body.WakeWord is { } wake)
+        settings.WakeWord = wake.Trim() is { Length: > 1 and <= 30 } name ? name : throw new ArgumentException("Слово-обращение: от 2 до 30 букв");
     if (body.SecretText is { Length: <= 80 } text) settings.SecretText = text.Trim();
     settings.Save();
     if (body.Keys is not null || body.KeysOn is not null) ApplyKeys();
+    if (body.VoiceMode is not null || body.VoiceKey is not null || body.WakeWord is not null || body.SecretWord is not null) ApplyVoice();
     return Results.Json(ControlState(), Engine.Json);
 });
-// Проверка команды текстом (позже сюда же придёт распознанная речь).
+// Проверка команды текстом, тем же путём, что и услышанная.
 app.MapPost("/api/voice", async (HttpRequest request) =>
 {
     var body = await Body<MessageBody>(request);
-    var themes = engine.Layouts.All.Select(l => (l.Id, l.Layout.Title)).ToList();
-    var action = VoiceCommands.Parse(body.Text ?? "", themes, settings.SecretWord);
-    if (action is not null) Act(action);
-    var understood = action switch
-    {
-        null => "",
-        "next" => "следующая тема",
-        "light" => "подсветка вкл/выкл",
-        "secret" => "секретное слово",
-        _ => "тема «" + engine.Layouts.Get(action[6..]).Title + "»",
-    };
-    return Results.Json(new { understood }, Engine.Json);
+    return Results.Json(new { understood = Say(body.Text ?? "").Understood }, Engine.Json);
+});
+app.MapPost("/api/voice/model", () =>
+{
+    voice.Download();
+    return Results.Json(ControlState(), Engine.Json);
 });
 
 app.Start(); // если порт занят, упадём здесь, до значка в трее
@@ -692,6 +733,7 @@ using (var tray = new Tray(root, new TrayActions(
 {
     icon = tray;
     ApplyKeys();
+    ApplyVoice();
     Console.WriteLine($"Мини-PC Монитор: {Url}");
     if (!args.Contains("--tray") && !args.Contains("--no-browser") && !settings.StartInTray) tray.Open();
     var waiting = ThreadPool.RegisterWaitForSingleObject(openSignal, (_, _) => tray.Open(), null, Timeout.Infinite, false);
@@ -705,5 +747,5 @@ return 0;
 
 internal sealed record ScreenAction(string Action, string? Value, bool Sound = false);
 internal sealed record MessageBody(string? Text, string? From);
-internal sealed record ControlChange(bool? KeysOn, Dictionary<string, string>? Keys, string? VoiceMode, string? VoiceKey, string? SecretWord, string? SecretText);
+internal sealed record ControlChange(bool? KeysOn, Dictionary<string, string>? Keys, string? VoiceMode, string? VoiceKey, string? SecretWord, string? SecretText, string? WakeWord);
 internal sealed record SettingsChange(bool? Autostart, bool? StartInTray, int? CarouselSeconds, string[]? CarouselSkip, int? LiveFps, bool? PcThemes, bool? Slide, int? CpuAlert, int? GpuAlert, List<Scene>? Scenes, bool? Remote, string? City, bool? Animate, int? GameFrames, bool? GameMode, bool? ClaudeAuto, bool? SteamAuto, int? Rotation);

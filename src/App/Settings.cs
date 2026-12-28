@@ -79,6 +79,8 @@ public sealed class Settings
     /// <summary>Голос: off, key (пока зажата клавиша), always.</summary>
     public string VoiceMode { get; set; } = "off";
     public string VoiceKey { get; set; } = "RightCtrl";
+    /// <summary>Слово-обращение для режима «постоянно».</summary>
+    public string WakeWord { get; set; } = "экран";
 
     /// <summary>Секретное слово и что по нему показать; задаются только у пользователя, не в коде.</summary>
     public string SecretWord { get; set; } = "";

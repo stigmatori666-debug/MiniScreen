@@ -433,7 +433,21 @@ public static class SelfTest
         Check("голосовые фразы превращаются в действия", () =>
         {
             var themes = new[] { ("main", "Основная"), ("cpu", "Процессор"), ("all", "Процессор и видеокарта") };
-            return VoiceCommands.Parse("Следующая тема", themes) == "next"
+            var keys = new Dictionary<string, string> { ["Num2"] = "theme:all" };
+            var gate = new VoiceGate();
+            var now = DateTime.UtcNow;
+            var woken = gate.Hear("экран два", "экран", now) == "два" && gate.Hear("покажи клод", "экран", now) is null
+                        && gate.Hear("привет экран", "привет экран", now) == "" && gate.Hear("дальше", "привет экран", now.AddSeconds(2)) == "дальше"
+                        && gate.Hear("дальше", "привет экран", now.AddSeconds(3)) is null;
+            return woken && VoiceCommands.Parse("экран номер два", themes, keys: keys) == "theme:all"
+                   && VoiceCommands.Parse("третий экран", themes, keys: keys) == "theme:all"
+                   && VoiceCommands.Parse("один", themes) == "theme:main"
+                   && VoiceCommands.Parse("что там у клода", themes) == "claude"
+                   && VoiceCommands.Parse("сколько осталось до конца загрузки", themes) == "left"
+                   && VoiceCommands.Parse("покажи загрузку", themes) == "steam"
+                   && VoiceCommands.Parse("любовь", themes, "любва, любовь") == "secret"
+                   && VoiceCommands.Parse("экран двадцать", themes) is null
+                   && VoiceCommands.Parse("Следующая тема", themes) == "next"
                    && VoiceCommands.Parse("покажи процессор", themes) == "theme:cpu"
                    && VoiceCommands.Parse("процессор и видеокарта", themes) == "theme:all"
                    && VoiceCommands.Parse("выключи подсветку", themes) == "light"
